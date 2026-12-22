@@ -7,12 +7,14 @@ exports integer label images, including Cellpose and StarDist.
 
 The original time-lapse analysis pipeline remains available as a prototype.
 It covers image import, preprocessing, segmentation, tracking, cell interactions,
-and fluorescence analysis. The current development preview focuses on mask editing.
+and fluorescence analysis. The first release of the new editor focuses on mask
+correction and annotation.
 
-**Version `0.2.0.dev0` is an unreleased development preview.** Install it from
-this repository using the instructions below.
+**Version `1.0.0` is being prepared for release.** Install the current code from
+this repository using the instructions below. PyPI publication and a new Zenodo
+archive are pending.
 
-![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](docs/images/editor.png)
+![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/docs/images/editor.png)
 
 The screenshot shows synthetic images with two mask layers and one reference channel.
 
@@ -67,7 +69,7 @@ cytotoxicvision edit demo-project
 
 On Windows, create the environment with `py -3.13 -m venv .venv`, then activate
 it with `.venv\Scripts\Activate.ps1` in PowerShell. The remaining commands are
-the same. Platform test coverage is documented in [validation](docs/validation.md).
+the same. Platform test coverage is documented in [validation](https://github.com/sthsci/CytotoxicVision/blob/main/docs/validation.md).
 
 The terminal prints a local address and opens the editor. Enter a reviewer name,
 edit a mask, and select **Save changes**. Stop the server with Ctrl+C when finished.
@@ -109,13 +111,13 @@ editor = cv.launch(project)
 ```
 
 Image channels without a mask layer remain available as references. See
-[data formats and import](docs/data-format.md) for axes, channel mappings,
+[data formats and import](https://github.com/sthsci/CytotoxicVision/blob/main/docs/data-format.md) for axes, channel mappings,
 processed-image comparisons, metadata, and size limits.
 
 ## Python, Jupyter and napari
 
 Install notebook support with `python -m pip install -e ".[notebook]"`, then open
-[the editor notebook](notebooks/mask_editor.ipynb) in a local Jupyter kernel.
+[the editor notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/mask_editor.ipynb) in a local Jupyter kernel.
 
 ```python
 import cytotoxicvision as cv
@@ -141,6 +143,10 @@ masks, then reopen napari to refresh the view. The native window opens on the
 machine running the kernel.
 The `%gui qt` command follows [napari's event-loop guidance](https://napari.org/stable/guides/event_loop.html).
 
+A registered napari plugin is a next development step. The
+[plugin guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/napari-plugin.md) describes a Python panel that launches the
+existing correction editor from napari.
+
 ## Save, export and continue analysis
 
 **Save changes** records corrections in the project. **Export corrected masks**
@@ -164,30 +170,30 @@ exported, including unreviewed frames. The manifest records their review status.
 Review annotations before using them as training data, and configure training
 settings in the chosen segmentation tool.
 
-Read the [editing guide](docs/editor.md) for shortcuts, save behavior and recovery.
+Read the [editing guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/editor.md) for shortcuts, save behavior and recovery.
 
 ## The original pipeline prototype
 
-The prototype remains in [`Cyto-Visual/`](Cyto-Visual/) and
-[`tutorial.ipynb`](tutorial.ipynb). Its first application was time-lapse imaging
+The prototype remains in [`Cyto-Visual/`](https://github.com/sthsci/CytotoxicVision/tree/main/Cyto-Visual/) and
+[`tutorial.ipynb`](https://github.com/sthsci/CytotoxicVision/blob/main/tutorial.ipynb). Its first application was time-lapse imaging
 of NK cells, 721.221 targets, and a death reporter. It combines preprocessing,
 Cellpose segmentation, CellDetective mask handling, btrack tracking, and
 fluorescence/contact analyses. Population summaries remain demonstrations.
 
-![Original CytotoxicVision pipeline schematic](Figures/Cyto_Visual.jpg)
+![Original CytotoxicVision pipeline schematic](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/Figures/Cyto_Visual.jpg)
 
-![Original example of tumour-cell fluorescence and migration over time](Figures/animation_Tu_12.gif)
+![Original example of tumour-cell fluorescence and migration over time](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/Figures/animation_Tu_12.gif)
 
 These figures illustrate the prototype workflow. Its downstream analyses are
-separate from the current mask editor. The [prototype README](docs/prototype-readme.md)
+separate from the current mask editor. The [prototype README](https://github.com/sthsci/CytotoxicVision/blob/main/docs/prototype-readme.md)
 contains the original instructions and citation. Running the original tutorial
 requires the corresponding inputs and local configuration.
 
 ## Development and next steps
 
-See the [roadmap](docs/roadmap.md) for planned tracking, cell-interaction,
-fluorescence and cytotoxicity analyses, and the [release checklist](docs/release.md)
-for preparation of a versioned release.
+See the [roadmap](https://github.com/sthsci/CytotoxicVision/blob/main/docs/roadmap.md) for planned tracking, cell-interaction,
+fluorescence and cytotoxicity analyses. The [release guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md)
+covers version `1.0.0`, PyPI installation and Zenodo archiving.
 
 To run the checks:
 
@@ -200,18 +206,18 @@ python tests/run_browser_checks.py
 ```
 
 The browser checks use generated projects and Google Chrome. Runtime use of the
-editor does not require Node.js or npm. See [validation](docs/validation.md) for
+editor does not require Node.js or npm. See [validation](https://github.com/sthsci/CytotoxicVision/blob/main/docs/validation.md) for
 what has been checked and what still needs evaluation.
 
 ## License and citation
 
-CytotoxicVision is licensed under the [MIT License](LICENSE).
+CytotoxicVision is licensed under the [MIT License](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE).
 
 If you use the original pipeline, cite:
 
 > Elephes Sung, Cathal Hosty, Daniel O'Halon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
-For the editor preview, cite the repository commit used. The 2025 DOI identifies
-the original pipeline. Citation metadata is provided in [`CITATION.cff`](CITATION.cff),
-with source attribution in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Until version `1.0.0` is published, cite the repository commit used for the editor.
+The 2025 DOI identifies the original pipeline. Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
+with source attribution in [`THIRD_PARTY_NOTICES.md`](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md).

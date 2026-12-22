@@ -5,7 +5,7 @@ testable steps, beginning with annotation. The research project remains an
 independent consumer; its data, environments, scripts and publication results
 are not changed by this migration.
 
-## Step 1.1: editor preview
+## Step 1.1: segmentation editor, version 1.0.0
 
 Keep the current browser interface and editing engine. Package its reusable
 review and export functions, accept arbitrary mask-layer names, and support
@@ -15,9 +15,13 @@ napari viewing companion, and a documented project format.
 Before a public release, review the interface with representative data, run
 cross-platform checks, and confirm source attribution and release metadata. The
 goal is an easier annotation workflow. Comparative claims about Fiji or other
-editors require a user evaluation; none are made by this preview.
+editors require a user evaluation; none are made for this release.
 
 ## Step 1.2: interoperability
+
+Start with a [napari launcher plugin](napari-plugin.md) that opens the current
+correction editor. It can reuse the existing Python launcher and save behavior.
+Native editing and live synchronization are separate additions.
 
 Fiji integration is deferred. Decide its scope after the editor workflow has
 been evaluated. A narrow bridge that exchanges images and integer label masks
