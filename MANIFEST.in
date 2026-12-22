@@ -1,4 +1,7 @@
 include CITATION.cff .zenodo.json package.json package-lock.json
-recursive-include docs *.md *.json *.png
+recursive-include docs *.md *.json *.png *.rst
+include docs/source/conf.py
+exclude docs/images/brand/b2/codex-prompt.md
+prune local-data
 recursive-include notebooks *.ipynb
 recursive-include tests *.py *.cjs

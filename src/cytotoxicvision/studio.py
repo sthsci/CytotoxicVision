@@ -1,0 +1,315 @@
+"""Local experiment workspace shared by the browser and desktop clients."""
+from __future__ import annotations
+
+import atexit
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import secrets
+import sqlite3
+import threading
+import webbrowser
+
+import numpy as np
+import tifffile
+
+from .common import atomic_json, read_json
+from .experiment import open_experiment
+from .launch import launch
+from .preprocessing import OPERATIONS
+from .review import encoded
+from .segmentation import SEGMENTERS, backend_info, objects, quality
+from .workflow import preview, run_batch
+
+
+def _child(parent, name):
+    if not isinstance(name, str) or not name.strip() or name in {".", ".."} or Path(name).name != name or "\\" in name:
+        raise ValueError("Choose a single file or directory name")
+    child = parent / name
+    if child.is_symlink():
+        raise ValueError("A workspace entry cannot be a symbolic link")
+    return child
+
+
+def _inside(root, name):
+    path = (root / name).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError("File is outside the selected workspace")
+    return path
+
+
+def _plane(image, labels=False, size=1024):
+    step = max(1, (max(image.shape) + size - 1) // size)
+    a = image[::step, ::step]
+    if labels:
+        return encoded(a)
+    a = np.nan_to_num(a.astype(float))
+    low, high = float(a.min()), float(a.max())
+    pixels = (a-low) * (255 / (high-low)) if high > low else np.zeros_like(a)
+    return dict(data=encoded(pixels, "u1"), width=a.shape[1], height=a.shape[0],
+                low=low, high=high, histogram=np.histogram(pixels, bins=64, range=(0, 256))[0].tolist())
+
+
+def _approved(project):
+    db = project / "review" / "corrections.sqlite3"
+    if not db.exists():
+        return 0
+    with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
+        rows = conn.execute("SELECT details FROM revisions WHERE id IN "
+                            "(SELECT max(id) FROM revisions GROUP BY video,frame,channel)")
+        return sum(d["status"] in ("correct", "corrected") and
+                   all(s == "correct" for s in d.get("objects", {}).values())
+                   for d in (json.loads(row[0]) for row in rows))
+
+
+def _entries(parent, marker):
+    return [p for p in sorted(parent.glob("*")) if not p.is_symlink() and (p / marker).is_file()]
+
+
+class _Studio:
+    def __init__(self, experiment):
+        self.exp = experiment
+        self.workspace = experiment.workspace
+        self.projects = _child(self.workspace, "segmentations")
+        self.training = _child(self.workspace, "training")
+        self.recipes = _child(self.workspace, "recipes")
+        self.editors = {}
+        self.job = {}
+        self.cancel = threading.Event()
+        self.lock = threading.Lock()
+
+    def catalogue(self):
+        runs = []
+        for p in _entries(self.projects, "project.json"):
+            m = read_json(p / "project.json")
+            runs.append(dict(name=p.name, created=m["created_utc"], layers=m["mask_names"],
+                             total=m["mask_shape"][0]*m["mask_shape"][1], approved=_approved(p),
+                             **{k: m["provenance"].get(k) for k in ("source_id", "source_path", "groups", "model")}))
+        datasets = []
+        for p in _entries(self.training, "manifest.json"):
+            models = [d.name for d in _entries(p / "models", "history.json")]
+            reports = [d.name for d in _entries(p / "evaluation", "comparison.json")]
+            datasets.append(dict(name=p.name, counts=read_json(p / "manifest.json")["counts"],
+                                 models=models, reports=reports))
+        return dict(root=str(self.exp.root), levels=self.exp.folder_levels, axes=self.exp._data.get("axes"), sequences=self.exp._data.get("sequences", False), workspace=str(self.workspace), records=self.exp.records,
+                    operations=OPERATIONS, methods=SEGMENTERS, backends=backend_info(),
+                    runs=sorted(runs, key=lambda r: r["created"], reverse=True), datasets=datasets,
+                    recipes=[p.stem for p in self.recipes.glob("*.json")])
+
+    def record(self, key):
+        for r in self.exp.records:
+            if r["id"] == key:
+                return r
+        raise ValueError("Field missing from the catalogue. Rescan the experiment.")
+
+    def _task(self, action, data):
+        from .training import train_cellpose, training_dataset
+        from .evaluation import evaluate
+
+        def progress(event):
+            if self.cancel.is_set():
+                raise InterruptedError("Stopped at a safe boundary. Completed projects are preserved.")
+            self.job["progress"] = event
+            if "train_loss" in event:
+                self.job["history"] = [*self.job["history"], event]
+
+        if action in ("preview", "run"):
+            params = dict(z=data["z"], frames=data.get("frames"), progress=progress)
+            if action == "run":
+                paths = run_batch(self.exp, [self.record(k) for k in data["ids"]], data["layers"], **params)
+                return [p.name for p in paths]
+            a, b, masks = preview(self.exp, self.record(data["id"]), data["layer"], frame=data["frame"],
+                                  predict=data["predict"], **params)
+            out = dict(raw=_plane(a), processed=_plane(b), masks=_plane(masks, True))
+            if data["predict"]:
+                out.update(stats=quality(masks), objects=objects(masks))
+            return out
+        dataset = _child(self.training, data["dataset"])
+        if action == "curate":
+            training_dataset([_child(self.projects, p) for p in data["projects"]], dataset,
+                             mask_layer=data["layer"], group_by=data["group"], seed=data["seed"],
+                             assignments=data.get("assignments"))
+            return read_json(dataset / "manifest.json")["counts"]
+        model = _child(_child(dataset, "models"), data["model"])
+        if action == "train":
+            result = train_cellpose(dataset, name=model.name, destination=model, progress=progress, **data["options"])
+            return result
+        if action == "evaluate":
+            history = read_json(model / "history.json")
+            weights = history["weights"]
+            target = _child(_child(dataset, "evaluation"), data["report"])
+            target.parent.mkdir(exist_ok=True)
+            report = evaluate(dataset, {"original": data["base"], "tuned": str(_inside(dataset, weights))},
+                              target, device=data["device"], progress=progress, normalize=history["normalize"])
+            return report["summary"]
+        raise ValueError("Unknown job")
+
+    def _worker(self, action, data):
+        try:
+            result = self._task(action, data)
+            json.dumps(result, allow_nan=False)
+            self.job["result"] = result
+        except Exception as exc:
+            self.job["error"] = str(exc) or type(exc).__name__
+        finally:
+            self.job["busy"] = False
+
+    def request(self, action, data):
+        with self.lock:
+            if action == "status":
+                return dict(self.job)
+            if action == "cancel":
+                self.cancel.set()
+                return {}
+            if self.job.get("busy"):
+                raise ValueError("Wait for the current job to finish")
+            if action in ("run", "preview", "curate", "train", "evaluate"):
+                self.cancel.clear()
+                self.job = dict(busy=True, history=[], action=action)
+                self.worker = threading.Thread(target=self._worker, args=(action, data), daemon=False)
+                self.worker.start()
+                return {}
+            if action == "catalogue":
+                return self.catalogue()
+            if action == "duplicates":
+                return self.exp.duplicates()
+            if action == "thumbnail":
+                return _plane(self.exp.read(data["id"])[0], size=140)
+            if action == "rescan":
+                self.exp.rescan(**data)
+            elif action == "groups":
+                self.exp.update_groups(data["id"], data["groups"])
+            elif action in ("import_csv", "export_csv"):
+                path = _child(self.workspace, data["name"])
+                if path.suffix.lower() != ".csv":
+                    raise ValueError("Use a .csv filename within the workspace")
+                if action == "export_csv" and path.exists():
+                    raise FileExistsError("Choose a new CSV name")
+                getattr(self.exp, action)(path)
+            elif action in ("save_recipe", "load_recipe"):
+                self.recipes.mkdir(exist_ok=True)
+                path = _child(self.recipes, data["name"] + ".json")
+                if action == "load_recipe":
+                    return read_json(path)
+                if path.exists():
+                    raise FileExistsError("Choose a new preset name")
+                atomic_json(path, data["layers"])
+            elif action in ("edit", "qc"):
+                p = _child(self.projects, data["name"])
+                if action == "qc":
+                    return read_json(p / "quality.json")
+                if p not in self.editors:
+                    self.editors[p] = launch(p, open_browser=False)
+                return dict(url=self.editors[p].url)
+            elif action in ("history", "report", "compare", "manifest"):
+                d = _child(self.training, data["dataset"])
+                if action == "manifest":
+                    return read_json(d / "manifest.json")
+                if action == "history":
+                    return read_json(_child(d / "models", data["model"]) / "history.json")
+                path = _child(d / "evaluation", data["report"])
+                report = read_json(path / "comparison.json")
+                if action == "report":
+                    return report
+                frame = report["frames"][data["index"]]
+                pair = [r for r in report["frames"] if r["image"] == frame["image"]]
+                def read(root, file):
+                    return tifffile.imread(_inside(root, file))
+                return dict(raw=_plane(read(d, frame["image"])), reference=_plane(read(d, frame["mask"]), True),
+                            predictions={r["model"]: _plane(read(path, r["prediction"]), True) for r in pair},
+                            errors={r["model"]: _plane(read(path, r["errors"]), True) for r in pair})
+            else:
+                raise ValueError("Unknown request")
+            return {}
+
+    def close(self):
+        self.cancel.set()
+        if hasattr(self, "worker"):
+            self.worker.join()
+        for editor in self.editors.values():
+            editor.close()
+
+
+class StudioSession:
+    """Running local workspace. Use as a context manager or call close()."""
+
+    def __init__(self, experiment, port):
+        studio = self.studio = _Studio(experiment)
+        token = secrets.token_urlsafe(32)
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def send(self, data, status=200, mime="application/json"):
+                body = json.dumps(data, allow_nan=False).encode() if mime == "application/json" else data
+                self.send_response(status)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; object-src 'none'")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def valid(self):
+                host = f"127.0.0.1:{self.server.server_port}"
+                return self.headers.get("Host") == host and self.headers.get("Origin") in (None, "http://" + host)
+
+            def do_GET(self):
+                if not self.valid():
+                    return self.send({}, 403)
+                assets = {"/": ("studio.html", "text/html; charset=utf-8"), "/studio.css": ("studio.css", "text/css"),
+                          "/studio.js": ("studio.js", "text/javascript"), "/icon.png": ("../icon.png", "image/png")}
+                if self.path not in assets:
+                    return self.send({}, 404)
+                name, mime = assets[self.path]
+                body = (Path(__file__).parent / "viewer" / name).read_bytes()
+                if self.path == "/":
+                    body = body.replace(b"__STUDIO_TOKEN__", token.encode())
+                self.send(body, mime=mime)
+
+            def do_POST(self):
+                if not self.valid() or self.headers.get("X-Studio-Token") != token:
+                    return self.send({}, 403)
+                try:
+                    size = int(self.headers["Content-Length"])
+                    if not 0 < size <= 4 * 1024 * 1024:
+                        raise ValueError("Expected a JSON object under 4 MiB")
+                    self.send(studio.request(self.path.strip("/"), json.loads(self.rfile.read(size))))
+                except Exception as exc:
+                    self.send({"error": str(exc) or type(exc).__name__}, 400)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        atexit.register(self.close)
+
+    def close(self):
+        """Stop pending work and close any associated local editors."""
+        if self.thread.is_alive():
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join()
+            self.studio.close()
+            atexit.unregister(self.close)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def launch_studio(root, *, workspace=None, port=0, open_browser=True):
+    """Start a local experiment manager on a loopback port and return its session.
+
+    Supply a raw folder or an open Experiment. Use workspace to keep analysis
+    outside a read-only source tree. In a notebook keep the session alive.
+    """
+    exp = root if hasattr(root, "records") else open_experiment(root, workspace=workspace)
+    session = StudioSession(exp, port)
+    if open_browser:
+        webbrowser.open(session.url)
+    return session

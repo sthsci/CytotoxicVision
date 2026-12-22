@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__STUDIO_TOKEN__"><title>CytotoxicVision · Experiments</title>
+<link rel="icon" href="/icon.png"><link rel="stylesheet" href="/studio.css"><script src="/studio.js" defer></script></head>
+<body>
+<header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">2.0</span>
+<nav id="nav"><button data-page="fields">Experiment</button><button data-page="process">Process</button><button data-page="review">Review</button><button data-page="train">Train</button><button data-page="evaluate">Compare</button></nav>
+<span id="source"></span><button id="refresh">Refresh</button></header>
+<div id="feedback" role="status"><span id="message">Opening experiment…</span><progress hidden></progress><button hidden id="cancel">Cancel</button></div>
+<main>
+<section id="fields">
+<div class="heading"><div><h1>Experiment</h1><p id="folder"></p></div>
+<button id="duplicates">Check duplicates</button><button id="settings">Import settings</button><button class="primary" id="toProcess">Process selection</button></div>
+<div class="split">
+<article>
+<div class="row"><input id="search" type="search" placeholder="Search files or groups" aria-label="Search fields"><select id="filter" aria-label="Status"><option>All fields</option><option>Unprocessed</option><option>Segmented</option><option>Reviewed</option><option>Errors</option></select>
+<button id="selectVisible">Select visible</button><button id="clear">Clear</button><button id="thumbs">Thumbnails</button><span id="total"></span></div>
+<div id="catalog" class="scroll"></div>
+</article>
+<aside><h2>Field details</h2><div id="details"></div>
+<div id="groupEditor"></div><div class="row"><button id="addGroup">+ Variable</button><button id="saveGroups">Save groups</button></div>
+<details><summary>Acquisition metadata</summary><pre id="meta"></pre></details>
+<details><summary>Transfer groups by CSV</summary><p>Use a file in the analysis workspace. Export a new file, edit the group columns, then import.</p>
+<label>Filename<input id="csv" value="groups.csv"></label><div class="row"><button id="exportCsv">Export</button><button id="importCsv">Import</button></div></details>
+</aside></div></section>
+<section id="process" hidden>
+<div class="heading"><div><h1>Process images</h1><p id="selection"></p></div>
+<select id="preset" aria-label="Preset"></select><button id="load">Load</button><button id="save">Save preset</button>
+<button class="primary" id="run">Run selection</button></div>
+<div class="layout">
+<aside><h2>Input</h2><label>Preview field<select id="field"></select></label>
+<label>Frame <output id="frameValue"></output><input id="frame" type="range" min="0" value="0"></label>
+<label>Batch frames<input id="frames" placeholder="All, or 0:50:2"></label><small>Start : stop : step, excluding stop. Indices start at 0.</small>
+<label>Z plane or projection<select id="z"></select></label>
+<hr><h2>Mask layers</h2><div id="layers"></div><button id="addLayer">+ Add layer</button>
+<label>Layer name<input id="name"></label><label>Source channel<select id="channel"></select></label>
+<label>Normalisation scope<select id="scope"><option value="frame">Each frame</option><option value="series">Selected series</option></select></label>
+<details><summary>Installed models</summary><div id="backends"></div></details></aside>
+<article class="preview">
+<div class="row"><button id="preview">Preview images</button><button id="predict" class="primary">Test segmentation</button>
+<label class="inline"><input id="contours" type="checkbox" checked> Contours</label></div>
+<div class="images" id="images"></div>
+<div id="stats"></div><div id="histograms" class="pair"></div>
+<div class="row"><label class="inline">Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label><small>Drag to pan both images. Each display spans its own intensity range.</small></div>
+</article>
+<aside><h2>Preprocessing</h2><div id="steps"></div>
+<div class="row"><select id="operation" aria-label="Operation"></select><button id="add">+ Add</button></div>
+<hr><h2>Segmentation</h2><label>Method<select id="method"></select></label><div id="params"></div>
+<small id="advice"></small><details><summary>Model and image guidance</summary><p>Choose StarDist fluorescence for stained nuclei. Watershed separates bright regions using local peaks. For Cellpose, enter a supported model name or a trusted local weights path. Pretrained models may download on first use. Disable model normalisation to preserve a calibrated input scale.</p></details></aside>
+</div></section>
+<section id="review" hidden>
+<div class="heading"><div><h1>Review masks</h1><p>Each run preserves its starting labels. Save a status of Correct or Corrected for each approved frame and layer.</p></div>
+<button id="toTrain" class="primary">Use selected runs</button></div>
+<article id="runs" class="scroll"></article><article id="quality" hidden></article>
+</section>
+<section id="train" hidden>
+<div class="heading"><div><h1>Fine-tune Cellpose</h1><p>Keep all frames from a field together. Hold back independent test groups for the final comparison.</p></div><button id="toCompare">Compare models →</button></div>
+<div class="layout train">
+<aside><h2>1 · Curate examples</h2><p id="approved"></p><label>Dataset name<input id="datasetName" value="annotations-01"></label>
+<label>Mask layer index<input type="number" min="0" id="layerIndex" value="0"></label>
+<label>Group by<input id="groupBy" list="groups" value="donor"></label><datalist id="groups"></datalist>
+<label>Split seed<input type="number" id="seed" value="42" min="0"></label>
+<details><summary>Manual assignments</summary><div id="assignments"></div></details>
+<button id="curate" class="primary">Create dataset</button><p>Use at least two groups for training and validation, and three or more for an independent test.</p></aside>
+<article><h2>Training history</h2><div class="row"><select id="past" aria-label="Completed model"></select><button id="showHistory">Show history</button></div>
+<div id="loss"></div><div id="rate"></div><p id="saved"></p><div id="counts"></div>
+<details><summary>Dataset membership</summary><div id="members" class="scroll"></div></details></article>
+<aside><h2>2 · Train</h2><label>Dataset<select id="dataset"></select></label>
+<label>New model name<input id="modelName" value="tuned-01"></label><div id="trainParams"></div>
+<button class="primary" id="trainButton">Start training</button></aside></div>
+</section>
+<section id="evaluate" hidden><div class="heading"><div><h1>Compare models</h1><p>Both models use the same held-out images. Keep the test set independent of model selection.</p></div><button class="primary" id="evaluateButton">Evaluate test split</button></div>
+<div class="split reversed"><aside><label>Dataset<select id="evalData"></select></label><label>Tuned model<select id="evalModel"></select></label>
+<label>Reference model<input id="base" value="cpsam"></label><label>Device<select id="device"><option>auto</option><option>cpu</option><option>cuda</option><option>mps</option></select></label>
+<label>New report name<input id="reportName" value="comparison-01"></label>
+<hr><label>Saved comparison<select id="reports"></select></label><button id="showReport">Open report</button>
+<label>Test image<select id="example"></select></label><label class="inline"><input type="checkbox" id="errors"> Show errors</label>
+<label>Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label>
+<div id="legend"></div><button id="adopt">Use tuned model in Process</button></aside>
+<article><div id="metrics" class="scroll"></div><div id="comparison" class="images"></div><details><summary>By group</summary><div id="byGroup" class="scroll"></div></details></article>
+</div></section>
+</main>
+<dialog id="config"><form method="dialog"><h2>Import settings</h2>
+<p>Assign folder levels from outermost to innermost. Rescan to discover new data.</p>
+<label>Group names, separated by commas<input id="levels" placeholder="donor, condition"></label>
+<label>Override TIFF axes only when needed<input id="axes" placeholder="e.g. TYX"></label>
+<label class="inline"><input id="sequence" type="checkbox"> Group numbered TIFF sequences</label>
+<div class="row"><button>Cancel</button><button class="primary" id="rescan">Rescan</button></div></form></dialog>
+<dialog id="saveDialog"><form method="dialog"><label>New preset name<input id="recipeName" required></label><div class="row"><button formnovalidate>Cancel</button><button class="primary" value="save">Save</button></div></form></dialog>
+</body></html>

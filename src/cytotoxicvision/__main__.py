@@ -7,6 +7,11 @@ from . import create_project, create_demo, launch, open_napari, export_masks
 def main():
     parser = argparse.ArgumentParser(description='CytotoxicVision local mask editor')
     sub = parser.add_subparsers(dest='command', required=True)
+    studio = sub.add_parser('studio', help='Open an experiment in a desktop window or local browser')
+    studio.add_argument('root', nargs='?', help='Image folder. Omit for a desktop folder picker.')
+    studio.add_argument('--workspace', help='Analysis directory outside the raw data, if desired')
+    studio.add_argument('--browser', action='store_true', help='Use the default browser instead of Qt')
+    studio.add_argument('--demo', action='store_true', help='Create synthetic images in a new root folder first')
     demo = sub.add_parser('demo', help='Create synthetic data without opening the editor')
     demo.add_argument('project')
     demo.add_argument('--scratch', action='store_true')
@@ -31,7 +36,23 @@ def main():
     export = sub.add_parser('export', help='Export all saved masks and their audit trail')
     export.add_argument('project')
     args = parser.parse_args()
-    if args.command == 'demo':
+    if args.command == 'studio':
+        from . import create_demo_experiment, launch_studio
+        if not args.root and (args.demo or args.browser):
+            parser.error('Specify a folder for --demo or --browser')
+        if args.demo:
+            create_demo_experiment(args.root)
+        if not args.browser:
+            from .desktop import run
+            return run(args.root, studio=True, workspace=args.workspace)
+        with launch_studio(args.root, workspace=args.workspace) as session:
+            print(f'Experiment: {session.url}\nPress Ctrl+C to stop.', flush=True)
+            try:
+                while True:
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                pass
+    elif args.command == 'demo':
         print(create_demo(args.project, scratch=args.scratch))
     elif args.command == 'create':
         print(create_project(args.project, args.images, args.masks, axes=args.axes, mask_axes=args.mask_axes,

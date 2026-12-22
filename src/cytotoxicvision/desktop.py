@@ -63,13 +63,24 @@ class EditorWindow(QMainWindow):
             self.page.triggerAction(QWebEnginePage.WebAction.RequestClose)
 
 
-def run(project):
+def run(project, *, studio=False, workspace=None):
     app = QApplication(sys.argv[:1])
     app.setApplicationName('CytotoxicVision')
     # The application-wide icon also identifies this process in the macOS Dock.
     app.setWindowIcon(QIcon(str(Path(__file__).resolve().with_name('icon.png'))))
-    with launch(project, open_browser=False) as session:
+    if studio:
+        from .studio import launch_studio
+        if not project:
+            project = QFileDialog.getExistingDirectory(None, "Open microscopy experiment")
+            if not project:
+                return
+        session = launch_studio(project, workspace=workspace, open_browser=False)
+    else:
+        session = launch(project, open_browser=False)
+    with session:
         window = EditorWindow(session)
+        if studio:
+            window.setWindowTitle("CytotoxicVision · Experiment studio")
         window.show()
         app.exec()
         window.deleteLater()

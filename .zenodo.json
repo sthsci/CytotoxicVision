@@ -1,7 +1,7 @@
 {
-  "title": "CytotoxicVision: image and mask review",
+  "title": "CytotoxicVision: microscopy experiments and segmentation",
   "upload_type": "software",
-  "description": "CytotoxicVision provides a local microscopy image and segmentation-mask editor in a desktop window or browser, with Python and Jupyter launch, a napari launcher plugin, reviewed-mask exports and a saved-mask viewing companion. The original time-lapse analysis pipeline is preserved as a prototype.",
+  "description": "CytotoxicVision organises local microscopy acquisitions, preprocesses image channels and segments individual cells. Users can review masks, fine-tune Cellpose on approved examples and compare predictions on held-out fields through a graphical interface or Python.",
   "creators": [
     {
       "name": "Sung, Elephes"
@@ -31,5 +31,5 @@
       "scheme": "url"
     }
   ],
-  "version": "1.0.1"
+  "version": "2.0.0"
 }

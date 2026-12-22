@@ -1,0 +1,96 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const [url, artifacts] = process.argv.slice(2);
+
+async function main() {
+  const browser = await chromium.launch({
+    channel: process.env.CV_BROWSER_CHANNEL === "chromium" ? undefined : "chrome",
+    headless: true,
+  });
+  const page = await browser.newPage({viewport: {width: 1512, height: 982}});
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const el = selector => page.locator(selector);
+  const capture = name => page.screenshot({path: path.join(artifacts, "studio-" + name + ".png")});
+  async function waitFor(selector) {
+    await el(selector + ", #feedback.error").first().waitFor();
+    if (await el("#feedback.error").count()) throw Error(await el("#message").textContent());
+  }
+  try {
+    await page.goto(url);
+    await waitFor("#catalog tbody tr:nth-child(3)");
+    assert.equal(await el("#catalog tbody tr").count(), 3);
+    assert.match(await el("#details").textContent(), /Nuclei/);
+    await el("#search").fill("D01");
+    assert.equal(await el("#catalog tbody tr").count(), 1);
+    await el("#search").fill("");
+    await el("#selectVisible").click();
+    assert.equal(await el("#catalog :checked").count(), 3);
+    await capture("catalogue");
+
+    await el("#toProcess").click();
+    await el("#name").fill("Nuclei");
+    await el("#operation").selectOption("normalize");
+    await el("#add").click();
+    await el("#method").selectOption("watershed");
+    await el("#preview").click();
+    await waitFor("#histograms canvas");
+    assert.equal(await el("#images canvas").count(), 2);
+    await el("#predict").click();
+    await waitFor("#stats details");
+    assert.match(await el("#stats").textContent(), /^9 objects/);
+    await capture("preview");
+
+    await el("#run").click();
+    await waitFor("#review:not([hidden]) #runs tbody tr:nth-child(3)");
+    const rows = el("#runs tbody tr");
+    assert.equal(await rows.count(), 3);
+    await rows.first().getByRole("button", {name: "Quality"}).click();
+    await waitFor("#quality tbody tr:nth-child(2)");
+    assert.equal(await el("#quality canvas").count(), 5);
+    await capture("quality");
+
+    for (const donor of ["D01", "D02", "D03"]) {
+      const row = rows.filter({hasText: donor});
+      await row.getByRole("button", {name: "Edit masks"}).click();
+      await page.waitForFunction(() => document.querySelector("#message")?.textContent.startsWith("Ready."));
+      await el("#reviewer").fill("Synthetic review");
+      await el("#status").selectOption("correct");
+      await el("#save").click();
+      await page.waitForFunction(() => document.querySelector("#message").textContent.startsWith("Saved.") &&
+        !document.querySelector("#save").disabled);
+      await el("#backStudio").click();
+      await waitFor("#review:not([hidden]) #runs tbody tr:nth-child(3)");
+      await row.getByText("1 / 2", {exact: true}).waitFor();
+    }
+
+    for (const row of await rows.all()) await row.getByRole("checkbox").check();
+    await el("#toTrain").click();
+    assert.match(await el("#approved").textContent(), /3 approved/);
+    await el("#datasetName").fill("curated");
+    await el("#curate").click();
+    await waitFor("#counts tbody tr");
+    await page.getByText("Dataset membership", {exact: true}).click();
+    await waitFor("#members tbody tr:nth-child(3)");
+    assert.equal(await el("#members tbody tr").count(), 3);
+    for (const split of ["train", "validation", "test"])
+      assert.equal(await el("#members").getByText(split, {exact: true}).count(), 1);
+    await capture("dataset");
+    assert.deepEqual(errors, []);
+    fs.writeFileSync(path.join(artifacts, "studio-browser.json"), JSON.stringify({
+      passed: true, fields: 3, frames: 6, approved: 3, browser_errors: errors
+    }, null, 2) + "\n");
+    console.log("Studio passed from acquisition through review and grouped dataset creation.");
+  } catch (error) {
+    console.error("Browser errors", errors, "Last message", await el("#message").textContent({timeout: 1000}).catch(() => ""));
+    await capture("failure").catch(() => {});
+    throw error;
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => {console.error(error.stack); process.exitCode = 1;});

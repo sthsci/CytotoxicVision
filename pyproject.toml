@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cytotoxicvision"
-version = "1.0.1"
-description = "Microscopy mask correction in a desktop window or browser, with Python, Jupyter and napari launch"
+version = "2.0.0"
+description = "Local microscopy experiments, segmentation, mask review and Cellpose fine-tuning"
 classifiers = ["Framework :: napari"]
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,10 +15,16 @@ authors = [{name = "Elephes Sung"}]
 dependencies = ["numpy>=1.26", "tifffile>=2024.8.30"]
 
 [project.optional-dependencies]
+io = ["nd2>=0.10", "pylibCZIrw>=4.1", "Pillow>=10", "imagecodecs>=2024.6"]
+processing = ["scikit-image>=0.25,<1", "PyWavelets>=1.6"]
+cellpose = ["cytotoxicvision[processing]", "cellpose>=4.0.9,<5", "matplotlib>=3.8"]
+stardist = ["cytotoxicvision[processing]", "stardist>=0.9.1,<1", "tensorflow>=2.15"]
+all = ["cytotoxicvision[desktop,io,processing,cellpose,stardist]"]
+docs = ["sphinx>=8.1", "pydata-sphinx-theme>=0.16"]
 notebook = ["jupyterlab>=4", "ipykernel>=6"]
 desktop = ["PyQt6>=6.5", "PyQt6-WebEngine>=6.5"]
 napari = ["napari[pyqt6]>=0.5", "PyQt6-WebEngine>=6.5"]
-test = ["pytest>=8", "build", "nbformat", "nbclient", "ipykernel"]
+test = ["cytotoxicvision[processing]", "Pillow>=10", "matplotlib>=3.8", "pytest>=8", "build", "nbformat", "nbclient", "ipykernel"]
 
 [project.scripts]
 cytotoxicvision = "cytotoxicvision.__main__:main"
@@ -27,6 +33,7 @@ cytotoxicvision = "cytotoxicvision.__main__:main"
 cytotoxicvision = "cytotoxicvision:napari.yaml"
 
 [project.urls]
+Documentation = "https://sthsci.github.io/CytotoxicVision/"
 Repository = "https://github.com/sthsci/CytotoxicVision"
 Issues = "https://github.com/sthsci/CytotoxicVision/issues"
 

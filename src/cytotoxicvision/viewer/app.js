@@ -730,3 +730,11 @@ async function selectBatch(nextRun) {
 $("run").onchange=()=>selectBatch($("run").value);
 $("refresh-runs").onclick=()=>{if(!busy)refreshRuns().catch(error=>message(error.message,true));};
 (async()=>{try{const runs=await refreshRuns();$("reviewer").value=localStorage.getItem("imaging-reviewer")||"";await selectBatch(runs.default_run);}catch(error){message(error.message,true);}})();
+
+if (window.location?.hash === "#studio") {
+  const back = document.createElement("button");
+  back.id = "backStudio";
+  back.textContent = "← Review runs";
+  back.onclick = () => window.history.back();
+  document.querySelector("header").prepend(back);
+}
