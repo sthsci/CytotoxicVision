@@ -10,16 +10,18 @@ Jupyter can launch the desktop window with `cv.launch_desktop(project)`. The
 napari Plugins menu includes **CytotoxicVision → Segmentation correction**,
 which opens the same editor and preserves its revision journal.
 
-## Install the release wheel
+## Install from PyPI
 
 Use a separate environment with Python 3.11 or newer. Python 3.13 is the
 recommended starting point for the desktop and napari examples.
 
 ```bash
-python -m pip install "cytotoxicvision[desktop] @ https://github.com/sthsci/CytotoxicVision/releases/download/v1.0.0/cytotoxicvision-1.0.0-py3-none-any.whl"
+python -m pip install "cytotoxicvision[desktop]==1.0.0"
 cytotoxicvision demo demo-project
 cytotoxicvision desktop demo-project
 ```
+
+The wheel and source distribution are also attached to this GitHub release.
 
 For napari, replace `[desktop]` with `[napari]`, run `napari`, and select the
 project's `project.json` from the Segmentation correction panel. For browser
