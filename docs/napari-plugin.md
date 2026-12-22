@@ -6,16 +6,19 @@ It uses the same editing tools, save history and exports as the browser editor.
 
 ## Install
 
-Use the environment in which napari is installed. From the CytotoxicVision checkout:
+Use the environment in which napari is installed:
 
 ```bash
-python -m pip install -e ".[napari]"
+python -m pip install "cytotoxicvision[napari]==1.0.1"
 napari
 ```
 
+For an editable source installation, run `python -m pip install -e ".[napari]"`
+from the CytotoxicVision checkout instead.
+
 The extra installs napari with PyQt6 and the desktop renderer. If napari already
-uses another Qt backend, install `.[desktop]` in that environment instead. The
-editor runs in a separate process and uses PyQt6 there; it does not change the
+uses another Qt backend, install `cytotoxicvision[desktop]==1.0.1` in that
+environment instead. The editor runs in a separate process and uses PyQt6 there; it does not change the
 Qt backend of the running napari application.
 
 ## Open a project
@@ -31,7 +34,7 @@ Save and close the editor before closing napari.
 
 The optional viewing companion, `cv.open_napari(project)`, displays original
 images and read-only snapshots of saved masks. Reopen it to refresh after saving.
-Native napari label editing and live synchronization are not included in 1.0.0.
+Native napari label editing and live synchronization are not included.
 
 ## Python implementation
 

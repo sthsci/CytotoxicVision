@@ -40,3 +40,17 @@ Runtime reports and screenshots are generated under the ignored
 `test-artifacts/` directory. Reproduce the browser checks with
 `python tests/run_browser_checks.py`; they require the npm test dependency and
 Google Chrome, or `CV_BROWSER_CHANNEL=chromium` with Playwright Chromium installed.
+
+## Version 1.0.1 logo checks
+
+The official peach artwork and installed PNG are byte-for-byte identical.
+A clean wheel installation launched from outside the checkout set the Qt
+application icon before constructing the first window; the window inherited
+that icon. Checks covered 16, 32, 64, 128, 256 and 512 logical pixels at device
+pixel ratios 1 and 2. Transparent corners were preserved, with expected edge
+antialiasing at 16 physical pixels. Both existing desktop regression tests passed.
+The README header was visually checked on light and dark backgrounds.
+
+Actual macOS Dock appearance could not be visually confirmed because computer-use
+access to the Dock timed out. Direct PyCharm launch and Windows/Linux icon
+appearance were not checked. No CytotoxicVision `.app` bundle was found to update.

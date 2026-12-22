@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cytotoxicvision"
-version = "1.0.0"
+version = "1.0.1"
 description = "Microscopy mask correction in a desktop window or browser, with Python, Jupyter and napari launch"
 classifiers = ["Framework :: napari"]
 readme = "README.md"

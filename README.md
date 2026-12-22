@@ -1,4 +1,4 @@
-<img align="right" width="112" height="112" alt="CytotoxicVision logo: peach and blue cell outlines" src="src/cytotoxicvision/icon.png">
+<img align="right" width="112" height="112" alt="CytotoxicVision logo: peach and blue cell outlines" src="https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/src/cytotoxicvision/icon.png">
 
 # CytotoxicVision
 
@@ -12,10 +12,11 @@ It covers image import, preprocessing, segmentation, tracking, cell interactions
 and fluorescence analysis. The first release of the new editor focuses on mask
 correction and annotation.
 
-**Version `1.0.0` introduces the packaged segmentation editor.** Use it in a
+**Current release: `1.0.1`.** The packaged editor introduced in 1.0.0 opens in a
 separate desktop window or a local browser. Python, Jupyter and napari can launch
-the same editor. [Download the 1.0.0 release](https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.0)
-for an installable wheel, or follow the source installation below.
+the same editor. Version 1.0.1 adds the official peach logo to the README and
+desktop application. Install from PyPI below, or download a wheel from the
+[1.0.1 release](https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.1).
 
 ![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/docs/images/editor.png)
 
@@ -59,14 +60,12 @@ Use a separate environment with Python 3.11 or newer. Python 3.13 is a
 practical choice for the desktop editor and napari integration. The editor dependencies are installed
 with the package; `requirements.txt` is for the original pipeline.
 
-Clone the repository and create an environment:
+Install the published desktop package in a separate environment:
 
 ```bash
-git clone https://github.com/sthsci/CytotoxicVision.git
-cd CytotoxicVision
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[desktop]"
+python -m pip install "cytotoxicvision[desktop]==1.0.1"
 cytotoxicvision demo demo-project
 cytotoxicvision desktop demo-project
 ```
@@ -81,8 +80,18 @@ discarding unsaved edits. Reopen the same project to continue. To practice creat
 `cytotoxicvision demo empty-project --scratch` instead.
 
 For browser use, the smaller base installation is sufficient:
-`python -m pip install -e .`, followed by `cytotoxicvision edit demo-project`.
-The browser server stops with Ctrl+C. See the [desktop guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/desktop.md)
+`python -m pip install "cytotoxicvision==1.0.1"`, followed by `cytotoxicvision edit demo-project`.
+The browser server stops with Ctrl+C.
+
+To work from source, activate your environment and run:
+
+```bash
+git clone https://github.com/sthsci/CytotoxicVision.git
+cd CytotoxicVision
+python -m pip install -e ".[desktop]"
+```
+
+See the [desktop guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/desktop.md)
 for notebook launch, downloads and window lifetime.
 
 ## Open your images and masks
@@ -126,7 +135,7 @@ processed-image comparisons, metadata, and size limits.
 ## Python, Jupyter and napari
 
 Install desktop and notebook support with
-`python -m pip install -e ".[desktop,notebook]"`, then open
+`python -m pip install "cytotoxicvision[desktop,notebook]==1.0.1"`, then open
 [the editor notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/mask_editor.ipynb)
 in a local kernel.
 
@@ -141,7 +150,7 @@ needed. The window runs in its own process. Keep the kernel running while
 editing, and save and close the window before stopping the kernel. To use a browser
 instead, call `cv.launch("my-project")` and keep that kernel running.
 
-Install napari support with `python -m pip install -e ".[napari]"`, then run
+Install napari support with `python -m pip install "cytotoxicvision[napari]==1.0.1"`, then run
 `napari`. Open **Plugins → CytotoxicVision → Segmentation correction**, select
 the project's `project.json`, and click **Run**. The plugin opens the full editor
 in a separate desktop window. See the [napari guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/napari-plugin.md).
@@ -205,7 +214,7 @@ requires the corresponding inputs and local configuration.
 
 See the [roadmap](https://github.com/sthsci/CytotoxicVision/blob/main/docs/roadmap.md) for planned tracking, cell-interaction,
 fluorescence and cytotoxicity analyses. The [release guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md)
-covers version `1.0.0`, PyPI installation and Zenodo archiving.
+covers version `1.0.1`, PyPI installation and Zenodo archiving.
 
 To run the checks:
 
@@ -230,11 +239,10 @@ If you use the original pipeline, cite:
 > Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
-For the segmentation editor, cite:
-
-> Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2026).
-> *CytotoxicVision: image and mask review* (Version 1.0.0). Zenodo.
-> [doi:10.5281/zenodo.25519709](https://doi.org/10.5281/zenodo.25519709).
+For the segmentation editor, cite the version you used from the
+[Zenodo version history](https://doi.org/10.5281/zenodo.17011640).
+The [1.0.1 release page](https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.1)
+links to its archive once available.
 
 Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
 with source attribution in [`THIRD_PARTY_NOTICES.md`](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md).
