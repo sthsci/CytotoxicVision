@@ -9,7 +9,7 @@ scikit-image==0.26.0
 PyWavelets==1.9.0
 matplotlib==3.10.8
 numba==0.64.0
-cellpose==4.0.9
+cellpose==4.3
 tensorflow==2.21.0
 keras==3.13.2
 csbdeep==0.8.2

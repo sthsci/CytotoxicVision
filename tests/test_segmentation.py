@@ -1,4 +1,6 @@
 import json
+import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -11,6 +13,31 @@ def test_backend_info():
     assert info.keys() == seg.SEGMENTERS.keys()
     assert all(isinstance(item["available"], bool) for item in info.values())
     json.dumps(info, allow_nan=False)
+
+
+@pytest.mark.parametrize('version, names', [('4.0.9', ['cpsam']), ('4.3', ['cpsam', 'cpsam_v2'])])
+def test_cellpose_model_selection(monkeypatch, version, names):
+    monkeypatch.setattr(seg, '_version', lambda name: {'cellpose': version, 'torch': '2.10'}.get(name))
+    assert seg.backend_info()['cellpose']['models'] == names
+    accelerator = SimpleNamespace(is_available=lambda: False)
+    torch = SimpleNamespace(cuda=accelerator, backends=SimpleNamespace(mps=accelerator), device=str)
+    models = SimpleNamespace(MODEL_NAMES=names, CellposeModel=lambda **kwargs: kwargs)
+    monkeypatch.setitem(sys.modules, 'torch', torch)
+    monkeypatch.setitem(sys.modules, 'cellpose', SimpleNamespace(models=models))
+    assert seg.load_cellpose()['pretrained_model'] == seg.SEGMENTERS['cellpose']['model'] == 'cpsam'
+    for model in names:
+        assert seg.load_cellpose(model)['pretrained_model'] == model
+    if 'cpsam_v2' not in names:
+        with pytest.raises(ValueError, match='checkpoint'):
+            seg.load_cellpose('cpsam_v2')
+
+
+def test_stardist_cache_error(monkeypatch):
+    models = SimpleNamespace(StarDist2D=SimpleNamespace(from_pretrained=lambda name: None))
+    monkeypatch.setitem(sys.modules, 'stardist.models', models)
+    seg.clear_model_cache()
+    with pytest.raises(ValueError, match='Keras cache'):
+        seg.segment(np.eye(32), method='stardist')
 
 
 def test_watershed():

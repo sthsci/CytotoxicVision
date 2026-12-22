@@ -50,8 +50,10 @@ def backend_info():
 def load_cellpose(model="cpsam", device="auto"):
     """Load fresh Cellpose 4 weights for training or independent evaluation.
 
-    Supply a built-in model name or a trusted local checkpoint. Device choices
-    are auto, cpu, cuda and mps. Auto prefers CUDA, then Apple MPS, then CPU.
+    Supply a built-in model name or a trusted local checkpoint. The original
+    cpsam weights remain the default. Select cpsam_v2 on Cellpose 4.2 or newer.
+    Device choices are auto, cpu, cuda and mps. Auto prefers CUDA, then Apple
+    MPS, then CPU.
     A missing checkpoint raises an error instead of silently substituting weights.
     """
     try:
@@ -90,7 +92,10 @@ def _predictor(method, model, device, timestamp):
     except ImportError as exc:
         raise ImportError("Install cytotoxicvision[stardist] for StarDist and TensorFlow") from exc
     if model in _STARDIST_MODELS:
-        return StarDist2D.from_pretrained(model)
+        predictor = StarDist2D.from_pretrained(model)
+        if predictor is None:
+            raise ValueError(f'Could not load {model}. Check the StarDist weights and Keras cache.')
+        return predictor
     directory = Path(model)
     if not (directory / "config.json").is_file() or not any(directory.glob("*.h5")):
         raise ValueError("Choose a StarDist model directory containing config.json and trained .h5 weights")

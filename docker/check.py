@@ -14,7 +14,8 @@ from stardist.models import Config2D, StarDist2D
 import cytotoxicvision as cv
 
 assert torch.version.cuda is None and torch.ones(1).item() == 1
-assert 'cpsam' in models.MODEL_NAMES and callable(train.train_seg)
+assert {'cpsam', 'cpsam_v2'} <= set(models.MODEL_NAMES) and callable(train.train_seg)
+assert {'cpsam', 'cpsam_v2'} <= set(cv.backend_info()['cellpose']['models'])
 assert callable(nd2.ND2File) and callable(czi.open_czi)
 assert all(info['available'] for info in cv.backend_info().values())
 

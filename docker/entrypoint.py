@@ -28,7 +28,8 @@ def warmup():
 
     y, x = np.ogrid[:128, :128]
     image = np.exp(-((y-64)**2 + (x-64)**2) / 250).astype('float32')
-    for method, name in [('cellpose', 'cpsam'), ('stardist', '2D_versatile_fluo'),
+    for method, name in [('cellpose', 'cpsam'), ('cellpose', 'cpsam_v2'),
+                         ('stardist', '2D_versatile_fluo'),
                          ('stardist', '2D_paper_dsb2018')]:
         print(f'Preparing {name}…', flush=True)
         labels = segment(image, method=method, model=name)
@@ -45,6 +46,15 @@ def main():
         os.setgroups([])
         os.setgid(owner.st_gid)
         os.setuid(owner.st_uid)
+    # Keras otherwise redirects downloads to ephemeral /tmp on a cache permission error.
+    for key in ('KERAS_HOME', 'CELLPOSE_LOCAL_MODELS_PATH'):
+        path = Path(os.environ[key])
+        if path.exists() and not os.access(path, os.W_OK):
+            path = path.with_name(f'{path.name}-{os.getuid()}')
+            os.environ[key] = str(path)
+        path.mkdir(exist_ok=True)
+        if not os.access(path, os.W_OK):
+            raise SystemExit(f'Cannot write to {path}. Check Docker model volume permissions.')
     if sys.argv[1:] == ['warmup']:
         warmup()
         return

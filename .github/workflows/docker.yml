@@ -30,6 +30,15 @@ jobs:
           python3 docker/smoke.py first
           docker compose up --no-build -d --force-recreate --wait --wait-timeout 120
           python3 docker/smoke.py reopen
+      - name: Verify CPU model training and offline cache reuse
+        run: |
+          image="$(docker inspect --format '{{.Image}}' "$(docker compose ps -q studio)")"
+          cache="$(docker volume create)"
+          trap 'docker volume rm "$cache"' EXIT
+          for phase in fill reuse cellpose; do
+            docker run --rm --network none -i -v "$cache:/models" --entrypoint python \
+              "$image" -I - "$phase" < docker/check_models.py
+          done
       - name: Open the saved review as a standalone project
         run: |
           export CV_MODE=editor
