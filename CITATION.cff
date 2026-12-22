@@ -4,6 +4,7 @@ type: software
 title: "CytotoxicVision: microscopy experiments and segmentation"
 version: 2.1.0
 date-released: 2026-12-22
+doi: 10.5281/zenodo.25530910
 url: "https://github.com/sthsci/CytotoxicVision/releases/tag/v2.1.0"
 license: MIT
 repository-code: "https://github.com/sthsci/CytotoxicVision"

@@ -1,6 +1,11 @@
 What we tested in version 2.1
 =======================================
 
+The `release commit <https://github.com/sthsci/CytotoxicVision/commit/cd414d34c3f1aefeeb6b770df2ae7d08e07d6a3a>`_
+passed the `editor, tutorial and desktop checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51082291557>`_
+and the `Docker CPU checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51082291607>`_
+on both x86-64 and ARM64.
+
 The acceptance checks below concern software behaviour. A lab adopting a
 model still needs to assess its predictions against independent annotations
 from its own instruments and specimens.

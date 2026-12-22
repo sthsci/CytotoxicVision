@@ -9,6 +9,7 @@ autodoc_member_order = 'bysource'
 autodoc_typehints = 'description'
 html_theme = 'pydata_sphinx_theme'
 html_static_path = ['_static']
+html_sidebars = {page: [] for page in ('demo', 'docker', 'studio', 'editor', 'import', 'checks', 'reproducibility')}
 html_title = f'{project} {release}'
 html_logo = '../../src/cytotoxicvision/icon.png'
 html_favicon = html_logo

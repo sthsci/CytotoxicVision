@@ -38,7 +38,7 @@ For the Mac launcher or Docker, [download and extract the 2.1.0 source](https://
 docker compose up --build
 ```
 
-The first build downloads the software. The tutorial asks separately before downloading images. See [Docker setup and model checks](docs/source/docker.rst) for storage locations and how to open your own acquisitions.
+The first build downloads the software. The tutorial asks separately before downloading images. See [Docker setup and model checks](https://sthsci.github.io/CytotoxicVision/docker.html) for storage locations and how to open your own acquisitions.
 
 ### Segment nuclei in a time-lapse movie
 
@@ -49,7 +49,7 @@ The MitoCheck Consortium's **Fluo-N2DL-HeLa** recordings show H2B–GFP-labelled
 3. Use **Compare thresholds** to inspect Otsu, Yen, Li, ISODATA, Triangle and Mean on one frame. Select a result and check its outlines again on frame 7.
 4. Click **Segment & edit masks**. Split merged nuclei, draw missing contours and enter a reviewer name. Set the frame status, then **Save changes**. **Review runs** returns to the run list.
 
-See the [step-by-step tutorial](https://sthsci.github.io/CytotoxicVision/demo.html). For training practice, review both recordings and group by `file`. Two recordings allow a training and validation split. A [comparison on an independent test set](docs/source/learning.rst) needs at least three groups.
+See the [step-by-step tutorial](https://sthsci.github.io/CytotoxicVision/demo.html). For training practice, review both recordings and group by `file`. Two recordings allow a training and validation split. A [comparison on an independent test set](https://sthsci.github.io/CytotoxicVision/learning.html) needs at least three groups.
 
 ### Native Python installation
 
@@ -125,8 +125,8 @@ print(cv.quality(masks))
 project, = cv.run_batch(experiment, [first], [layer], frames=range(8))
 ```
 
-The [tutorial notebook](notebooks/experiment.ipynb) compares six thresholds
-and opens a review project. The [Python API](docs/source/api.rst) covers
+The [tutorial notebook](https://github.com/sthsci/CytotoxicVision/blob/v2.1.0/notebooks/experiment.ipynb) compares six thresholds
+and opens a review project. The [Python API](https://sthsci.github.io/CytotoxicVision/api.html) covers
 folder selection, preprocessing, segmentation and training.
 
 ### Start with existing masks
@@ -326,8 +326,8 @@ CytotoxicVision is licensed under the [MIT License](https://github.com/sthsci/Cy
 For analyses carried out with version 2.1.0, cite the following release.
 
 > Sung, E., Hosty, C., O'Hanlon, D., & Perez-Carrasco, R. (2026).
-> *CytotoxicVision: microscopy experiments and segmentation* (Version 2.1.0) [Computer software].
-> [GitHub release v2.1.0](https://github.com/sthsci/CytotoxicVision/releases/tag/v2.1.0).
+> *CytotoxicVision: microscopy experiments and segmentation* (Version 2.1.0) [Computer software]. Zenodo.
+> [10.5281/zenodo.25530910](https://doi.org/10.5281/zenodo.25530910).
 
 If you used an earlier version, cite the corresponding record in the
 [Zenodo version history](https://doi.org/10.5281/zenodo.17011640), including

@@ -2,6 +2,8 @@
 
 [HeLa tutorial](https://sthsci.github.io/CytotoxicVision/demo.html) · [Mac app and Docker](https://sthsci.github.io/CytotoxicVision/docker.html) · [Python API](https://sthsci.github.io/CytotoxicVision/api.html) · [Notebook](https://github.com/sthsci/CytotoxicVision/blob/v2.1.0/notebooks/experiment.ipynb)
 
+[PyPI 2.1.0](https://pypi.org/project/cytotoxicvision/2.1.0/) · [Zenodo DOI 10.5281/zenodo.25530910](https://doi.org/10.5281/zenodo.25530910)
+
 Compare six threshold methods on a single microscopy frame, edit the resulting masks and export a labelled TIFF. The guided example uses eight frames from the MitoCheck Consortium’s Fluo-N2DL-HeLa time-lapse recordings.
 
 ## Start the demo

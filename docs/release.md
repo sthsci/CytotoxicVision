@@ -1,5 +1,10 @@
 # Publishing CytotoxicVision 2.1.0
 
+On 22 December 2026, [GitHub release v2.1.0](https://github.com/sthsci/CytotoxicVision/releases/tag/v2.1.0)
+published the [source and wheel on PyPI](https://pypi.org/project/cytotoxicvision/2.1.0/)
+through [the trusted publishing workflow](https://github.com/sthsci/CytotoxicVision/actions/runs/51083431145).
+Zenodo archived the tagged source at [10.5281/zenodo.25530910](https://doi.org/10.5281/zenodo.25530910).
+
 The [release notes](release-notes-2.1.0.md) link to the [HeLa tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
 [installation guide](source/docker.rst) and [Python API](https://sthsci.github.io/CytotoxicVision/api.html).
 The [Zenodo concept DOI](https://doi.org/10.5281/zenodo.17011640) groups all versions.
