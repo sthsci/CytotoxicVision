@@ -1,6 +1,7 @@
 """Reproducible frame selection, batch processing and correction projects."""
 from __future__ import annotations
 
+from copy import deepcopy
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -83,7 +84,11 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
     dictionaries. Raise InterruptedError in the callback to cancel between
     planes. Completed fields survive interruption and earlier runs are immutable.
     """
-    records, layers = list(records), list(layers)
+    records, layers = list(records), deepcopy(list(layers))
+    for spec in layers:
+        params = spec.get("params", {})
+        if params.get("model"):
+            params["model"] = str(Path(params["model"]).expanduser())
     if not records or not layers:
         raise ValueError("Select at least one field and one mask layer")
     if len({r["id"] for r in records}) != len(records):
@@ -93,6 +98,8 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
         raise ValueError("Use distinct, non-empty mask names")
     requested = None if frames is None else list(frames)
     for r in records:
+        if r["shape"][-1] * r["shape"][-2] > 4096**2:
+            raise ValueError("Choose a smaller region. The editor supports up to 16,777,216 pixels per plane.")
         if r.get("error"):
             raise ValueError(r["error"])
         if requested is not None and (not requested or any(type(t) is not int or t < 0 or t >= r["shape"][0]

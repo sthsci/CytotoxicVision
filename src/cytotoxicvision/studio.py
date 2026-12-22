@@ -13,7 +13,7 @@ import webbrowser
 import numpy as np
 import tifffile
 
-from .common import atomic_json, read_json
+from .common import atomic_json, read_json, sha256, digest
 from .experiment import open_experiment
 from .launch import launch
 from .preprocessing import OPERATIONS
@@ -64,6 +64,15 @@ def _approved(project):
 
 def _entries(parent, marker):
     return [p for p in sorted(parent.glob("*")) if not p.is_symlink() and (p / marker).is_file()]
+
+
+def _history(model):
+    report = read_json(model / "history.json")
+    path = Path(report["weights"])
+    if not path.is_relative_to(model):
+        path = model / "models" / path.name
+    report["weights"] = str(_inside(model, path))
+    return report
 
 
 class _Studio:
@@ -122,7 +131,7 @@ class _Studio:
                                   predict=data["predict"], **params)
             out = dict(raw=_plane(a), processed=_plane(b), masks=_plane(masks, True))
             if data["predict"]:
-                out.update(stats=quality(masks), objects=objects(masks))
+                out.update(stats=quality(masks), objects=objects(masks) if masks.any() else [])
             return out
         dataset = _child(self.training, data["dataset"])
         if action == "curate":
@@ -135,8 +144,10 @@ class _Studio:
             result = train_cellpose(dataset, name=model.name, destination=model, progress=progress, **data["options"])
             return result
         if action == "evaluate":
-            history = read_json(model / "history.json")
+            history = _history(model)
             weights = history["weights"]
+            if sha256(weights) != history["weights_sha256"] or history["dataset_id"] != digest(read_json(dataset / "manifest.json")):
+                raise ValueError("Model or dataset has changed since training")
             target = _child(_child(dataset, "evaluation"), data["report"])
             target.parent.mkdir(exist_ok=True)
             report = evaluate(dataset, {"original": data["base"], "tuned": str(_inside(dataset, weights))},
@@ -206,7 +217,7 @@ class _Studio:
                 if action == "manifest":
                     return read_json(d / "manifest.json")
                 if action == "history":
-                    return read_json(_child(d / "models", data["model"]) / "history.json")
+                    return _history(_child(d / "models", data["model"]))
                 path = _child(d / "evaluation", data["report"])
                 report = read_json(path / "comparison.json")
                 if action == "report":

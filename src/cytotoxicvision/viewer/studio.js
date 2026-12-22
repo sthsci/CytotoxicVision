@@ -403,7 +403,7 @@ function runs() {
     const controls=elt("div",null,"row");
     controls.append(button("Quality",()=>qc(r.name)),button("Edit masks",async()=>{
       if(busy)throw Error("Wait until processing is complete.");
-      sessionStorage.setItem("returnPage","review");
+      sessionStorage.setItem("reviewState",JSON.stringify({selected:[...selected],picked:[...picked],layers,activeLayer}));
       location.href=(await post("edit",{name:r.name})).url+"#studio";
     },"primary"));
     return [check(picked,r.name,assignments),r.source_path,r.model,r.layers.join(", "),r.approved+" / "+r.total,new Date(r.created).toLocaleString(),controls];
@@ -413,6 +413,8 @@ function runs() {
 }
 function assignments(){
   const rows=state.runs.filter(r=>picked.has(r.name)),key=$("groupBy").value;
+  const common=(rows[0]?.layers || []).flatMap((name,i)=>rows.every(r=>r.layers[i]===name)?[[i,name]]:[]);
+  options($("layerIndex"),common);
   txt("approved",rows.length+" selected runs · "+rows.reduce((n,r)=>n+r.approved,0)+" approved across all layers.");
   $("assignments").replaceChildren();
   if(key==="frame")$("assignments").append(elt("p","Adjacent frames may leak across splits. Use donor or fov instead."));
@@ -424,6 +426,7 @@ function assignments(){
 }
 $("groupBy").oninput=assignments;
 $("curate").onclick=safe(async()=>{
+  if (!$("layerIndex").value) throw Error("Select runs with the same mask layer name and order.");
   if($("groupBy").value==="frame"&&!confirm("Adjacent frames may leak across splits. Proceed with frame splitting?"))return;
   const pairs=[...$("assignments").querySelectorAll("select")].filter(e=>e.value!=="auto").map(e=>[e.dataset.group,e.value]);
   const dataset=$("datasetName").value;
@@ -522,5 +525,13 @@ async function refresh(){
 }
 $("refresh").onclick=safe(refresh);
 window.addEventListener("pageshow",safe(async()=>{
-  await refresh();show(sessionStorage.getItem("returnPage")||"fields");sessionStorage.removeItem("returnPage");
+  const saved=JSON.parse(sessionStorage.getItem("reviewState")||"null");
+  if(saved){
+    selected.clear();picked.clear();
+    saved.selected.forEach(x=>selected.add(x));saved.picked.forEach(x=>picked.add(x));
+    layers=saved.layers;activeLayer=saved.activeLayer;
+    sessionStorage.removeItem("reviewState");
+    $("seed").value="42";$("groupBy").value="donor";
+  }
+  await refresh();show(saved?"review":"fields");
 }));

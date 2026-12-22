@@ -57,9 +57,9 @@
 <div class="heading"><div><h1>Fine-tune Cellpose</h1><p>Keep all frames from a field together. Hold back independent test groups for the final comparison.</p></div><button id="toCompare">Compare models →</button></div>
 <div class="layout train">
 <aside><h2>1 · Curate examples</h2><p id="approved"></p><label>Dataset name<input id="datasetName" value="annotations-01"></label>
-<label>Mask layer index<input type="number" min="0" id="layerIndex" value="0"></label>
-<label>Group by<input id="groupBy" list="groups" value="donor"></label><datalist id="groups"></datalist>
-<label>Split seed<input type="number" id="seed" value="42" min="0"></label>
+<label>Mask layer<select id="layerIndex"></select></label>
+<label>Group by<input id="groupBy" autocomplete="off" list="groups" value="donor"></label><datalist id="groups"></datalist>
+<label>Split seed<input type="number" id="seed" autocomplete="off" value="42" min="0"></label>
 <details><summary>Manual assignments</summary><div id="assignments"></div></details>
 <button id="curate" class="primary">Create dataset</button><p>Use at least two groups for training and validation, and three or more for an independent test.</p></aside>
 <article><h2>Training history</h2><div class="row"><select id="past" aria-label="Completed model"></select><button id="showHistory">Show history</button></div>
