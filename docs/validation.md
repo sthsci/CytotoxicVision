@@ -5,8 +5,9 @@ Z projections, shared calibration, channel mapping, source immutability,
 approval rules, grouped splitting, model comparisons and exports.
 A Chromium test follows three synthetic donors from folder import through
 watershed, manual approval and creation of a training, validation and test split.
-The [checks](https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml)
-run Python and desktop tests on Linux, macOS and Windows.
+All ten [checks on the 2.0.0 release commit](https://github.com/sthsci/CytotoxicVision/actions/runs/51062266322)
+passed. They covered Python 3.11 and 3.13 and desktop launches on Linux,
+macOS and Windows, together with the browser workflow on Linux.
 
 A local check on one Nikon ND2 acquisition compared three time points against
 the nd2 reader. A simulated CZI reader covers multiple scenes. Real CZI files

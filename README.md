@@ -302,16 +302,16 @@ what has been checked and what still needs evaluation.
 
 CytotoxicVision is licensed under the [MIT License](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE).
 
-If you use the original pipeline, cite:
+For analyses carried out with version 2.0.0, please cite the archived release.
 
-> Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2025).
-> *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
+> Sung, E., Hosty, C., O'Hanlon, D., & Perez-Carrasco, R. (2026).
+> *CytotoxicVision: microscopy experiments and segmentation* (Version 2.0.0) [Computer software]. Zenodo.
+> [10.5281/zenodo.25527218](https://doi.org/10.5281/zenodo.25527218).
 
-For 2.0, cite the version you used from the [Zenodo version history](https://doi.org/10.5281/zenodo.17011640). The earlier standalone editor is archived as follows.
-
-> Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2026).
-> *CytotoxicVision: image and mask review* (Version 1.0.1). Zenodo.
-> [doi:10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798).
+If you used an earlier version, cite the corresponding record in the
+[Zenodo version history](https://doi.org/10.5281/zenodo.17011640), including the
+[standalone editor 1.0.1](https://doi.org/10.5281/zenodo.25522798) and the
+[original 2025 pipeline](https://doi.org/10.5281/zenodo.17011641).
 
 Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
 with source attribution in [`THIRD_PARTY_NOTICES.md`](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md).

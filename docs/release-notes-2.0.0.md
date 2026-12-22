@@ -1,5 +1,7 @@
 # CytotoxicVision 2.0.0
 
+22 December 2026 · [GitHub](https://github.com/sthsci/CytotoxicVision/releases/tag/v2.0.0) · [PyPI](https://pypi.org/project/cytotoxicvision/2.0.0/) · [Zenodo DOI 10.5281/zenodo.25527218](https://doi.org/10.5281/zenodo.25527218)
+
 Open a folder of microscopy movies, check segmentation on a representative frame and correct masks in the same application. Users can now fine-tune Cellpose on approved annotations and compare the result with the original model on held-out fields.
 
 ## Try the studio

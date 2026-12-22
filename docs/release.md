@@ -1,5 +1,12 @@
 # Publishing CytotoxicVision 2.0.0
 
+Version 2.0.0 was published on 22 December 2026. The
+[GitHub release](https://github.com/sthsci/CytotoxicVision/releases/tag/v2.0.0)
+and [PyPI distribution](https://pypi.org/project/cytotoxicvision/2.0.0/)
+share the same [build and publication run](https://github.com/sthsci/CytotoxicVision/actions/runs/51063122817).
+Zenodo archived the tagged source at
+[10.5281/zenodo.25527218](https://doi.org/10.5281/zenodo.25527218).
+
 See the [release notes](release-notes-2.0.0.md), [installation guide](source/studio.rst)
 and [Python API](https://sthsci.github.io/CytotoxicVision/api.html). The
 [Zenodo concept DOI](https://doi.org/10.5281/zenodo.17011640) groups software
@@ -44,7 +51,7 @@ See [GitHub's Zenodo guide](https://docs.github.com/en/repositories/archiving-a-
 
 Verify the completed record's files, version, authors and MIT license. Record
 the actual version DOI in the release notes, README and citation metadata.
-A version DOI identifies one release; the concept DOI groups its versions.
+A version DOI identifies one release. The concept DOI groups its versions.
 See [Zenodo's explanation](https://support.zenodo.org/help/en-gb/1-upload-deposit/97-what-is-doi-versioning).
 Keep the 2025 prototype citation as a historical reference. Never retag an
 existing release to change its contents.
