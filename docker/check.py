@@ -27,6 +27,8 @@ with TemporaryDirectory() as tmp:
     image = experiment.read(experiment.records[0]['id'])[0]
     labels = cv.segment(cv.normalize(image), method='watershed')
     assert labels.max() > 0 and labels.shape == image.shape
+    labels = cv.segment(cv.Pipeline().normalize().gaussian().apply(image), method='threshold')
+    assert labels.max() > 0 and labels.shape == image.shape
     network = StarDist2D(Config2D(n_rays=8, unet_n_depth=1, unet_n_filter_base=4), basedir=None)
     output = network.keras_model(tf.ones((1, 32, 32, 1)), training=False)
     assert output[1].shape[-1] == 8

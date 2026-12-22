@@ -28,7 +28,8 @@ Choose a starting point
        :func:`~cytotoxicvision.experiment.load_experiment`,
        :class:`~cytotoxicvision.experiment.Experiment`
    * - Try the graphical workflow
-     - :func:`~cytotoxicvision.demo.create_demo_experiment`,
+     - :func:`~cytotoxicvision.ctc.create_ctc_demo`,
+       :func:`~cytotoxicvision.demo.create_demo_experiment`,
        :func:`~cytotoxicvision.studio.launch_studio`
    * - Transform a channel
      - :class:`~cytotoxicvision.preprocessing.Pipeline`,
@@ -67,30 +68,31 @@ Choose a starting point
 A first analysis
 ----------------
 
-Install ``cytotoxicvision[processing]`` for this example. Run it from a
-writable directory where ``microscopy-demo`` does not yet exist. The example
-creates synthetic acquisitions, selects three control fields, then opens
-the first of three independent editor projects. Each project contains
-frames 0 and 1 of the selected field.
+This example repeats the :doc:`HeLa tutorial <studio>` from Python.
+Install the processing extra from the 2.1 checkout. Read the
+:ref:`data conditions <ctc-source>` before running the download.
+The first call fetches the 182 MB training archive unless an intact
+import already exists. To use a local ZIP, see :doc:`workflow`.
 
 .. code-block:: python
 
    import cytotoxicvision as cv
 
-   root = cv.create_demo_experiment("microscopy-demo")
-   experiment = cv.open_experiment(root)
-   print(experiment.summary())
-   records = experiment.select(condition="Control", error=None)
-   recipe = cv.Pipeline().normalize().gaussian(sigma=1)
-   cells = dict(name="Cells", channel="Blue", steps=recipe.steps,
-                method="watershed", params={"min_distance": 6})
-   raw, input_image, labels = cv.preview(experiment, records[0], cells, frame=0)
+   root = cv.create_ctc_demo("raw")
+   experiment = cv.open_experiment(root, workspace="raw-analysis", folder_levels=["dataset"])
+   if not experiment.records:
+       experiment.rescan()
+   first, = experiment.select(path="Fluo-N2DL-HeLa/01.ome.tif", error=None)
+   print(first["shape"], first["channels"])
+   nuclei = dict(name="Nuclei", channel="H2B-GFP", steps=cv.Pipeline().normalize().steps,
+                 method="threshold", params={"algorithm": "otsu"})
+   raw, processed, labels = cv.preview(experiment, first, nuclei, frame=0)
    print(cv.quality(labels))
-   projects = cv.run_batch(experiment, records, [cells], frames=[0, 1])
-   editor = cv.launch(projects[0])
+   project, = cv.run_batch(experiment, [first], [nuclei], frames=range(8))
+   editor = cv.launch(project)
 
-Call ``editor.close()`` after saving your corrections. In a script,
-keep the process running until review is complete. In a notebook, retain the
-session handle. To work with real acquisitions, replace the first two lines
-after the import with ``experiment = cv.open_experiment("path/to/images")``
-and inspect ``experiment.records`` before choosing the channel and condition.
+Call ``editor.close()`` after saving corrections. A script must stay
+running until review is complete. In a notebook, retain the session
+handle. For your own images, call ``cv.open_experiment("path/to/images")``
+and inspect ``experiment.records`` before choosing the channel, file and
+frame range. Each call to ``cv.run_batch`` creates new projects.

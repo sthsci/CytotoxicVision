@@ -510,7 +510,7 @@ class _ReviewHandler(BaseHTTPRequestHandler):
             assets = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
                       "/editor.js": ("editor.js", "text/javascript"), "/cache.js": ("cache.js", "text/javascript"),
                       "/display.js": ("display.js", "text/javascript"),
-                      "/style.css": ("style.css", "text/css")}
+                      "/icon.png": ("../icon.png", "image/png"), "/style.css": ("style.css", "text/css")}
             if parsed.path in assets:
                 name, mime = assets[parsed.path]
                 return self.send(200, (ROOT / "viewer" / name).read_bytes(), mime)

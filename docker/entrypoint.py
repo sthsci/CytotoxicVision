@@ -18,8 +18,8 @@ def arguments(mode, data, workspace, port):
         if not data.is_dir() or data.samefile(workspace):
             raise SystemExit('Mount a separate read-only image folder at /data.')
         return ['studio', str(data), '--workspace', str(workspace), *flags]
-    return ['studio', str(workspace / 'demo'), '--demo',
-            '--workspace', str(workspace / 'demo-analysis'), *flags]
+    return ['studio', str(workspace / 'ctc'), '--demo',
+            '--workspace', str(workspace / 'ctc-analysis'), *flags]
 
 
 def warmup():

@@ -8,7 +8,38 @@ channels and one or more editable mask layers.
 Open a session
 --------------
 
-.. autofunction:: cytotoxicvision.demo.create_demo_experiment
+.. autofunction:: cytotoxicvision.ctc.create_ctc_demo
+
+Use a dedicated directory for the two movies. Keep the catalogue, analysis
+outputs and any local ZIP outside it. The importer checks the two movie
+checksums against ``Fluo-N2DL-HeLa/provenance.json`` on reuse. An incomplete
+import, modified movie or unrelated file can raise ``FileExistsError``.
+Preserve your existing files and choose an empty destination if necessary.
+
+After reading the :ref:`CTC conditions <ctc-source>`, you can use the
+original training ZIP offline. This example assumes the ZIP is already in
+the current directory. To download it from the organisers instead, omit
+``archive``. A download failure raises ``OSError``. An invalid archive or
+an incompatible frame raises ``ValueError``.
+
+.. code-block:: python
+
+   import cytotoxicvision as cv
+
+   def report(event):
+       if event["completed"] == event["total"] and event["total"]:
+           print(event["stage"], event["completed"])
+
+   root = cv.create_ctc_demo("raw", archive="Fluo-N2DL-HeLa.zip", progress=report)
+   experiment = cv.open_experiment(root, workspace="raw-analysis", folder_levels=["dataset"])
+   if not experiment.records:
+       experiment.rescan()
+   print(experiment.summary())
+   session = cv.launch_studio(experiment, ctc_demo=True)
+
+If Studio previously created an empty catalogue while waiting for a
+download, call ``experiment.rescan()`` after importing the archive from
+Python. The **Download movies** button performs this rescan automatically.
 
 .. autofunction:: cytotoxicvision.studio.launch_studio
 
@@ -19,7 +50,14 @@ A native session binds to a local loopback address. Use ``session.url``
 to open a second view on the same machine. The server is intended for a
 single user. Keep the session open while using the interface. Save changes
 before calling ``session.close()``. In the Docker edition, use the local
-address supplied by the launcher. The studio and editor share one port.
+address supplied by Compose or the Mac app's built-in window. The studio
+and editor share one port.
+
+For offline software tests, the following fixture generator creates a
+small experiment with known folder labels. Its fields are artificial and
+provide no evidence about segmentation accuracy.
+
+.. autofunction:: cytotoxicvision.demo.create_demo_experiment
 
 Specify the input to each mask layer
 ------------------------------------
@@ -39,29 +77,47 @@ Specify the input to each mask layer
    * - scope
      - ``"frame"`` uses the recipe independently on each frame. ``"series"`` fits one normalisation range on the selected time points within each field.
    * - method
-     - ``"watershed"`` (default), ``"cellpose"``, ``"stardist"``, ``"manual"`` or ``"import"``. Manual creates an empty mask. Import reads separate TIFF labels.
+     - ``"watershed"`` (default), ``"threshold"``, ``"cellpose"``, ``"stardist"``, ``"manual"`` or ``"import"``. Manual creates an empty mask. Import reads separate TIFF labels.
    * - params
      - Dictionary of method-specific options described in :doc:`processing`. Omit for backend defaults.
 
-The following example uses the synthetic images from :doc:`api` with the
-Cellpose and StarDist extras installed. Both models can download weights
-on first use. To check the installation graphically, select **Models**,
-then **Test model**. A successful test checks that the backend produces an
-output with the expected image dimensions. Assess accuracy separately on
-reviewed examples from the experiment.
+Compare thresholds on one image
+-------------------------------
+
+The following example uses the first movie from :doc:`api`. It applies
+percentile normalisation once and tests the same six algorithms as the
+**Compare thresholds** button. The number of objects can increase when a
+single nucleus breaks into fragments. Inspect the outlines at both ends
+of the selected interval before committing to a method.
 
 .. code-block:: python
 
    import cytotoxicvision as cv
 
-   experiment = cv.open_experiment("microscopy-demo")
+   experiment = cv.load_experiment("raw-analysis")
+   first, = experiment.select(path="Fluo-N2DL-HeLa/01.ome.tif", error=None)
+   recipe = cv.Pipeline().normalize()
+   for t in (0, 7):
+       image = recipe.apply(experiment.read(first["id"], frame=t)[0])
+       for algorithm in ("otsu", "yen", "li", "isodata", "triangle", "mean"):
+           labels = cv.segment(image, method="threshold", algorithm=algorithm)
+           print(t, algorithm, cv.quality(labels)["count"])
+
+Use one layer per prediction method to review alternatives in a single
+project. This example needs the Cellpose and StarDist extras. Both models
+can download weights on first use. Open **Models** and choose **Test model**
+to check that a backend can make a prediction. Assess accuracy separately
+on reviewed examples.
+
+.. code-block:: python
+
    layers = [
-       dict(name="Nuclei", channel="Blue", method="stardist",
+       dict(name="StarDist nuclei", channel="H2B-GFP", method="stardist",
             params={"model": "2D_versatile_fluo", "prob_thresh": 0.5}),
-       dict(name="Cells", channel="Green", method="cellpose",
+       dict(name="Cellpose nuclei", channel="H2B-GFP", method="cellpose",
             params={"device": "auto", "model": "cpsam"}),
    ]
-   runs = cv.run_batch(experiment, experiment.select(donor="D01"), layers)
+   runs = cv.run_batch(experiment, [first], layers, frames=range(8))
 
 Choose the method explicitly when moving between APIs. A standalone call
 to ``cv.segment(image)`` uses Cellpose. A layer without a method in
@@ -70,7 +126,7 @@ operate on whole fields and are unavailable in ``cv.segment``.
 
 For a movie with 100 frames, use ``frames=range(0, 100, 2)`` for every
 second frame up to index 98. The corresponding **Batch frames** entry is
-``0:100:2``. Use ``frames=[0, 2]`` for the four-frame synthetic movies.
+``0:100:2``. The tutorial uses ``0:8``, equivalent to ``frames=range(8)``.
 Choose ``z=0`` for the first optical section, ``z="max"`` for a maximum
 intensity projection or ``z="mean"`` for a mean projection. In a projected
 project the raw view contains the projection. The acquisition retains all
@@ -114,16 +170,16 @@ illumination estimate still changes from frame to frame.
 
    import cytotoxicvision as cv
 
-   experiment = cv.open_experiment("microscopy-demo")
-   controls = experiment.select(condition="Control", error=None)
+   experiment = cv.load_experiment("raw-analysis")
+   movies = experiment.select(dataset="Fluo-N2DL-HeLa", error=None)
    recipe = cv.Pipeline().illumination_correction(sigma=40, max_gain=2).normalize()
-   layer = dict(name="Cells", channel="Blue", steps=recipe.steps,
+   layer = dict(name="Nuclei", channel="H2B-GFP", steps=recipe.steps,
                 scope="series", method="watershed", params={"min_distance": 6})
    frames = [0, 2]
-   raw, processed, labels = cv.preview(experiment, controls[0], layer,
+   raw, processed, labels = cv.preview(experiment, movies[0], layer,
                                        frame=2, frames=frames)
    print(cv.quality(labels))
-   projects = cv.run_batch(experiment, controls, [layer], frames=frames)
+   projects = cv.run_batch(experiment, movies, [layer], frames=frames)
 
 For a direct correction on a single plane, use
 ``cv.illumination_correction(raw, sigma=40, max_gain=2)``. This returns
@@ -201,8 +257,9 @@ Compare models on matched fields
 --------------------------------
 
 A comparison needs approved examples from at least three independent
-groups. For example, if one donor supplies several wells, group by donor
-to evaluate transfer to other donors. Use the validation split for
+groups. The two CTC recordings provide training and validation groups
+only. In a study with several wells per donor, group by donor to evaluate
+transfer to other donors. Use the validation split for
 model selection and reserve the test split for the final comparison.
 The :doc:`learning` guide describes how to create the dataset and
 fine-tune a model.

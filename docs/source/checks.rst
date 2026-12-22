@@ -41,7 +41,10 @@ from its own instruments and specimens.
        script. Both models scored equally at the two IoU thresholds. This
        gives no estimate of the benefit of fine-tuning on experimental data.
    * - Installation
-     - A locally built Mac launcher opened a Docker demo with six movies.
+     - The Mac app played the two :ref:`HeLa sequences <ctc-source>`
+       in Docker. We compared thresholds and reopened an eight-frame
+       run in the mask editor. The model checks ran inference with
+       Cellpose-SAM and StarDist on a test image.
        Tests exercise container sign-in, read-only input, saving a review,
        restarting, and reopening a standalone mask project.
      - The Mac launcher requires Docker Desktop and a local checkout.

@@ -3,7 +3,7 @@ import CryptoKit
 import SwiftUI
 
 private let files = FileManager.default
-private let address = URL(string: "http://127.0.0.1:8765")!
+private let address = URL(string: "http://127.0.0.1:8767")!
 private let dockerApp = URL(fileURLWithPath: "/Applications/Docker.app")
 private let dockerCLI = dockerApp.appendingPathComponent("Contents/Resources/bin/docker")
 
@@ -58,12 +58,16 @@ struct Session {
     }
 
     var output: URL {
-        editor || raw != nil ? workspace : workspace.appendingPathComponent("demo-analysis")
+        editor || raw != nil ? workspace : workspace.appendingPathComponent("ctc-analysis")
+    }
+
+    @MainActor func reveal() {
+        NSWorkspace.shared.open(files.fileExists(atPath: output.path) ? output : workspace)
     }
 
     var settings: [String: String] {
         ["CV_MODE": editor ? "editor" : "studio", "CV_WORKSPACE": workspace.path,
-         "CV_DATA": raw?.path ?? "", "CV_PORT": "8765", "CV_PASSWORD": password]
+         "CV_DATA": raw?.path ?? "", "CV_PORT": "8767", "CV_PASSWORD": password]
     }
 
     var login: URL {
@@ -97,7 +101,7 @@ struct Session {
     }
 
     func compose(_ args: [String]) async throws {
-        try await docker(["compose", "-f", "compose.yaml", "-p", "cytotoxicvision-launcher"] + args + ["studio"])
+        try await docker(["compose", "-f", "compose.yaml", "-p", "cytotoxicvision-desktop"] + args + ["studio"])
     }
 
     func waitForDocker() async throws {
@@ -114,7 +118,7 @@ struct Session {
     }
 }
 
-private func healthy() async -> Bool {
+func healthy() async -> Bool {
     let request = URLRequest(url: address.appendingPathComponent("healthz"),
                              cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
     guard let (data, response) = try? await URLSession.shared.data(for: request),
@@ -125,16 +129,37 @@ private func healthy() async -> Bool {
 
 @MainActor
 final class Launcher: ObservableObject {
-    @Published var message = "Choose a local dataset. The first build can take several minutes."
+    static let shared = Launcher()
+    @Published var message = "Choose a local folder or start the tutorial."
     @Published var busy = false
     @Published var session: Session?
-    @Published var online = false
+    @Published var workspace: Workspace?
     @Published var error: String?
+    private var previewStarted = false
+    var preview: Bool { CommandLine.arguments.contains("--preview-url") }
+
+    func enterPreview() {
+        let args = CommandLine.arguments
+        guard !previewStarted, let i = args.firstIndex(of: "--preview-url") else { return }
+        previewStarted = true
+        guard i + 1 < args.count, let origin = LocalOrigin(URL(string: args[i + 1])) else {
+            error = "Choose a local preview URL such as http://127.0.0.1:8767/."
+            return
+        }
+        message = "Local preview uses an independently managed server."
+        present(origin, nil)
+    }
+
+    private func present(_ origin: LocalOrigin, _ next: Session?) {
+        let home = NSApp.windows.first(where: { $0.title == "CytotoxicVision" }) ?? NSApp.keyWindow
+        workspace = Workspace(origin: origin, session: next, home: home)
+        workspace?.show()
+    }
 
     private func confirm(_ title: String, _ action: String) -> Bool {
         let prompt = NSAlert()
         prompt.messageText = title
-        prompt.informativeText = "Save edits and wait for active jobs to finish first. Saved projects stay on disk."
+        prompt.informativeText = "Save edits and finish active jobs first. Saved projects stay on disk."
         prompt.addButton(withTitle: "Cancel")
         prompt.addButton(withTitle: action)
         return prompt.runModal() == .alertSecondButtonReturn
@@ -153,7 +178,7 @@ final class Launcher: ObservableObject {
     }
 
     func start(_ choice: Choice) {
-        guard !busy else { return }
+        guard !busy, !preview else { return }
         busy = true
         Task {
             defer { busy = false }
@@ -167,11 +192,13 @@ final class Launcher: ObservableObject {
                 }
                 let next = try Session(choice, root: root)
                 if await healthy(), !confirm("Replace the running CytotoxicVision session?", "Replace") { return }
+                if let workspace, !(await workspace.canLeave()) { return }
                 if !next.editor {
                     try files.createDirectory(at: next.workspace, withIntermediateDirectories: true)
                 }
+                workspace?.finish()
+                workspace = nil
                 session = next
-                online = false
                 message = "Waiting for Docker Desktop. Complete any prompts in Docker."
                 if NSRunningApplication.runningApplications(withBundleIdentifier: "com.docker.docker").isEmpty {
                     let config = NSWorkspace.OpenConfiguration()
@@ -179,39 +206,32 @@ final class Launcher: ObservableObject {
                     _ = try await NSWorkspace.shared.openApplication(at: dockerApp, configuration: config)
                 }
                 try await next.waitForDocker()
-                message = "Building and starting the local image. The first build downloads dependencies."
+                message = "Preparing the local image. The first build downloads dependencies and can take several minutes."
                 try await next.compose(["up", "--build", "--detach", "--wait", "--wait-timeout", "180"])
                 guard await healthy() else {
                     throw Issue("The container started but its health check failed. Check the studio logs in Docker Desktop.")
                 }
-                online = true
-                message = "Running on this Mac. Stop the session here when you finish. Closing this window leaves Docker running."
-                try await openBrowser()
+                message = "Your session is running locally. Stop it here when you finish."
+                present(LocalOrigin(address)!, next)
             } catch {
-                message = online ? "Ready. Open the browser to continue." : "Unable to start. Check the details and try again."
+                message = "Unable to start. Check the details and try again."
                 self.error = error.localizedDescription
             }
         }
     }
 
-    func openBrowser() async throws {
-        guard let current = session, online, await healthy() else {
-            throw Issue("The server is unavailable. Start a new session.")
-        }
-        guard NSWorkspace.shared.open(current.login) else {
-            throw Issue("macOS could not open your default browser.")
-        }
-    }
-
     func stop() {
-        guard !busy, let current = session, confirm("Stop the local session?", "Stop") else { return }
+        guard !busy, !preview, let current = session else { return }
         busy = true
-        message = "Stopping the local server…"
         Task {
             defer { busy = false }
+            if let workspace, !(await workspace.canLeave()) { return }
+            guard confirm("Stop the local session?", "Stop") else { return }
+            message = "Stopping the local server…"
+            workspace?.finish()
+            workspace = nil
             do {
                 try await current.compose(["stop"])
-                online = false
                 message = "Server stopped. Your project files and cached models are preserved."
             } catch {
                 message = "Could not stop the server. Check Docker Desktop."
@@ -221,8 +241,27 @@ final class Launcher: ObservableObject {
     }
 }
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let launcher = Launcher.shared
+        guard !launcher.busy else { return .terminateCancel }
+        guard let workspace = launcher.workspace else { return .terminateNow }
+        Task { sender.reply(toApplicationShouldTerminate: await workspace.canLeave()) }
+        return .terminateLater
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag, let workspace = Launcher.shared.workspace {
+            workspace.show()
+            return false
+        }
+        return true
+    }
+}
+
 struct Home: View {
-    @StateObject private var launcher = Launcher()
+    @ObservedObject private var launcher = Launcher.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -233,13 +272,17 @@ struct Home: View {
                     Text("Microscopy studio and mask editor").foregroundStyle(.secondary)
                 }
             }
-            HStack {
-                Button("Open experiment…") { launcher.choose(editor: false) }.buttonStyle(.borderedProminent)
-                Button("Open mask project…") { launcher.choose(editor: true) }
-                Button("Try demo") { launcher.start(.demo) }
-            }.controlSize(.large)
-            Text("Experiment images open read-only. Analysis is saved separately. For existing mask projects, the editor saves your corrections in that project.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !launcher.preview {
+                HStack {
+                    Button("Open experiment…") { launcher.choose(editor: false) }.buttonStyle(.borderedProminent)
+                    Button("Open mask project…") { launcher.choose(editor: true) }
+                    Button("Try demo") { launcher.start(.demo) }
+                }.controlSize(.large)
+                Label("Try demo opens the Cell Tracking Challenge tutorial.", systemImage: "graduationcap")
+                    .font(.callout)
+                Text("Experiment images open read-only. Analysis is saved separately. For existing mask projects, the editor saves your corrections in that project.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
             HStack {
                 if launcher.busy { ProgressView().controlSize(.small) }
@@ -248,23 +291,22 @@ struct Home: View {
             if let session = launcher.session {
                 Text(session.output.path).font(.caption.monospaced()).textSelection(.enabled)
                     .lineLimit(2).truncationMode(.middle).foregroundStyle(.secondary)
-                HStack {
-                    Button("Show output") {
-                        NSWorkspace.shared.open(files.fileExists(atPath: session.output.path) ? session.output : session.workspace)
-                    }
-                    Spacer()
-                    Button("Open browser") {
-                        Task {
-                            do { try await launcher.openBrowser() }
-                            catch { launcher.error = error.localizedDescription }
-                        }
-                    }.disabled(!launcher.online)
+            }
+            HStack {
+                if let session = launcher.session {
+                    Button("Show output") { session.reveal() }
                     Button("Stop") { launcher.stop() }
+                }
+                Spacer()
+                if let workspace = launcher.workspace {
+                    Button("Resume workspace") { workspace.show() }.buttonStyle(.borderedProminent)
                 }
             }
         }
         .frame(width: 500, alignment: .leading).padding(26)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: launcher.busy)
         .disabled(launcher.busy)
+        .task { await Task.yield(); launcher.enterPreview() }
         .alert("CytotoxicVision", isPresented: Binding(get: { launcher.error != nil }, set: { _ in launcher.error = nil })) {
             Button("OK") {}
         } message: {
@@ -274,6 +316,7 @@ struct Home: View {
 }
 
 struct LauncherApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     var body: some Scene {
         Window("CytotoxicVision", id: "home") { Home() }
             .windowResizability(.contentSize)
@@ -290,6 +333,7 @@ enum Entry {
                 let example = root.appendingPathComponent("examples/Raw images")
                 let experiment = try Session(.experiment(example), root: root)
                 let repeatRun = try Session(.experiment(example), root: root)
+                let terms = URL(string: "https://celltrackingchallenge.net/datasets/")!
                 if CommandLine.arguments.count == 3 {
                     let folder = URL(fileURLWithPath: CommandLine.arguments[2]).resolvingSymlinksInPath()
                     let editor = try Session(.editor(folder), root: root)
@@ -298,15 +342,26 @@ enum Entry {
                         throw Issue("Editor project selection failed.")
                     }
                 }
-                guard files.fileExists(atPath: root.appendingPathComponent("compose.yaml").path),
+                guard let origin = LocalOrigin(address), origin.allows(demo.login),
+                      demo.output.lastPathComponent == "ctc-analysis",
+                      LocalOrigin.permitsTerms(terms, clicked: true),
+                      !LocalOrigin.permitsTerms(terms, clicked: false),
+                      !LocalOrigin.permitsTerms(terms.appendingPathComponent("other"), clicked: true),
+                      origin.allows(address.appendingPathComponent("editor/demo")),
+                      !origin.allows(URL(string: "http://127.0.0.1:8766/")),
+                      !origin.allows(URL(string: "http://127.0.0.1:8767@elsewhere.invalid/")),
+                      !origin.allows(URL(string: "file:///tmp/")),
+                      LocalOrigin(URL(string: "https://example.invalid/")) == nil,
+                      LocalOrigin(URL(string: "http://127.0.0.1:8767/login/abc")) == nil,
+                      files.fileExists(atPath: root.appendingPathComponent("compose.yaml").path),
                       demo.settings["CV_MODE"] == "studio", demo.settings["CV_DATA"] == "",
                       demo.workspace != experiment.workspace, experiment.workspace == repeatRun.workspace,
                       experiment.password != repeatRun.password, experiment.password.count >= 16,
                       experiment.settings["CV_DATA"] == example.path,
-                      experiment.login.absoluteString == "http://127.0.0.1:8765/login/" + experiment.password else {
+                      experiment.login.absoluteString == "http://127.0.0.1:8767/login/" + experiment.password else {
                     throw Issue("Launcher self-test failed.")
                 }
-                print("Launcher paths, session token and environment verified. Docker was not started.")
+                print("Launcher paths, navigation, session token and environment verified. Docker was not started.")
                 exit(0)
             } catch {
                 print(error.localizedDescription)
@@ -316,3 +371,4 @@ enum Entry {
         LauncherApp.main()
     }
 }
+

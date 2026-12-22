@@ -23,21 +23,30 @@ CytotoxicVision groups acquisitions by donor, treatment or your own folder label
 Each run retains its original predictions and correction history. You can use approved
 examples to fine-tune Cellpose and inspect both models on the same held-out images.
 
-![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/docs/images/editor.png)
-
-<p align="center"><sub>Synthetic demonstration: two editable mask layers and one reference image channel.</sub></p>
-
 ## Quick start
 
-**2.1 development preview.** The published 2.0.0 package does not include the Docker launcher. For this branch, install Docker Desktop or Docker Engine with Compose and run the following command from the repository root.
+**2.1 development preview.** Use this checkout for the Docker app and Cell Tracking Challenge tutorial. The published 2.0.0 package predates these features.
+
+**On a Mac**, start Docker Desktop. If you have Apple's command line developer tools, run `bash macos/build.sh` once from the repository root. Double-click `local-data/CytotoxicVision.app` in Finder. Choose **Try demo**, **Open experiment** or **Open mask project**. The workspace opens inside the app. Use **Show output** to find your results and **Project chooser** to return to the launcher. **Resume workspace** reopens the running session.
+
+**From a terminal**, use Docker Desktop or Docker Engine with Compose. Run the following command from the repository root and open the private local link printed by the container.
 
 ```bash
 docker compose up --build
 ```
 
-Open the local sign-in link printed by the container. On a Mac with command line developer tools, run `bash macos/build.sh` once and double-click `local-data/CytotoxicVision.app` in Finder. Choose **Try demo**, **Open experiment** or **Open mask project**. [Docker setup and model checks](docs/source/docker.rst) explain what is downloaded and where results are stored.
+The first build downloads the software. The tutorial asks separately before downloading images. See [Docker setup and model checks](docs/source/docker.rst) for storage locations and how to open your own acquisitions.
 
-To test the complete workflow, select a field, choose **Process & segment → Even illumination**, then **Test segmentation → Segment & edit masks**. The original editor opens with the predicted labels. Save a review status for each layer, return to **Mask editor** and choose the reviewed fields for training. [Fine-tuning and comparison](docs/source/learning.rst) explains how to keep donors separate and apply a trained model to the remaining fields.
+### Segment nuclei in a time-lapse movie
+
+The MitoCheck Consortium's **Fluo-N2DL-HeLa** recordings show H2B–GFP-labelled nuclei at 30-minute intervals. Read the [Cell Tracking Challenge conditions of use](https://celltrackingchallenge.net/datasets/) before downloading the [training data](https://celltrackingchallenge.net/2d-datasets/). The images and annotations are subject to separate terms. Do not redistribute them. Check permission requirements for public scientific work outside the challenge and for commercial use. Publications should acknowledge the Cell Tracking Challenge and cite [Maška et al. (2023)](https://doi.org/10.1038/s41592-023-01879-y).
+
+1. Choose **Download movies · 182 MB**. Select **01.ome.tif** in the catalogue and press **Play**. Drag the timeline to find dim or touching nuclei.
+2. Choose **Try nuclear segmentation**. Studio sets up percentile normalisation and Otsu thresholding for frames `0:8` (indices 0–7).
+3. Use **Compare thresholds** to inspect Otsu, Yen, Li, ISODATA, Triangle and Mean on one frame. Select a result and check its outlines again on frame 7.
+4. Click **Segment & edit masks**. Split merged nuclei, draw missing contours and enter a reviewer name. Set the frame status, then **Save changes**. **Review runs** returns to the run list.
+
+See the [step-by-step tutorial](docs/source/studio.rst). For training practice, review both recordings and group by `file`. Two recordings allow a training and validation split. A [comparison on an independent test set](docs/source/learning.rst) needs at least three groups.
 
 ### Native Python installation
 
@@ -68,66 +77,63 @@ py -3.11 -m venv .venv
 
 ```bash
 python -m pip install -e ".[desktop,processing]"
-cytotoxicvision studio --demo microscopy-demo
+cytotoxicvision studio --demo raw
 ```
 
-The demo creates a new folder with six synthetic OME-TIFF movies. Select **Control** fields,
-choose **Process selection**, add **Percentile normalisation** and **Gaussian**, then **Test segmentation**.
-Choose **Run selection** and open **Edit masks** under **Mask editor**. To reopen the example,
-run `cytotoxicvision studio microscopy-demo`. Run `cytotoxicvision studio` to choose another
-folder, or `cytotoxicvision studio microscopy-demo --browser` for the local web interface.
+The native tutorial uses a dedicated `raw` folder for the movies and creates
+`raw-analysis` beside it. Run the tutorial from a private working directory.
+Keep movies, analysis results and notebook outputs out of public repositories.
+Repeat the command to continue. Add `--browser` to
+use the local web interface. Run `cytotoxicvision studio` without a path
+to choose an experiment folder in the desktop app.
 
 | Optional extra | Function |
 | --- | --- |
 | `io` | Nikon ND2, Zeiss CZI, PNG, JPEG and compressed TIFF codecs |
-| `processing` | scikit-image preprocessing, watershed and object measurements |
+| `processing` | scikit-image preprocessing, thresholding, watershed and object measurements |
 | `cellpose` | Cellpose 4 inference, training and model evaluation |
 | `stardist` | StarDist 2D inference with TensorFlow |
 | `all` | Desktop, readers and both segmentation engines on compatible platforms |
 
-For example, run `python -m pip install "cytotoxicvision[desktop,io,cellpose]"`.
+For example, run `python -m pip install -e ".[desktop,io,cellpose]"`.
 Pretrained models may download weights on first use. For a read-only source folder
 use `cytotoxicvision studio images --workspace analysis`. The studio supports 2D
 and time series, with explicit selection or projection of Z stacks.
 
 ### Python example
 
+After reviewing the [data conditions](https://celltrackingchallenge.net/datasets/),
+use `create_ctc_demo` to download the training ZIP or reuse a verified local
+import. If you already have the original ZIP, pass
+`archive="Fluo-N2DL-HeLa.zip"` to import it offline.
+
 ```python
 import cytotoxicvision as cv
 
-experiment = cv.open_experiment("microscopy-demo")
-fields = experiment.select(condition="Control")
-recipe = cv.Pipeline().normalize().gaussian(sigma=1)
-layer = dict(name="Cells", channel="Blue", steps=recipe.steps, method="watershed")
-raw, processed, masks = cv.preview(experiment, fields[0], layer)
+root = cv.create_ctc_demo("raw")
+experiment = cv.open_experiment(root, workspace="raw-analysis", folder_levels=["dataset"])
+if not experiment.records:
+    experiment.rescan()
+first, = experiment.select(path="Fluo-N2DL-HeLa/01.ome.tif", error=None)
+layer = dict(name="Nuclei", channel="H2B-GFP", steps=cv.Pipeline().normalize().steps,
+             method="threshold", params={"algorithm": "otsu"})
+raw, processed, masks = cv.preview(experiment, first, layer, frame=0)
 print(cv.quality(masks))
-projects = cv.run_batch(experiment, fields, [layer], frames=[0, 1])
+project, = cv.run_batch(experiment, [first], [layer], frames=range(8))
 ```
 
-See the [example notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/experiment.ipynb),
-[API reference](https://sthsci.github.io/CytotoxicVision/api.html) and
-[training guide](https://sthsci.github.io/CytotoxicVision/learning.html).
+The [tutorial notebook](notebooks/experiment.ipynb) compares six thresholds
+and opens a review project. The [Python API](docs/source/api.rst) covers
+folder selection, preprocessing, segmentation and training.
 
 ### Start with existing masks
 
-Install the desktop editor and open its annotation demo.
-
-```bash
-python -m pip install "cytotoxicvision[desktop]"
-cytotoxicvision demo demo-project
-cytotoxicvision desktop demo-project
-```
-
-The editor opens in its own window. Enter a reviewer name, edit a mask and
-select **Save changes**. Close and reopen the same project to continue. The
-editor warns before discarding unsaved edits. Use a new destination for each
-demo; to practice drawing masks from scratch, run
-`cytotoxicvision demo empty-project --scratch`.
-
-For browser use, install the base package with `python -m pip install cytotoxicvision`,
-then run `cytotoxicvision edit demo-project`. Stop the browser server with Ctrl+C.
-The [desktop guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/desktop.md)
-covers notebook launch, downloads and window lifetime.
+For a saved CytotoxicVision project, choose its directory in **Open mask project**
+on the Mac app. With the native desktop installation, run
+`cytotoxicvision desktop my-project`. For the browser editor, run
+`cytotoxicvision edit my-project` and stop the local server with Ctrl+C
+after you save the corrections. If you have standalone TIFF masks, see
+[Open your images and masks](#open-your-images-and-masks).
 
 ## Correction editor features
 

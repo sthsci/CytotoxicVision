@@ -30,6 +30,14 @@ const video = () => catalog.videos.find(v => v.id === videoId);
 const current = () => channels[active];
 const anyDirty = () => channels.some(c => c.dirty || c.pending);
 
+for(const help of document.querySelectorAll("[data-controls]")) {
+  for(const id of help.dataset.controls.split(" ")) {
+    const control=$(id);
+    control.setAttribute("aria-describedby",help.id);
+    control.title=help.textContent.trim();
+  }
+}
+
 function message(text, error=false) { $("message").textContent=text; $("message").classList.toggle("error",error); }
 function runURL(path, chosen=runId) {
   const prefix=window.location?.pathname;
@@ -97,6 +105,7 @@ function showFrame(data, nextVideo, nextPosition, target) {
     canvas.width=data.width; canvas.height=data.height; polygon=[]; mergeIds.clear(); drawing=false;
     $("video").value=videoId; $("time").max=target.frames.length-1; $("time").value=position;
     $("time-label").textContent=`Frame ${data.frame}${target.elapsed_s[data.frame] == null ? "" : " · "+(target.elapsed_s[data.frame]/60).toFixed(1)+" min"}`;
+    $("time").setAttribute("aria-valuetext",$("time-label").textContent);
     $("frame-number").value=data.frame; $("frame-number").max=target.total_frames-1;
     $("coverage").textContent=`${target.frames.length} of ${target.total_frames} frames available${catalog.sampled_pilot ? " · sampled local pilot" : ""}`;
     $("previous").disabled=position===0; $("next").disabled=position===target.frames.length-1;
@@ -253,11 +262,17 @@ function syncDisplay() {
   }
   $("channel-brightness").value=settings.brightness;$("brightness-value").textContent=settings.brightness.toFixed(2);
   $("channel-contrast").value=settings.contrast;$("contrast-value").textContent=settings.contrast.toFixed(2)+"×";
+  $("channel-contrast").setAttribute("aria-valuetext",$("contrast-value").textContent);
   $("mask-display-controls").hidden=isReference(displayActive);$("bf-display-controls").hidden=!isReference(displayActive);
-  if(isReference(displayActive)) {$("image-opacity").value=layer.imageOpacity;$("image-opacity-value").textContent=Math.round(layer.imageOpacity*100)+"%";}
-  else {
+  const opacities=isReference(displayActive)?["image"]:["contour","fill"];
+  for(const name of opacities) {
+    const slider=$(name+"-opacity"), opacity=layer[name+"Opacity"];
+    slider.value=opacity;
+    $(name+"-opacity-value").textContent=Math.round(opacity*100)+"%";
+    slider.setAttribute("aria-valuetext",$(name+"-opacity-value").textContent);
+  }
+  if(!isReference(displayActive)) {
   $("mask-style").value=layer.style;
-  for(const [id,key] of [["contour-opacity","contourOpacity"],["fill-opacity","fillOpacity"]]) {$(id).value=layer[key];$(id+"-value").textContent=Math.round(layer[key]*100)+"%";}
   $("contour-opacity").disabled=busy||layer.style==="filled";$("fill-opacity").disabled=busy||layer.style==="contours";
   const presets=[["Channel colour",DEFAULT_OUTLINES[displayActive]],["White","#ffffff"],["Cyan","#00ffff"],["Magenta","#ff00ff"],["Yellow","#ffff00"],["Orange","#ff8c00"],["Custom","custom"]];
   $("outline-preset").replaceChildren(...presets.map(([label,value])=>{const option=document.createElement("option");option.textContent=label;option.value=value;return option;}));
@@ -638,6 +653,7 @@ window.addEventListener("keydown",event=>{
     message(`Brush size: ${size} px. Tool shortcuts are active.`);return;
   }
   if(["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName)||event.target.isContentEditable)return;
+  if(["Enter"," "].includes(event.key)&&(["SUMMARY","A"].includes(event.target.tagName)||event.target.id==="backStudio"))return;
   if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.repeat) {
     const key=event.key.toLowerCase();
     if(key==="k"||event.key==="Escape") stopPlayback();
@@ -687,11 +703,17 @@ function buildLayers() {
   for(const c of displayIndices()) {
     const row=document.createElement("div");row.className="layer-row";
     const button=document.createElement("button");button.id="display"+c;button.textContent=NAMES[c];
+    button.title="Adjust the display of "+NAMES[c];button.setAttribute("aria-describedby","layer-help");
     const select=document.createElement("select");select.id="layer-mode"+c;select.setAttribute("aria-label",NAMES[c]+" visibility");
+    select.title=isReference(c)?"Show or hide the reference image.":"Choose whether to show the image, masks, both or neither.";
     const modes=isReference(c)?[["image","Image only"],["hidden","Hidden"]]:[["both","Image + masks"],["image","Image only"],["masks","Masks only"],["hidden","Hidden"]];
     for(const [value,label] of modes) {const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);}
     row.append(button,select);$("layer-list").append(row);
-    if(!isReference(c)) {const edit=document.createElement("button");edit.id="channel"+c;edit.textContent=NAMES[c];$("channel-buttons").append(edit);}
+    if(!isReference(c)) {
+      const edit=document.createElement("button");edit.id="channel"+c;edit.textContent=NAMES[c];
+      edit.title="Edit "+NAMES[c]+" masks in this frame";edit.setAttribute("aria-describedby","edit-help");
+      $("channel-buttons").append(edit);
+    }
   }
 for(const c of maskIndices()) $("channel"+c).onclick=()=>{stopPlayback();if(busy||drawing)return;if(polygon.length){message("Finish or cancel the current drawing before switching channels.",true);return;}selectChannel(c);};
 for(const c of displayIndices()) {
@@ -722,6 +744,7 @@ async function selectBatch(nextRun) {
     buildLayers();
     const source=catalog.prediction_source;
     $("source-label").textContent=`${source.model} · ${source.label}${source.host?" ("+source.host+")":""}${source.device?" · "+source.device:""}`;
+    for(const id of ["run-label","source-label"]) $(id).title=$(id).textContent;
     $("batch-source").textContent=`${source.model} · ${source.label}${source.host?" / "+source.host:""}${source.job_ids?" · jobs "+source.job_ids.join(", "):""}`;
     $("batch-source").title=`Plan ${source.plan_id}\nCorrections: ${catalog.review_directory}`;
     $("video").replaceChildren(...catalog.videos.map(v=>{const option=document.createElement("option");option.value=v.id;option.textContent=v.id;return option;}));
@@ -735,10 +758,23 @@ $("run").onchange=()=>selectBatch($("run").value);
 $("refresh-runs").onclick=()=>{if(!busy)refreshRuns().catch(error=>message(error.message,true));};
 (async()=>{try{const runs=await refreshRuns();$("reviewer").value=localStorage.getItem("imaging-reviewer")||"";await selectBatch(runs.default_run);}catch(error){message(error.message,true);}})();
 
-if (window.location?.hash === "#studio") {
+if (window.location?.hash === "#studio" && window.location.pathname.startsWith("/editor/")) {
   const back = document.createElement("button");
   back.id = "backStudio";
   back.textContent = "← Review runs";
-  back.onclick = () => window.history.back();
+  back.title = "Return to saved runs in Studio";
+  back.onclick = async () => {
+    stopPlayback();
+    if(preferenceTask || preferenceQueue.size) {
+      back.disabled=true;
+      try {if(!await flushPreferences()) return;}
+      finally {back.disabled=false;}
+    }
+    if(busy) return message("Wait for the current operation to finish before returning to Studio.");
+    if(!requireCompletedDrawing()) return;
+    if(anyDirty()) return message("Save or discard your changes before returning to Studio.",true);
+    if(window.history.length>1 && sessionStorage.getItem("reviewState")) window.history.back();
+    else window.location.replace("/");
+  };
   document.querySelector("header").prepend(back);
 }

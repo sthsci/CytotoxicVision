@@ -11,6 +11,7 @@ from cytotoxicvision import segmentation as seg
 def test_backend_info():
     info = seg.backend_info()
     assert info.keys() == seg.SEGMENTERS.keys()
+    assert info["threshold"]["algorithms"] == list(seg.THRESHOLD_ALGORITHMS)
     assert all(isinstance(item["available"], bool) for item in info.values())
     json.dumps(info, allow_nan=False)
 
@@ -58,6 +59,74 @@ def test_watershed():
     assert seg.quality(empty)["count"] == 0
 
 
+@pytest.mark.parametrize("algorithm", seg.THRESHOLD_ALGORITHMS)
+def test_threshold_algorithms(algorithm):
+    pytest.importorskip("skimage")
+    image = np.random.default_rng(9).normal(100, 2, (48, 60)).astype(np.float32)
+    image[10:30, 15:35] += 200
+    labels = seg.segment(image, "threshold", algorithm=algorithm, value=200, low=160, high=240, min_size=1)
+    assert labels.dtype == np.uint32 and labels.shape == image.shape
+    assert labels[20, 25] > 0 and labels[5, 5] == 0
+    if algorithm not in ("manual", "hysteresis"):
+        assert not seg.segment(np.ones((10, 10)), "threshold", algorithm=algorithm).any()
+
+
+def test_threshold_units_and_classes():
+    pytest.importorskip("skimage")
+    image = np.array([[0, 150, 255]], np.uint16) * 100
+    for algorithm in ("manual", "multiotsu"):
+        options = {"algorithm": algorithm, "value": 15000, "min_size": 1}
+        bright = seg.segment(image, "threshold", **options)
+        dark = seg.segment(image, "threshold", invert=True, **options)
+        np.testing.assert_equal(bright, [[0, 0, 1]])
+        np.testing.assert_equal(dark, [[1, 0, 0]])
+    labels = seg.segment(image, "threshold", algorithm="multiotsu", foreground_classes=2, min_size=1)
+    np.testing.assert_equal(labels, [[0, 1, 1]])
+
+
+@pytest.mark.parametrize("connectivity", [1, 2])
+def test_threshold_connectivity_and_hysteresis(connectivity):
+    pytest.importorskip("skimage")
+    image = np.diag([100, 60, 50]).astype(np.int16)
+    options = {"min_size": 1, "connectivity": connectivity}
+    labels = seg.segment(image, "threshold", **options)
+    assert labels.max() == (3 if connectivity == 1 else 1)
+    strong = seg.segment(image, "threshold", algorithm="hysteresis", low=50, high=80, **options)
+    inverse = seg.segment(-image, "threshold", algorithm="hysteresis", low=-80, high=-50, invert=True, **options)
+    np.testing.assert_equal(strong, inverse)
+    np.testing.assert_equal(strong, np.diag([1, int(connectivity == 2), 0]))
+
+
+def test_threshold_cleanup():
+    pytest.importorskip("skimage")
+    image = np.zeros((10, 10), np.uint16)
+    image[1:6, 1:6] = 100
+    image[3, 3] = 0
+    image[0, 8] = 100
+    image[7:9, 7:9] = 100
+    assert not seg.segment(image, "threshold", min_size=25).any()
+    labels = seg.segment(image, "threshold", max_hole_size=1, min_size=25)
+    expected = np.zeros_like(image)
+    expected[1:6, 1:6] = 1
+    np.testing.assert_equal(labels, expected)
+    labels = seg.segment(image, "threshold", max_hole_size=1000, clear_border=True, min_size=1)
+    expected[7:9, 7:9] = 2
+    np.testing.assert_equal(labels, expected)
+
+
+@pytest.mark.parametrize("params", [
+    {"algorithm": "other"}, {"algorithm": "sauvola", "r": -1},
+    {"algorithm": "local_mean", "block_size": 4}, {"algorithm": "niblack", "block_size": 1},
+    {"algorithm": "multiotsu", "foreground_classes": 3}, {"algorithm": "multiotsu", "classes": 6},
+    {"algorithm": "hysteresis", "low": 5, "high": 4}, {"connectivity": 3},
+    {"min_size": True}, {"max_hole_size": -1}, {"model": "cpsam"}, {"value": float("nan")},
+])
+def test_threshold_parameters(params):
+    pytest.importorskip("skimage")
+    with pytest.raises(ValueError):
+        seg.segment(np.ones((10, 10)), "threshold", **params)
+
+
 def test_sparse_label_stats():
     labels = np.zeros((10, 10), np.uint32)
     labels[:3, :3] = 4294967295
@@ -74,6 +143,30 @@ def test_sparse_label_stats():
     assert [obj["border"] for obj in objects] == [False, True]
     assert seg.objects(labels[:3, :3])[0]["id"] == 4294967295
     assert seg.objects(np.zeros_like(labels)) == []
+
+
+def test_object_measurements():
+    pytest.importorskip("skimage")
+    labels = np.zeros((6, 8), np.uint32)
+    labels[1:4, 2:6] = 4294967295
+    labels[5, 7] = 1
+    image = np.arange(labels.size, dtype=np.uint16).reshape(labels.shape) + 12000
+    simple = seg.objects(labels)
+    assert simple[0].keys() == {"id", "area", "diameter", "eccentricity", "circularity", "border"}
+    objects = seg.objects(labels, image)
+    json.dumps(objects, allow_nan=False)
+    single, rectangle = objects
+    assert single["intensity_std"] == 0 and single["intensity_mean"] == image[5, 7]
+    assert rectangle["id"] == 4294967295
+    assert rectangle["centroid_x"] == 3.5 and rectangle["centroid_y"] == 2
+    assert rectangle["axis_major_length"] > rectangle["axis_minor_length"] > 0
+    assert rectangle["solidity"] == rectangle["extent"] == rectangle["euler_number"] == 1
+    assert rectangle["perimeter"] == 10
+    for kind in ("mean", "min", "max", "std"):
+        assert rectangle["intensity_" + kind] == pytest.approx(getattr(image[1:4, 2:6], kind)())
+    for invalid in (image[:, 1:], image * np.nan, image.astype(str), image.astype(complex)):
+        with pytest.raises(ValueError, match="intensity"):
+            seg.objects(labels, invalid)
 
 
 def test_predictors(monkeypatch, tmp_path):
@@ -105,6 +198,22 @@ def test_predictors(monkeypatch, tmp_path):
         seg._predictor.cache_clear()
 
 
+def test_model_controls(monkeypatch):
+    class Predictor:
+        def predict_instances(self, image, **params):
+            assert params["n_tiles"] == (2, 3) and params["scale"] == 1.5 and not params["sparse"]
+            return np.zeros(image.shape, dtype=np.uint32), None
+
+        def eval(self, image, **params):
+            assert params["batch_size"] == 2 and params["niter"] == 100
+            assert params["tile_overlap"] == 0.3 and params["augment"] and not params["resample"]
+            return np.zeros(image.shape, dtype=np.uint32), None, None
+
+    monkeypatch.setattr(seg, "_predictor", lambda *args: Predictor())
+    seg.segment(np.eye(32), method="stardist", tiles_y=2, tiles_x=3, scale=1.5, sparse=False)
+    seg.segment(np.eye(32), batch_size=2, niter=100, tile_overlap=0.3, augment=True, resample=False)
+
+
 def test_stardist_input(monkeypatch):
     class Predictor:
         def predict_instances(self, image, **params):
@@ -119,6 +228,10 @@ def test_stardist_input(monkeypatch):
 
 @pytest.mark.parametrize("params", [
     {"method": "unsupported"},
+    {"method": "cellpose", "tile_overlap": 0.8},
+    {"method": "cellpose", "max_size_fraction": 0},
+    {"method": "stardist", "scale": -1},
+    {"method": "stardist", "tiles_x": 10},
     {"method": "cellpose", "foo": 3},
     {"method": "cellpose", "normalize": "false"},
     {"method": "stardist", "device": "cuda"},

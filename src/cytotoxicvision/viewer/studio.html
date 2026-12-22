@@ -1,20 +1,34 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="token" content="__STUDIO_TOKEN__"><title>CytotoxicVision · Experiments</title>
-<link rel="icon" href="/icon.png"><link rel="stylesheet" href="/studio.css"><script src="/studio.js" defer></script></head>
+<link rel="icon" href="/icon.png"><link rel="stylesheet" href="/studio.css"><script src="/operationHelp.js" defer></script><script src="/studio.js" defer></script></head>
 <body>
 <header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">2.1 dev</span>
 <nav id="nav" aria-label="Workflow">
 <button data-page="fields">Experiment</button><button data-page="process">Process &amp; segment</button>
 <button data-page="review">Mask editor <span id="reviewCount"></span></button>
 <button data-page="train">Train</button><button data-page="evaluate">Compare &amp; apply</button></nav>
-<span id="source"></span><button id="engines">Models</button><button id="refresh">Refresh</button></header>
+<span id="source"></span><button id="helpToggle" aria-pressed="true">Guidance</button><button id="engines">Models</button><button id="refresh">Refresh</button></header>
 <div id="feedback" role="status"><span id="message">Opening experiment…</span><progress hidden></progress><button hidden id="cancel">Cancel</button></div>
 <main>
 <section id="fields">
-<div class="heading"><div><h1>Experiment</h1><p id="folder"></p></div>
+<article id="tutorial" hidden>
+<div class="tutorialIntro"><div><small>CELL TRACKING CHALLENGE &nbsp; / &nbsp; FLUO-N2DL-HELA</small>
+<h1>Follow HeLa nuclei over time</h1><p>Two H2B–GFP movies from the MitoCheck Consortium. Each frame is 30 minutes apart. One pixel spans 0.645 µm.</p></div>
+<button id="getCTC" class="primary">Download movies · 182 MB</button>
+<button id="tryCTC" class="primary" hidden>Try nuclear segmentation →</button></div>
+<div id="movieDemo" hidden><div><canvas id="movie" aria-label="HeLa time-lapse preview"></canvas>
+<div class="row"><button id="playMovie">Play</button><input type="range" id="movieFrame" value="0" min="0" aria-label="Movie frame"><output id="movieTime"></output></div></div>
+<div><h2>Inspect the two recordings</h2>
+<p>Choose a file in the catalogue below. Play the sequence or drag the timeline. Look for faint nuclei and pairs that touch.</p>
+<p><strong>Try nuclear segmentation</strong> sets up the first eight frames of this movie with percentile normalisation and Otsu thresholding. Compare the contours before saving a run.</p>
+<p>After segmentation, open the mask editor. Use Split for joined nuclei and Contour to add missed ones. Save each reviewed frame.</p></div></div>
+<details id="ctcTerms" open><summary>Data source and conditions of use</summary>
+<p>The app downloads the <a href="https://celltrackingchallenge.net/2d-datasets/" target="_blank" rel="noreferrer">official training archive</a> once and prepares the two image sequences locally. The app omits reference annotations. Allow 1 GB of free space plus analysis storage.</p>
+<p>Read the <a href="https://celltrackingchallenge.net/datasets/" target="_blank" rel="noreferrer">conditions of use</a> before downloading. Do not redistribute the images. Public scientific use outside the challenge and commercial use require permission. Acknowledge the Cell Tracking Challenge and cite Maška et al., Nature Methods (2023), doi 10.1038/s41592-023-01879-y.</p></details></article>
+<div id="fieldHeading" class="heading"><div><h1>Experiment</h1><p id="folder"></p></div>
 <button id="duplicates">Check duplicates</button><button id="settings">Import settings</button><button class="primary" id="toProcess">Process selection →</button></div>
-<div class="split">
+<div class="split" id="fieldPanels">
 <article>
 <div class="row"><input id="search" type="search" placeholder="Search files or groups" aria-label="Search fields"><select id="filter" aria-label="Status"><option>All fields</option><option>Unprocessed</option><option>Segmented</option><option>Reviewed</option><option>Errors</option></select>
 <button id="selectVisible">Select visible</button><button id="clear">Clear</button><button id="thumbs">Thumbnails</button><span id="total"></span></div>
@@ -35,34 +49,40 @@
 <button id="run">Run selection</button>
 <button class="primary" id="runEdit">Segment &amp; edit masks →</button></div>
 <div class="layout">
-<aside><h2>1 · Input</h2><label>Preview field<select id="field"></select></label>
+<aside class="inputPanel"><h2>1 · Input</h2><label>Preview field<select id="field"></select></label>
 <label>Frame <output id="frameValue"></output><input id="frame" type="range" min="0" value="0"></label>
 <label>Batch frames<input id="frames" placeholder="All, or 0:50:2"></label><small>Start : stop : step, excluding stop. Indices start at 0.</small>
-<label>Z plane or projection<select id="z"></select></label>
+<label>Z plane or projection<select id="z"></select></label><small class="guidance">A single plane keeps depth separate. A maximum projection can join objects at different depths.</small>
 <hr><h2>Mask layers</h2><div id="layers"></div><button id="addLayer">+ Add layer</button>
-<label>Layer name<input id="name"></label><label>Source channel<select id="channel"></select></label>
+<label>Layer name<input id="name"></label><label>Source channel<select id="channel"></select></label><small class="guidance">Choose the signal that defines this mask. Each layer can use its own channel and recipe.</small>
 <label>Normalisation scope<select id="scope"><option value="frame">Each frame</option><option value="series">Selected series</option></select></label>
+<small class="guidance">Each frame gets its own limits. For a time series, use one normalisation step and Selected series to keep the same scale across frames.</small>
 <details><summary>Installed models</summary><div id="backends"></div></details></aside>
 <article class="preview">
+<div id="demoHint" hidden>Check the orange outlines at frames 0 and 7. Try <strong>Compare thresholds</strong>. If nuclei touch, try Watershed or StarDist before editing.</div>
 <div class="row"><button id="preview">Preview images</button><button id="predict" class="primary">Test segmentation</button>
-<label class="inline"><input id="contours" type="checkbox" checked> Contours</label></div>
+<label class="inline"><input id="contours" type="checkbox" checked> Contours</label><label class="inline"><input id="fill" type="checkbox"> Fill</label><label class="inline"><input type="checkbox" id="live"> Live preview</label></div>
 <div class="images" id="images"></div>
 <div class="row previewTools"><label class="inline">Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label><small>Drag to pan both views. Each view has its own display range.</small></div>
-<div id="stats"></div><div id="histograms" class="pair"></div>
+<small class="guidance">Live preview tests parameter changes after a short pause. Use manual previews for slower models.</small><div id="stats"></div><div id="histograms" class="pair"></div>
 
 </article>
-<aside><h2>2 · Preprocessing</h2>
+<aside class="settingsPanel"><h2>2 · Preprocessing</h2>
 <div id="quickSteps" class="buttons"><button id="even">Even illumination</button><button id="adaptive">Local contrast</button><button id="smooth">Denoise</button><button id="resetSteps">Reset</button></div>
 <small id="stepAdvice">Add a recipe above or choose individual operations below.</small>
 <div id="steps"></div>
+<label class="findOperation">Find a filter<input type="search" id="findOp" placeholder="Name, category or task"></label>
 <div class="row"><select id="operation" aria-label="Operation"></select><button id="add">+ Add</button></div>
-<hr><h2>3 · Segmentation</h2><label>Method<select id="method"></select></label><div id="params"></div>
+<small class="guidance" id="operationInfo"></small>
+<hr><h2>3 · Segmentation</h2><label>Method<select id="method"></select></label>
+<button id="compareThresholds" hidden>Compare thresholds</button>
+<div id="params"></div>
 <div id="maskInput" hidden><label>Label TIFF<select id="maskFile"></select></label><label>Label channel<select id="maskChannel"></select></label>
 <small>Pair one movie with matching integer labels. Background is 0. Check the overlay for alignment before saving.</small></div>
 <small id="advice"></small><details><summary>Model and image guidance</summary><p>Choose StarDist fluorescence for stained nuclei. Watershed separates bright regions using local peaks. For Cellpose, enter a supported model name or a trusted local weights path. Pretrained models may download on first use. Disable model normalisation to preserve a calibrated input scale.</p></details></aside>
 </div></section>
 <section id="review" hidden>
-<div class="heading"><div><h1>Mask editor</h1><p>Open a field to paint, split or merge cells. Mark each reviewed layer Correct or Corrected and save.</p></div>
+<div class="heading"><div><h1>Mask editor</h1><p>Open a field to paint, split or merge cells. For each reviewed layer, choose <strong>Looks correct</strong> or <strong>Corrected</strong> and save.</p></div>
 <button id="approvedRuns">Select reviewed fields</button><button id="toTrain" class="primary">Use selected runs →</button></div>
 <article id="oldProjects" hidden></article>
 <article id="runs" class="scroll"></article><article id="quality" hidden></article>
@@ -72,8 +92,8 @@
 <div class="layout train">
 <aside><h2>1 · Curate examples</h2><p id="approved"></p><label>Dataset name<input id="datasetName" value="annotations-01"></label>
 <label>Mask layer<select id="layerIndex"></select></label>
-<label>Group by<input id="groupBy" autocomplete="off" list="groups" value="donor"></label><datalist id="groups"></datalist>
-<label>Split seed<input type="number" id="seed" autocomplete="off" value="42" min="0"></label>
+<small class="guidance">Keep related images in one split. Choose file for separate movies, or donor for independent biological samples.</small><label>Group by<input id="groupBy" autocomplete="off" list="groups" value="donor"></label><datalist id="groups"></datalist>
+<label>Split seed<input type="number" id="seed" autocomplete="off" value="42" min="0"></label><small class="guidance">The same seed repeats the group assignment for the same data. Model training can still vary.</small>
 <details><summary>Manual assignments</summary><div id="assignments"></div></details>
 <button id="curate" class="primary">Create dataset</button><p>Use at least two groups for training and validation, and three or more for an independent test.</p></aside>
 <article><h2>Training history</h2><div class="row"><select id="past" aria-label="Completed model"></select><button id="showHistory">Show history</button></div>
@@ -86,7 +106,7 @@
 </section>
 <section id="evaluate" hidden><div class="heading"><div><h1>Compare models</h1><p>Both models use the same held-out images. Keep the test set independent of model selection.</p></div><button class="primary" id="evaluateButton">Evaluate test split</button></div>
 <div class="split reversed"><aside><label>Dataset<select id="evalData"></select></label><label>Tuned model<select id="evalModel"></select></label>
-<label>Reference model<input id="base" value="cpsam"></label><label>Device<select id="device"><option>auto</option><option>cpu</option><option>cuda</option><option>mps</option></select></label>
+<small class="guidance">Compare on the same held-out frames. Choose the starting weights as your reference.</small><label>Reference model<input id="base" value="cpsam"></label><label>Device<select id="device"><option>auto</option><option>cpu</option><option>cuda</option><option>mps</option></select></label>
 <label>New report name<input id="reportName" value="comparison-01"></label>
 <hr><label>Saved comparison<select id="reports"></select></label><button id="showReport">Open report</button>
 <label>Test image<select id="example"></select></label><label class="inline"><input type="checkbox" id="errors"> Show errors</label>
@@ -96,6 +116,10 @@
 <article><div id="metrics" class="scroll"></div><div id="comparison" class="images"></div><details><summary>By group</summary><div id="byGroup" class="scroll"></div></details></article>
 </div></section>
 </main>
+<dialog id="thresholdDialog" aria-labelledby="thresholdTitle">
+<div class="row"><h2 id="thresholdTitle">Compare global thresholds</h2><form method="dialog"><button>Close</button></form></div>
+<p>All six methods use the same processed frame, foreground polarity and cleanup settings. Select an image to test that method at full resolution.</p>
+<div id="thresholdGrid"></div></dialog>
 <dialog id="modelDialog"><form method="dialog"><h2>Segmentation models</h2>
 <div id="modelList"></div><p>Installed packages can still require a weights download on first use. Test segmentation on one frame before running a batch.</p>
 <p id="setup"></p><button class="primary">Done</button></form></dialog>

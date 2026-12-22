@@ -1,7 +1,8 @@
 Storage and reproducibility
 ===========================
 
-The catalogue points to the original acquisitions. The default output is
+The catalogue points to the original acquisitions. For a standard Python
+experiment, the default output is
 a new **CytotoxicVision** directory under the selected folder. To keep
 even the catalogue outside the acquisition directory, specify a separate
 workspace on the first and subsequent launches.
@@ -9,6 +10,12 @@ workspace on the first and subsequent launches.
 .. code-block:: console
 
    cytotoxicvision studio /data/images --workspace /analysis/run1
+
+The native ``studio --demo raw`` command instead uses ``raw-analysis``
+beside the dedicated tutorial directory. Keep ``provenance.json`` next to
+the converted movies. It records the source URL, credit, conditions,
+conversion time, frame counts and checksums. See :doc:`docker` for the
+locations used by the Mac app and Compose.
 
 The catalogue stores paths and annotations locally. Treat any copied
 workspace as potentially identifiable research data. Do not distribute

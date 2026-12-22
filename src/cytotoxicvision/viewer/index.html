@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CytotoxicVision · Mask editor</title><link rel="stylesheet" href="/style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CytotoxicVision · Mask editor</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/style.css"></head>
 <body>
 <svg class="icon-definitions" aria-hidden="true"><defs>
 <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3l14 10-7 1-3 7z"/></symbol>
@@ -19,7 +19,14 @@
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
 <symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></symbol>
 </defs></svg>
-<header><div><h1>CytotoxicVision</h1><p id="run-label">Image and mask editor</p><p id="source-label" class="source-label">Loading mask source…</p></div><label>Your name <input id="reviewer" placeholder="Name for saved corrections" autocomplete="name"></label><button id="save" class="primary">Save changes</button></header>
+<header>
+  <div class="brand">
+    <img src="/icon.png" width="42" height="42" alt="">
+    <div><h1>CytotoxicVision</h1><p id="run-label">Image and mask editor</p><p id="source-label" class="source-label">Loading mask source…</p></div>
+  </div>
+  <label>Your name <input id="reviewer" placeholder="Name for saved corrections" autocomplete="name" maxlength="120" required></label>
+  <button id="save" class="primary" aria-keyshortcuts="Meta+S Control+S">Save changes</button>
+</header>
 <main>
 <aside class="display-panel" aria-label="Channels and display">
   <section class="batch-panel" aria-label="Segmentation source">
@@ -29,13 +36,29 @@
   </section>
   <label>Video<select id="video"></select></label>
   <section class="layers-panel" aria-label="Visible image and mask layers">
-    <h2>Layers shown</h2><p class="muted">Select a channel name to adjust its display.</p>
+    <h2>Layers shown</h2><p id="layer-help" class="muted">Choose a name to adjust its display. The active editing channel stays the same.</p>
     <div id="layer-list"></div>
     <p id="bf-status" class="muted">Channels without masks remain image-only references.</p>
   </section>
   <label>Image source<select id="image-source"><option value="raw">Original image</option><option value="normalized">Processed image</option></select></label>
   <section class="display-controls" aria-label="Channel intensity controls">
     <h2 id="display-channel-title">Layer display</h2><p id="intensity-units" class="muted"></p>
+    <details class="control-guide">
+      <summary>Display settings explained</summary>
+      <dl>
+        <dt>Image source</dt><dd id="source-help" data-controls="image-source">Switch between the original image and the processed image, if available. Each source has its own display limits.</dd>
+        <dt>Low and high intensity</dt><dd id="limits-help" data-controls="low-range low-value high-range high-value">These set the dark and bright ends of the display range. Narrow the range to see faint edges. Keep low below high.</dd>
+        <dt>Brightness</dt><dd id="brightness-help" data-controls="channel-brightness">Shift all intensities up or down. Start at 0. A large shift can hide detail in shadows or highlights.</dd>
+        <dt>Contrast</dt><dd id="contrast-help" data-controls="channel-contrast">Increase above 1× to emphasise differences around the midpoint. Reduce below 1× to soften them.</dd>
+        <dt>Auto limits</dt><dd id="auto-help" data-controls="auto-range">Use the 1st and 99.9th percentiles of this channel in the current frame. Brightness returns to 0 and contrast to 1×.</dd>
+        <dt>Reset channel</dt><dd id="display-reset-help" data-controls="reset-display">Restore the display limits, brightness and contrast for this source, plus the channel’s default visibility and styling.</dd>
+        <dt>Mask style and colour</dt><dd id="style-help" data-controls="mask-style outline-preset outline-color">Contours reveal cell boundaries. Fill shows the whole labelled area. Choose a colour that stands out against the image.</dd>
+        <dt>Mask opacity</dt><dd id="mask-opacity-help" data-controls="contour-opacity fill-opacity">At 0% the overlay is transparent. At 100% it covers the image. Keep the active mask visible to edit it.</dd>
+        <dt>Reference opacity</dt><dd id="reference-help" data-controls="image-opacity">Lower the contribution of an image-only channel to see the other channels more clearly.</dd>
+        <dt>Starting masks</dt><dd id="original-help" data-controls="original">Show the initial segmentation. Editing pauses until you switch back to the current masks.</dd>
+        <dt>Edited pixels</dt><dd id="differences-help" data-controls="show-differences">Yellow marks pixels whose label differs from the starting mask in the active channel, including changes in cell ID.</dd>
+      </dl>
+    </details>
     <label for="low-value">Low intensity</label><div class="range-row"><input id="low-range" type="range" min="0" max="65535" value="0" aria-label="Low intensity slider"><input id="low-value" type="number" step="any" value="0" aria-label="Low intensity value"></div>
     <label for="high-value">High intensity</label><div class="range-row"><input id="high-range" type="range" min="0" max="65535" value="65535" aria-label="High intensity slider"><input id="high-value" type="number" step="any" value="65535" aria-label="High intensity value"></div>
     <label for="channel-brightness">Brightness <output id="brightness-value">0.00</output></label><input id="channel-brightness" type="range" min="-0.5" max="0.5" step="0.01" value="0">
@@ -63,7 +86,7 @@
 </section>
 <aside class="right-panel" aria-label="Mask editing and review">
  <section class="tool-panel" aria-label="Mask editing tools">
-  <fieldset class="active-edit-channel"><legend>Active editing channel</legend><div id="channel-buttons" class="channel-buttons"></div><p class="muted">Edits affect only this channel in the current frame. Image pixels remain unchanged.</p></fieldset>
+  <fieldset class="active-edit-channel"><legend>Active editing channel</legend><div id="channel-buttons" class="channel-buttons"></div><p id="edit-help" class="muted">Edits affect only this channel in the current frame. Image pixels remain unchanged.</p></fieldset>
   <div class="panel-heading"><h2>Mask tools</h2><span id="editing-channel-label" class="muted">Editing masks</span></div>
   <div class="tool-grid" role="group" aria-label="Choose an editing tool">
    <button data-tool="select" aria-pressed="true" title="Select a cell; Shift-click for multiple cells (1 / V)" aria-keyshortcuts="1 V"><svg class="icon"><use href="#i-select"/></svg><span>Select</span><kbd aria-hidden="true">1</kbd></button>
@@ -77,23 +100,35 @@
   </div>
   <label class="tool-select" hidden>Tool <select id="tool"><option value="select">Select cell</option><option value="pan">Move image</option><option value="paint">Paint</option><option value="erase">Erase</option><option value="contour">Draw new contour</option><option value="redraw">Replace contour</option><option value="split">Split cell</option><option value="merge">Merge cells</option></select></label>
   <div class="button-row tool-actions"><button id="new" title="New cell (9 / N)" aria-keyshortcuts="9 N"><svg class="icon"><use href="#i-plus"/></svg>New cell<kbd aria-hidden="true">9</kbd></button><label>Brush <input id="brush" type="number" min="1" max="80" step="1" value="5" title="Paint / Erase diameter. Scroll over this field, use its arrows, or type a size and press Enter." aria-describedby="brush-help"> px</label></div>
-  <p id="brush-help" class="muted">Scroll over size or type + Enter. Size applies to Paint / Erase; Split uses a 1 px pencil line.</p>
+  <p id="brush-help" class="muted">Scroll or type a diameter of 1–80 px and press Enter. This sets the Paint and Erase size. Split always uses a 1 px line.</p>
   <button id="finish" title="Finish contour or merge (Enter)" aria-keyshortcuts="Enter" class="wide"><svg class="icon"><use href="#i-check"/></svg>Finish contour / merge<kbd aria-hidden="true">Enter</kbd></button>
   <div class="button-row"><button id="undo" title="Undo (⌘Z / Ctrl+Z)" aria-keyshortcuts="Meta+Z Control+Z"><svg class="icon"><use href="#i-undo"/></svg>Undo<kbd aria-hidden="true">⌘Z</kbd></button><button id="redo" title="Redo (⇧⌘Z / Ctrl+Shift+Z)" aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"><svg class="icon"><use href="#i-redo"/></svg>Redo<kbd aria-hidden="true">⇧⌘Z</kbd></button></div>
   <button id="delete" title="Delete selected cell (⌘ + Delete/Backspace on Mac, or Delete)" aria-keyshortcuts="Delete Meta+Backspace Meta+Delete" class="danger wide"><svg class="icon"><use href="#i-delete"/></svg>Delete selected cell<kbd aria-hidden="true">⌘⌫ / Del</kbd></button>
   <p class="muted shortcut-help">1–8 choose tools · 9 new cell · Enter finish · Esc cancel. Letter shortcuts still work. Shortcuts pause while typing in fields.</p>
-  <p id="hint" class="muted">Click a cell; Shift-click to add/remove cells, then click Merge. Background or Escape clears selection.</p>
+  <p id="hint" class="muted" role="status">Click a cell. Shift-click to add or remove cells, then click Merge. Click the background or press Escape to clear the selection.</p>
  </section>
  <section class="review-panel" aria-label="Review and correction log">
   <h2 id="channel-title">Mask layer</h2><p id="selected">No cell selected</p><p id="difference-count" class="muted"></p>
+  <details class="control-guide">
+    <summary>Review and saving explained</summary>
+    <dl>
+      <dt>Cell review</dt><dd id="cell-help" data-controls="cell-correct cell-incorrect cell-uncertain">Select one cell to record a judgement. An incorrect or uncertain cell excludes this frame and channel from training.</dd>
+      <dt>Frame and channel</dt><dd id="status-help" data-controls="status">Training accepts saved layers marked Looks correct or Corrected. Edits set Corrected automatically. Choose Needs correction if you still see errors.</dd>
+      <dt>Notes</dt><dd id="notes-help" data-controls="notes">Record what needs attention in this frame and channel. Notes appear in the correction log.</dd>
+      <dt>Save changes</dt><dd id="save-help" data-controls="reviewer save">Enter your name for the correction log. Save all changes in this frame across channels with ⌘S or Ctrl+S.</dd>
+      <dt>Reset to original</dt><dd id="reset-help" data-controls="reset">Return the active channel to its starting masks for this frame. Save to record the reset.</dd>
+      <dt>Discard changes</dt><dd id="discard-help" data-controls="discard">Reload the last saved masks and reviews for every channel in this frame. Unsaved changes will be lost.</dd>
+      <dt>Export</dt><dd id="export-help" data-controls="export">Save first. Export includes all available frames and mask layers in this video, including untouched masks.</dd>
+    </dl>
+  </details>
   <div class="review-buttons"><button id="cell-correct">Cell correct</button><button id="cell-incorrect">Cell incorrect</button><button id="cell-uncertain">Uncertain</button></div>
   <label>Frame/channel review<select id="status"><option value="unreviewed">Not reviewed</option><option value="correct">Looks correct</option><option value="needs_correction">Needs correction</option><option value="corrected">Corrected</option></select></label>
-  <label>Notes<textarea id="notes" rows="3" placeholder="Missed cells, uncertain boundaries…"></textarea></label>
+  <label>Notes<textarea id="notes" rows="3" maxlength="10000" placeholder="Missed cells, uncertain boundaries…"></textarea></label>
   <button id="reset">Reset this channel to original</button><button id="discard">Discard unsaved changes</button><button id="history">Show correction log</button><div id="history-list"></div>
   <p class="muted">Saved actions, including undo/redo, are recorded against the starting masks.</p>
   <div class="log-links"><a id="log-csv" href="/api/correction-log?format=csv" download>Download all changes · CSV</a><a id="log-json" href="/api/correction-log?download=1" download>Download all changes · JSON</a></div>
   <hr><button id="export">Export corrected masks</button><p class="muted">Exports saved edits plus untouched masks for all available frames and all mask layers.</p><div id="export-result"></div>
-  <details><summary>How to edit</summary><p><b>Paint:</b> with no selection, drag to create a new mask; with a selection, extend that cell. Click New cell for another cell. Neighbouring masks are preserved. <b>Erase:</b> select a cell first.</p><p><b>Brush size:</b> choose a size with any tool selected. Scroll over the size field, use its arrows, or type a value and press Enter. Scrolling or Enter returns to tool shortcuts. The size applies to Paint/Erase; Split stays one pixel wide.</p><p><b>Contours:</b> click around a cell, then press Enter or Finish. Or drag a freehand outline and release to close and fill it. Both gestures work for Draw new contour and Replace contour.</p><p><b>Split · pencil:</b> select a cell and drag a line all the way across it, then release. The cut is one image pixel wide, independent of brush size. Incomplete cuts leave the mask unchanged. Escape cancels an unfinished stroke.</p><p><b>Merge:</b> in Select, Shift-click cells then click Merge. Or choose Merge, click cells and press Enter / Finish. Click background or Escape to clear selection and continue with the next pair. Each merge joins all selected cells into one mask.</p><p><b>Delete:</b> ⌘ + the laptop Delete/Backspace key, or Delete. Select just one cell first.</p><p><b>Undo / redo:</b> Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z. Escape cancels unfinished drawing and clears selection.</p><p><b>Playback:</b> J backward, K pause, L forward. Choose 1, 2, 5 or 10 fps; loading may reduce the speed. Playback stops at the ends, when editing, or when leaving this window. Save or discard unsaved edits before playing.</p><p><b>Zoom / pan:</b> scroll or pinch over the image; hold Space and drag, or choose Move image. +/− zoom, and 0 fits the image.</p><p>Edits affect only the current frame/channel. Cell numbers are frame labels, not tracking identities.</p></details>
+  <details><summary>How to edit</summary><p><b>Paint:</b> with no selection, drag to create a new mask; with a selection, extend that cell. Click New cell for another cell. Neighbouring masks are preserved. <b>Erase:</b> select a cell first.</p><p><b>Brush size:</b> choose a size with any tool selected. Scroll over the size field, use its arrows, or type a value and press Enter. Scrolling or Enter returns to tool shortcuts. The size applies to Paint/Erase; Split stays one pixel wide.</p><p><b>Contours:</b> click around a cell, then press Enter or Finish. Or drag a freehand outline and release to close and fill it. Both gestures work for Draw new contour and Replace contour.</p><p><b>Split · pencil:</b> select a cell and drag a line all the way across it, then release. The cut is one image pixel wide, independent of brush size. Incomplete cuts leave the mask unchanged. Escape cancels an unfinished stroke.</p><p><b>Merge:</b> in Select, Shift-click cells then click Merge. Or choose Merge, click cells and press Enter / Finish. Click background or Escape to clear selection and continue with the next pair. Each merge joins all selected cells into one mask.</p><p><b>Delete:</b> ⌘ + the laptop Delete/Backspace key, or Delete. Select just one cell first.</p><p><b>Undo / redo:</b> Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z. Escape cancels unfinished drawing and clears selection.</p><p id="playback-help" data-controls="playback-speed time frame-number">Use the slider to move through available frames or type a frame number. J plays backward, K pauses and L plays forward. Speed is in frames per second. Loading may reduce the speed. Playback stops at the ends, when editing, or when leaving this window. Save or discard unsaved edits before playing.</p><p id="zoom-help" data-controls="zoom">Choose 10–1600% magnification. At 100% the image uses its native dimensions. Scroll, pinch or press +/− to zoom. Press 0 to fit. Hold Space and drag to pan, or choose Move image.</p><p>Edits affect only the current frame/channel. Cell numbers are frame labels, not tracking identities.</p></details>
  </section>
 </aside>
 </main>

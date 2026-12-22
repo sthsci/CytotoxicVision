@@ -96,6 +96,24 @@ def test_watershed_preview_and_batch_agree(experiment):
     assert stat["mean_area"] == np.count_nonzero(expected)
 
 
+@pytest.mark.parametrize("algorithm", ["manual", "otsu", "local_gaussian", "sauvola"])
+def test_threshold_preview_matches_saved_labels_and_recipe(experiment, algorithm):
+    pytest.importorskip("skimage")
+    exp, data = experiment
+    row = exp.records[0]
+    layer = dict(method="threshold", steps=[{"name": "minmax"}],
+                 params=dict(algorithm=algorithm, value=0.5, block_size=9, min_size=5))
+    run, = run_batch(exp, [row], [layer], frames=[0, 3])
+    with closing(Dataset(run)) as project:
+        assert project.metadata["provenance"]["layers"] == [layer]
+        for i, t in enumerate([0, 3]):
+            raw, processed, labels = preview(exp, row, layer, frame=t)
+            np.testing.assert_equal(raw, data[t, 0, 0])
+            np.testing.assert_equal(project.arrays["processed"][i, 0], processed)
+            np.testing.assert_equal(project.arrays["masks"][i, 0], labels)
+            assert labels.max() == 1
+
+
 def test_skip_prediction_without_model(experiment):
     exp, data = experiment
     layer = {"method": "cellpose", "params": {"model": "missing-checkpoint"},

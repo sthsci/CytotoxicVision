@@ -11,15 +11,21 @@ is a two-dimensional image paired with an integer instance mask. The workflow
 accepts corrected predictions from any segmentation method. Fine-tuning
 and paired model comparison use Cellpose 4.
 
+If you followed the :doc:`HeLa tutorial <studio>`, save approved examples
+from both movies and enter ``file`` in **Group by**. The two recordings
+support training and validation only. They share the same dataset label
+and carry no donor labels. To compare the tuned and original models on an
+independent test split, use an experiment with at least three groups.
+
 Prepare the environment
 -----------------------
 
 Install the Cellpose extra in the environment that runs CytotoxicVision.
-For the desktop interface, install both extras together.
+For the desktop interface, install both extras together from the 2.1 checkout.
 
 .. code-block:: bash
 
-   python -m pip install "cytotoxicvision[desktop,cellpose]"
+   python -m pip install -e ".[desktop,cellpose]"
 
 Pretrained weights may download on first use. Only open local weights from
 a trusted source. The training and validation images and their flow fields
@@ -33,7 +39,7 @@ Curate the reference masks
 #. In **Mask editor**, inspect each candidate frame with the relevant image channel
    visible. Correct missed cells, merged instances, false detections and split
    cells. An object must have a distinct positive integer ID. Zero is background.
-#. Set the status to **Correct** if the original prediction is acceptable or
+#. Set the status to **Looks correct** if the original prediction is acceptable or
    **Corrected** after making changes. Resolve any uncertain or incorrect object
    flags before saving. A genuinely empty frame is a useful negative example.
    Never approve an empty mask when cells are visible.

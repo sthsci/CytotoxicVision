@@ -27,6 +27,10 @@ jobs:
       - name: Review a synthetic field and restart
         run: |
           docker compose up --no-build -d --wait --wait-timeout 120
+          python3 docker/smoke.py tutorial
+          docker compose exec -T --user "$(id -u):$(id -g)" studio python -I -c 'import cytotoxicvision as cv; cv.create_demo_experiment("/workspace/fixture")'
+          export CV_DATA="$CV_WORKSPACE/fixture"
+          docker compose up --no-build -d --wait --wait-timeout 120
           python3 docker/smoke.py first
           docker compose up --no-build -d --force-recreate --wait --wait-timeout 120
           python3 docker/smoke.py reopen
@@ -42,13 +46,13 @@ jobs:
       - name: Open the saved review as a standalone project
         run: |
           export CV_MODE=editor
-          export CV_WORKSPACE="$(find "$CV_WORKSPACE/demo-analysis/segmentations" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          export CV_WORKSPACE="$(find "$CV_WORKSPACE/segmentations" -mindepth 1 -maxdepth 1 -type d -print -quit)"
           test -e "$CV_WORKSPACE/project.json"
           docker compose up --no-build -d --force-recreate --wait --wait-timeout 120
           python3 docker/smoke.py editor
       - name: Index a read-only mount
         run: |
-          export CV_DATA="$CV_WORKSPACE/demo"
+          export CV_DATA="$CV_WORKSPACE/fixture"
           export CV_WORKSPACE="$RUNNER_TEMP/analysis"
           mkdir -p "$CV_WORKSPACE"
           docker compose up --no-build -d --force-recreate --wait --wait-timeout 120

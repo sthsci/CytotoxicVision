@@ -187,6 +187,22 @@ Parameters below are CytotoxicVision defaults. Spatial sizes are pixels.
 Provide whole numbers for integer defaults. The recipe rejects unknown
 names, unexpected parameters, non-finite values and invalid ranges.
 All operations return float32 planes, including binary and class images.
+The operation groups and defaults used in the interface are also available
+in Python. They define the allowed recipe steps.
+
+.. code-block:: python
+
+   from cytotoxicvision.preprocessing import OPERATIONS, OPERATION_GROUPS
+
+   for name in OPERATION_GROUPS["Ridges"]:
+       print(name, OPERATIONS[name])
+
+A response map, a binary foreground image and an intensity plane share the
+same grid. Their pixel values have different meanings. Inspect intermediate
+results before combining steps. In particular, avoid treating texture codes,
+skeletons or gradient magnitudes as calibrated fluorescence.
+
+.. _working-range:
 
 Intensity and contrast
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -207,6 +223,9 @@ Intensity and contrast
    * - ``fixed_range``
      - ``low=0, high=65535``
      - Use fixed intensity limits. Values outside the interval are clipped.
+   * - ``invert``
+     - No parameters
+     - Subtract unit-range intensity from one. Dark features become bright.
    * - ``adjust_gamma``
      - ``gamma=1``
      - Raise intensities to a positive power. A value below one brightens midtones.
@@ -223,8 +242,11 @@ Intensity and contrast
      - ``clip_limit=0.01, kernel_size=32``
      - Apply contrast-limited adaptive histogram equalisation (CLAHE) in local tiles. Larger clip limits can amplify local noise.
 
-When the input lies outside [0, 1], contrast adjustments and denoisers
-first map its minimum and maximum to this interval. To preserve a shared
+A unit-range input already in [0, 1] passes through unchanged before
+filtering. Otherwise, the minimum and maximum of the plane map to zero
+and one. This applies to inversion, contrast adjustments, ``denoise_``
+operations, Canny, ridge and corner filters, local binary patterns and rank
+filters. To preserve a shared
 scale, supply a fixed range before those steps. See
 `scikit-image exposure <https://scikit-image.org/docs/stable/api/skimage.exposure.html>`_
 and `NumPy percentiles <https://numpy.org/doc/stable/reference/generated/numpy.percentile.html>`_.
@@ -278,6 +300,226 @@ After normalisation, a rolling ball of the same radius can give a different
 estimate. See `scikit-image restoration <https://scikit-image.org/docs/stable/api/skimage.restoration.html>`_
 for the underlying background estimator and denoising methods.
 
+Spatial frequencies and edges
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Punctate fluorescence, cell boundaries and fibres call for different
+filters. For example, if bright puncta are visible against broad,
+slowly varying background, a difference of Gaussians can suppress the
+background while retaining features at intermediate scales.
+
+.. code-block:: python
+
+   from cytotoxicvision import Pipeline
+
+   puncta = Pipeline().difference_of_gaussians(low_sigma=1, high_sigma=4)
+   outlines = Pipeline().normalize().canny(sigma=1.2, low_threshold=0.1,
+                                            high_threshold=0.25)
+   components = Pipeline().normalize().gabor(frequency=0.125, theta=90, sigma=3)
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 25 41
+
+   * - Operation
+     - Defaults
+     - Interpretation
+   * - ``difference_of_gaussians``
+     - ``low_sigma=1, high_sigma=4``
+     - Subtract the more strongly smoothed image from the less smoothed image. The positive sigmas must increase. The result can be negative.
+   * - ``butterworth``
+     - ``cutoff_frequency_ratio=0.1, high_pass=False, order=2``
+     - Low-pass filtering attenuates fine structure. Set ``high_pass=True`` to attenuate the background instead. Higher order sharpens the transition.
+   * - ``gabor``
+     - ``frequency=0.15, theta=0, sigma=3``
+     - Return the magnitude of the complex filter response at one orientation. Theta is in degrees. Both Gaussian widths use the same sigma, up to 32 pixels.
+   * - ``laplace``
+     - No parameters
+     - Signed second-derivative response. Smooth noisy images first.
+   * - ``canny``
+     - ``sigma=1, low_threshold=0.1, high_threshold=0.2``
+     - Binary edge map with reflected boundaries. The lower and upper thresholds must increase within [0, 1]. Weak edges are kept when connected to strong edges.
+   * - ``sobel``, ``scharr``, ``prewitt``, ``farid``
+     - No parameters
+     - Gradient magnitude. High values indicate abrupt intensity changes.
+   * - ``sobel_h``, ``scharr_h``, ``prewitt_h``, ``farid_h``
+     - No parameters
+     - Directional filters for horizontal edges. The sign depends on the direction of the contrast change.
+   * - ``sobel_v``, ``scharr_v``, ``prewitt_v``, ``farid_v``
+     - No parameters
+     - Directional filters for vertical edges.
+   * - ``roberts``, ``roberts_pos_diag``, ``roberts_neg_diag``
+     - No parameters
+     - Responses from a small diagonal gradient kernel. Choose the magnitude or either diagonal separately.
+
+Both frequency parameters use cycles per pixel in (0, 0.5]. A Gabor
+frequency of 0.125 probes a period of eight pixels. Canny uses a unit-range
+input. For the conversion rule see :ref:`working-range`. Inspect the edges
+of a field for filtering artefacts, particularly after a Fourier filter.
+An outline can be discontinuous and does not define an instance mask.
+
+See the `scikit-image filter API <https://scikit-image.org/docs/stable/api/skimage.filters.html>`_
+and `Canny parameters <https://scikit-image.org/docs/stable/api/skimage.feature.html#skimage.feature.canny>`_.
+
+Deconvolution and total variation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``denoise_tv_bregman`` operation uses ``weight=5``, ``max_num_iter=100`` and
+``isotropic=True`` by default. It applies
+split Bregman total variation denoising. Smaller weights give stronger
+smoothing. The weight convention differs from ``denoise_tv_chambolle``.
+Set ``isotropic=False`` to penalise horizontal and vertical differences
+separately. The iteration limit must be a positive integer.
+
+The two deconvolution methods below assume spatially invariant blur.
+They use a normalised, circular Gaussian point-spread function (PSF) with
+radius equal to three standard deviations rounded up to the next pixel.
+Use a positive ``psf_sigma`` of at most 32 pixels and a field at least as
+large as the PSF in both dimensions. Both methods require non-negative
+input and leave the output unclipped.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 27 30 43
+
+   * - Operation
+     - Defaults
+     - Interpretation
+   * - ``richardson_lucy``
+     - ``psf_sigma=1.5, num_iter=10``
+     - Iterative restoration. More iterations can amplify noise. Check faint objects and background in the preview.
+   * - ``wiener``
+     - ``psf_sigma=1.5, balance=0.1``
+     - Wiener–Hunt deconvolution. A larger positive balance increases regularisation. Expect possible negative intensities and boundary artefacts.
+
+A Gaussian PSF is an approximation. For a measured, anisotropic or
+three-dimensional PSF, use the upstream
+`restoration functions <https://scikit-image.org/docs/stable/api/skimage.restoration.html>`_
+directly and retain the calibration with the result. These image operations
+cannot recover information lost to saturation.
+
+Connected morphology and reconstruction
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Area and diameter filters remove small structures without requiring them
+to fit a disk. ``connectivity=1`` uses four neighbours in the plane.
+``connectivity=2`` also includes the four diagonal neighbours. The component
+filters need at least three rows and three columns.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 25 40
+
+   * - Operation
+     - Defaults
+     - Interpretation
+   * - ``area_opening``, ``area_closing``
+     - ``area_threshold=64, connectivity=1``
+     - Suppress bright components or fill dark components below a given area in square pixels.
+   * - ``diameter_opening``, ``diameter_closing``
+     - ``diameter_threshold=8, connectivity=1``
+     - Suppress bright or dark components whose longest bounding-box dimension falls below the threshold. A long, narrow fibre can survive this filter.
+   * - ``opening_by_reconstruction``, ``closing_by_reconstruction``
+     - ``radius=3``
+     - Erode or dilate with a disk, then reconstruct against the original intensity image. The seed determines which structures survive.
+
+For details on the marker and limiting image, see
+`morphological reconstruction <https://scikit-image.org/docs/stable/api/skimage.morphology.html#skimage.morphology.reconstruction>`_.
+
+Ridges and feature maps
+~~~~~~~~~~~~~~~~~~~~~~~
+
+``frangi``, ``sato``, ``meijering`` and ``hessian`` evaluate a unit-range
+image at every integer Gaussian scale from ``min_sigma=1`` through
+``max_sigma=4``, inclusive. Use scales from 1 to 32 pixels. The default
+``black_ridges=False`` selects bright structures. Set it to true for dark
+lines on bright backgrounds. For example, start with a small number of
+scales spanning the width of a fluorescent fibre.
+
+.. code-block:: python
+
+   fibres = Pipeline().sato(min_sigma=1, max_sigma=3, black_ridges=False)
+   corners = Pipeline().corner_harris(sigma=1.5, k=0.05)
+   maxima = Pipeline().normalize().h_maxima(h=0.15)
+
+Frangi and Sato emphasise vessel-like structures. Meijering is a neurite
+filter. The upstream hybrid Hessian filter replaces non-positive responses
+with one. Inspect the resulting contrast before choosing a threshold.
+The ridge maps depend on width, polarity and neighbourhood structure.
+They do not report fibre diameters or calibrated probabilities.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 33 23 44
+
+   * - Operation
+     - Defaults
+     - Interpretation
+   * - ``hessian_matrix_det``
+     - ``sigma=2``
+     - Compute the determinant of the Hessian using the non-approximate method. The sign distinguishes different types of curvature.
+   * - ``shape_index``
+     - ``sigma=1``
+     - Curvature descriptor on [−1, 1]. Undefined flat regions map to zero, so a zero alone does not identify a saddle.
+   * - ``corner_harris``, ``corner_shi_tomasi``
+     - ``sigma=1``, plus ``k=0.05`` for Harris
+     - Continuous corner responses from local intensity variations in two directions. Sigma sets the neighbourhood scale.
+   * - ``corner_moravec``, ``corner_kitchen_rosenfeld``
+     - ``window_size=1`` for Moravec only
+     - Alternative response maps based on neighbourhood changes or local derivatives.
+   * - ``corner_fast``
+     - ``n=12, threshold=0.15``
+     - Detect contrasting runs on a 16-pixel ring. Use 1–16 consecutive pixels and an intensity threshold in [0, 1].
+   * - ``local_binary_pattern``
+     - ``points=8, radius=1``
+     - Compute uniform texture codes from an 8-bit plane. Use 1–32 samples on a circle. Codes have no fluorescence units.
+   * - ``local_maxima``, ``local_minima``
+     - ``connectivity=2``
+     - Mark every pixel of an extremal plateau. Use connectivity 1 or 2.
+   * - ``h_maxima``, ``h_minima``
+     - ``h=0.1``
+     - Mark maxima or minima of at least the selected prominence in the working intensity units. Use positive h.
+
+Corner methods use unit-range inputs. They return response images on the
+original grid. For point coordinates, the scikit-image
+`feature API <https://scikit-image.org/docs/stable/api/skimage.feature.html>`_
+provides separate peak and corner selection functions.
+
+Local contrast and texture
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Rank filters use an 8-bit representation of the unit-range plane and a
+disk of radius five pixels by default. Choose a positive integer radius.
+This conversion discards intensity precision. Most outputs use 8-bit
+grey levels stored as float32. Entropy is in bits. Apply a fixed range
+before a rank filter to keep the same input scale across a time series.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Operation
+     - Interpretation
+   * - ``rank_autolevel``, ``rank_enhance_contrast``, ``rank_equalize``
+     - Stretch the local range, move a pixel towards a local extreme or equalise the local histogram.
+   * - ``rank_entropy``, ``rank_gradient``
+     - Measure local histogram entropy or the difference between maximum and minimum grey levels.
+   * - ``rank_mean``, ``rank_geometric_mean``, ``rank_modal``
+     - Return the arithmetic mean, geometric mean or most frequent grey level.
+   * - ``rank_noise_filter``, ``rank_subtract_mean``
+     - Measure local grey-level isolation or encode deviation from the local mean.
+   * - ``rank_autolevel_percentile``, ``rank_enhance_contrast_percentile``, ``rank_gradient_percentile``, ``rank_mean_percentile``, ``rank_subtract_mean_percentile``
+     - Use local histogram fractions bounded by ``p0=0.05`` and ``p1=0.95``. Require 0 ≤ p0 < p1 ≤ 1.
+   * - ``rank_percentile``
+     - Select a local quantile, default ``p0=0.5``. The allowed interval is [0, 1).
+   * - ``rank_mean_bilateral``
+     - Average neighbours within ``s0=10`` grey levels below and ``s1=10`` above the current grey level.
+
+The corresponding
+`scikit-image rank functions <https://scikit-image.org/docs/stable/api/skimage.filters.rank.html>`_
+use the same operation names without the ``rank_`` prefix. Their percentiles
+use fractions, unlike the percentages in ``Pipeline.normalize``.
+
 Thresholds and morphology
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -310,7 +552,16 @@ Thresholds and morphology
      - ``max_size=15``
      - Fill connected background components containing at most this many pixels.
 
-Both cleanup operations require values of zero and one. Thresholds and
+   * - ``skeletonize``, ``thin``, ``medial_axis``
+     - No parameters
+     - Reduce foreground to a thin centreline. Medial axis uses a fixed random seed for ties. Different thinning algorithms can give different branches.
+   * - ``convex_hull_object``
+     - ``connectivity=2``
+     - Fill each connected object's convex hull. Use connectivity 1 or 2. Hulls can overlap and join nearby objects.
+
+The six binary morphology operations require zeros and ones. A multi-Otsu
+class image with more than two classes needs an explicit binary selection
+before these operations. Thresholds and
 intensity classes describe pixel membership. To assign individual cell
 IDs, apply a segmentation method after thresholding. For mathematical
 details see `scikit-image filters <https://scikit-image.org/docs/stable/api/skimage.filters.html>`_
@@ -328,6 +579,73 @@ parameter names. Select settings on validation data and reserve an
 independent test set for comparing the final models. Only load weights
 from sources you trust. The first call for a pretrained model may download
 weights to the backend's local cache.
+
+Threshold segmentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Use this method when foreground and background differ in intensity. Unlike
+a binary preprocessing step, it assigns a separate positive integer to
+each connected object. Touching nuclei can share an ID. Inspect the
+contours before saving and split merged instances in the mask editor.
+
+.. code-block:: python
+
+   from cytotoxicvision import segment, objects
+
+   labels = segment(processed, method="threshold", algorithm="local_gaussian",
+                    block_size=51, offset=0, min_size=30, max_hole_size=8)
+   measurements = objects(labels, intensity_image=raw)
+
+**Compare thresholds** displays six alternatives on the same processed
+frame. Check the same dim object, neighbouring pair and background patch
+in each view. Select a result to apply its algorithm to the current layer.
+The Python equivalent for those six predictions is
+
+.. code-block:: python
+
+   predictions = {
+       name: segment(processed, method="threshold", algorithm=name)
+       for name in ("otsu", "yen", "li", "isodata", "triangle", "mean")
+   }
+
+Choose one of 15 values for ``algorithm``. The default is ``"otsu"``.
+
+* ``manual`` keeps intensities strictly above ``value=0.5``. Use the
+  intensity units *after* preprocessing. A value of 0.5 means half the
+  range on a plane normalised to [0, 1]. It is close to zero on a raw
+  16-bit image. Per-frame normalisation can change the corresponding raw
+  intensity from one frame to the next.
+* ``otsu``, ``mean``, ``yen``, ``li``, ``isodata``, ``triangle`` and
+  ``minimum`` each estimate one cutoff per frame. Minimum requires
+  two peaks after histogram smoothing and can fail on a single peak.
+* ``multiotsu`` partitions 256 intensity bins into ``classes=3`` groups.
+  Keep the brightest ``foreground_classes=1`` group by default. Choose
+  two to include the intermediate class. Use two to five classes in
+  total and leave at least one for the background.
+* ``local_gaussian``, ``local_mean`` and ``local_median`` estimate a
+  cutoff around each pixel. Set an odd ``block_size=35`` of at least
+  three pixels. Start wider than a nucleus so each window samples some
+  background. Increasing ``offset=0.0`` lowers the local cutoff, admitting
+  more faint pixels and potentially more noise.
+* ``niblack`` and ``sauvola`` use local variation in the same window.
+  Niblack subtracts ``k=0.2`` times the local standard deviation from
+  the local mean. Sauvola scales the mean according to the ratio of
+  that deviation to ``r``. The default ``r=0`` selects half the observed
+  intensity range. A positive value fixes the scale across frames.
+* ``hysteresis`` starts with pixels above ``high=0.5`` and includes
+  connected pixels above ``low=0.25``. Lowering the low cutoff can
+  recover a weak rim or connect two distinct nuclei.
+
+Use ``invert=True`` for dark objects. Manual mode then selects pixels
+below the cutoff. Hysteresis starts below the lower cutoff and grows
+below the higher one. Automatic methods reverse the intensity scale.
+The default ``connectivity=1`` connects four neighbours. Set it to 2
+to include diagonal neighbours. Set ``max_hole_size`` to fill enclosed
+background regions up to that area in pixels (zero disables filling).
+Set ``clear_border=True`` to exclude objects cut by the frame edge.
+Objects smaller than ``min_size=15`` pixels are discarded. These choices
+affect counts even when the threshold stays fixed. See the
+`thresholding guide <https://scikit-image.org/docs/stable/auto_examples/applications/plot_thresholding_guide.html>`_.
 
 Watershed
 ~~~~~~~~~
@@ -378,6 +696,17 @@ other model outputs, use the upstream API directly.
 * ``normalize=True`` requests Cellpose's own normalisation. Disable this
   when a calibrated input scale must reach the model unchanged, and use
   the same convention for training and inference.
+* ``max_size_fraction=0.4`` excludes masks covering more than 40% of
+  the frame. Raise it for tightly cropped images of large cells.
+* ``batch_size=8`` controls how many tiles the model processes together.
+  Reduce it if prediction runs out of memory. ``tile_overlap=0.1`` shares
+  10% of adjacent tiles. Increasing overlap costs more computation but
+  can reduce seams. The accepted range is 0.05 to 0.5.
+* ``niter=0`` lets Cellpose choose how long to follow the predicted
+  flow. Too few iterations can leave parts of one cell in separate masks.
+* ``resample=True`` uses the original image resolution for the flow
+  dynamics. ``augment=True`` adds flipped tiles at inference, increasing
+  computation. Augmentation is off by default.
 
 Use ``device="cpu"`` for a reproducible device choice on machines without
 an accelerator. Explicit CUDA or MPS requests fail if PyTorch cannot
@@ -414,6 +743,13 @@ The wrapper calls ``StarDist2D.predict_instances`` and returns its integer
 labels. The polygon coordinates and confidence scores remain available
 through the upstream model API.
 
+Use ``scale=1.0`` to retain the native input size. Larger values enlarge
+nuclei for prediction. The output labels still align with the input.
+Increase ``tiles_y=1`` or ``tiles_x=1`` to divide large images along
+the row or column axis and reduce peak memory use. With ``sparse=True``,
+StarDist retains selected candidate locations during prediction. Dense
+prediction can use substantially more memory.
+
 Quality control
 ---------------
 
@@ -428,6 +764,13 @@ shared ID count as one instance. ``area`` is in square pixels. ``diameter``
 is the diameter of a circle with that area. ``border`` is true when any
 pixel of the instance touches an image edge. The shape measurements use
 `region properties <https://scikit-image.org/docs/stable/api/skimage.measure.html#skimage.measure.regionprops>`_.
+
+Pass ``intensity_image=raw`` to ``objects`` to report mean, minimum,
+maximum and standard deviation of the original signal within each ID.
+Use a finite plane on the same pixel grid as the labels. This option
+also reports centroid coordinates in pixels, axis lengths, perimeter,
+solidity, extent and Euler number. Measurements use the intensities of
+the supplied plane. A contrast-enhanced preview can change their values.
 
 For area :math:`A` and estimated perimeter :math:`P`, circularity is
 :math:`4\pi A/P^2`. Digital perimeter estimates can give values above one,

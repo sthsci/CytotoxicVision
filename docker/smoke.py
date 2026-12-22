@@ -38,14 +38,18 @@ def smoke(phase):
 
         catalogue = post('catalogue')
         fields = catalogue['records']
+        if phase == 'tutorial':
+            assert not fields and catalogue['ctc_demo'] and catalogue['root'] == '/workspace/ctc'
+            assert 'FLUO-N2DL-HELA' in html
+            return
         assert len(fields) == 6 and all(not field['error'] for field in fields)
         if phase == 'raw':
             assert catalogue['root'] == '/data'
             return
-        assert catalogue['root'] == '/workspace/demo'
+        assert catalogue['root'] == '/data' and not catalogue['ctc_demo']
         if phase == 'first':
             post('run', ids=[fields[0]['id']], frames=[0], z=0,
-                 layers=[{'name': 'Cells', 'method': 'watershed', 'channel': 0}])
+                 layers=[{'name': 'Cells', 'method': 'threshold', 'channel': 0}])
             deadline = time.monotonic() + 90
             while (job := post('status'))['busy']:
                 assert time.monotonic() < deadline

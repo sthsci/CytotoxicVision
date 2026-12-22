@@ -3,7 +3,9 @@ Run the complete application locally
 
 The 2.1 development branch packages the experiment catalogue, preprocessing,
 prediction, mask editor, training and evaluation in one Docker image. The
-interface opens in the default browser. Processing runs on the local CPU.
+Mac app displays the workspace in its own WebKit window. Starting Compose
+from a terminal gives you a private link for a local browser. Processing
+runs on the local CPU.
 No Python installation is needed on the host. The first build needs internet
 access and several gigabytes of free disk space. Each pretrained model can
 also download weights the first time it runs.
@@ -21,9 +23,11 @@ For a fresh checkout with Apple's command line developer tools installed,
 run ``bash macos/build.sh`` once from the repository root. This generates a
 local app for that Mac. The project does not distribute a notarised installer.
 
-* **Try demo** opens six synthetic movies from three donors under two
-  conditions. The demo is stored under ``local-data/docker-demo``. You can
-  reopen it without replacing previous runs.
+* **Try demo** opens :doc:`the HeLa tutorial <studio>`. Review the
+  :ref:`data source and terms <ctc-source>` before choosing **Download
+  movies · 182 MB**. The app stores the recordings in
+  ``local-data/docker-demo/ctc`` and saves runs in
+  ``local-data/docker-demo/ctc-analysis``. Reopen the demo to reuse them.
 * **Open experiment** accepts a folder of raw acquisitions. The launcher
   mounts it read-only and creates a separate analysis folder under
   ``local-data/experiments``. A stable identifier distinguishes source folders
@@ -31,10 +35,11 @@ local app for that Mac. The project does not distribute a notarised installer.
 * **Open mask project** opens a previous correction project directly. Choose
   the directory that contains ``project.json``, ``images.npy`` and ``masks.npy``.
   This folder must be writable because corrections and exports belong to it.
-* **Show output** reveals the workspace in Finder. **Open browser** reopens
-  the running session. Save edits and wait for processing to finish before
-  choosing **Stop** or switching experiments. Closing the launcher leaves
-  the container running.
+* **Show output** reveals your analysis folder in Finder. Use **Project
+  chooser** to return to the launcher and **Resume workspace** to return
+  to the running session. Save edits and let active jobs finish before
+  switching experiments. Choose **Stop** to shut down the local server.
+  Closing the window leaves the container running.
 
 Docker Desktop must have access to the selected folder. If an external drive
 is unavailable, reconnect the drive before reopening its experiment.
@@ -52,7 +57,9 @@ at the root of this checkout and start the demonstration.
 
 Open the local sign-in link printed after startup. It contains a random
 session credential. Keep the link private. The service binds to
-``127.0.0.1:8765``. Use a single launcher or terminal session on this port.
+``127.0.0.1:8765``. The Mac app uses a separate Compose project on
+``127.0.0.1:8767``. Open a given analysis workspace in only one session
+at a time so that two editors cannot overwrite one another's changes.
 Stop with Ctrl+C. To resume, run the same command and use the new link.
 
 For real data, choose a different analysis directory for **each** raw folder.
@@ -77,8 +84,10 @@ Compose. Use a new terminal when returning to the demo.
 
 The browser displays the container paths ``/data`` and ``/workspace``.
 They refer to those two folders on your computer. Without these variables
-the terminal demo stores its movies in ``local-data/docker/demo`` and
-analysis in ``local-data/docker/demo-analysis``. To open a standalone editor
+the terminal demo opens the :doc:`CTC tutorial <studio>`. After you
+choose **Download movies · 182 MB**, it stores the recordings in
+``local-data/docker/ctc`` and analysis in ``local-data/docker/ctc-analysis``.
+To open a standalone editor
 project, set ``CV_MODE=editor`` and ``CV_WORKSPACE`` to its directory, leaving
 ``CV_DATA`` unset. The terminal and Mac demo have separate project directories.
 

@@ -12,7 +12,7 @@ const fmt = x => x == null ? "—" : typeof x === "number" ? Number(x.toPrecisio
 const selected = new Set(), picked = new Set();
 let state, focus, busy = false, activeLayer = 0, layers = [], lastPreview, comparison, report, thumbnails = true;
 let sort = "path", direction = 1;
-const methods={watershed:"Watershed",cellpose:"Cellpose-SAM",stardist:"StarDist",manual:"Manual annotation",import:"Import label TIFF"};
+const methods={watershed:"Watershed",threshold:"Thresholding",cellpose:"Cellpose-SAM",stardist:"StarDist",manual:"Manual annotation",import:"Import label TIFF"};
 const operationNames={normalize:"Percentile normalisation",illumination_correction:"Illumination correction",
   equalize_adapthist:"Adaptive contrast (CLAHE)",rolling_ball:"Rolling-ball background",equalize_hist:"Histogram equalisation"};
 const groupFilters=new Map();
@@ -68,52 +68,262 @@ function check(set, value, change) {
   input.onchange=()=> { if(input.checked) set.add(value); else set.delete(value); change(); };
   return input;
 }
-const ranges={gamma:[.1,4,.05],clip_limit:[.001,1,.001],sigma:[0,10,.05],radius:[1,100,1],
-  flow_threshold:[0,1,.01],cellprob_threshold:[-6,6,.1],prob_thresh:[0,1,.01],nms_thresh:[0,1,.01],
-  min_size:[1,500,1],min_distance:[1,50,1]};
+const algorithms={
+  manual:["Manual cutoff","Choose an intensity in the processed image. Bright objects must exceed it. Dark objects must fall below it.","value"],
+  otsu:["Otsu","Minimises variation within two classes. Start here for bright nuclei on a dark background."],
+  mean:["Mean","Uses the average intensity. A few very bright objects can raise the cutoff across the field."],
+  yen:["Yen","Separates classes using histogram entropy. Compare faint objects against Otsu."],
+  li:["Li","Iteratively minimises cross-entropy. Inspect faint foreground and uneven backgrounds."],
+  isodata:["ISODATA","Sets the cutoff midway between the average intensities of two groups."],
+  triangle:["Triangle","Uses the tail of a skewed histogram. Try this when the background occupies most pixels."],
+  minimum:["Minimum","Looks for a valley between two smoothed histogram peaks. A single broad peak may give no solution."],
+  multiotsu:["Multi-Otsu","Separates several brightness classes. Keep the brightest classes, or the darkest for dark foreground.","classes","foreground_classes"],
+  local_gaussian:["Local · Gaussian","Nearby pixels contribute most to the cutoff. Use a window wider than one nucleus.","block_size","offset"],
+  local_mean:["Local · mean","Uses the mean in a moving window. Small windows can exclude the centres of large nuclei.","block_size","offset"],
+  local_median:["Local · median","The neighbourhood median resists isolated bright spots. Large windows take longer.","block_size","offset"],
+  niblack:["Niblack","Subtracts k times the local standard deviation from the local mean.","block_size","k"],
+  sauvola:["Sauvola","Scales the local mean according to local contrast. Compare noisy and dim regions together.","block_size","k","r"],
+  hysteresis:["Hysteresis","Keeps weak pixels connected to a strong seed. For dark objects the lower cutoff selects the seeds.","low","high"]
+};
+const controls={
+  algorithm:["Threshold rule",""],
+  value:["Intensity cutoff","Use processed units. Preview the range before choosing a value. Raising it excludes more bright foreground."],
+  low:["Low cutoff","For bright objects, connected pixels above this value can join a seed. For dark objects, pixels below it are seeds."],
+  high:["High cutoff","For bright objects, pixels above this value are seeds. For dark objects, connected pixels below it can join a seed."],
+  block_size:["Window width (px)","Use an odd number ≥ 3. Larger windows respond more slowly to changes in illumination."],
+  offset:["Local offset","Subtract this from the local cutoff. Increase it to include fainter foreground."],
+  classes:["Intensity classes","Choose 2–5. More classes separate intermediate intensities and take longer to compute."],
+  foreground_classes:["Classes to keep","Increasing this number includes intermediate intensities. Leave at least one background class."],
+  k:["Contrast weight k","Increasing k lowers the Niblack cutoff in variable regions and typically lowers the Sauvola cutoff in uniform regions."],
+  r:["Contrast range R","Zero uses half the plane’s intensity range. Larger R reduces the local contrast term in Sauvola’s cutoff."],
+  invert:["Dark foreground","Select objects darker than their surroundings. Leave off for most fluorescent nuclei."],
+  min_size:["Minimum area (px²)","Discard smaller objects. Increase to suppress specks, while checking that small cells remain."],
+  max_hole_size:["Fill holes up to (px²)","Fill enclosed gaps up to this area before filtering objects. Zero keeps holes open."],
+  clear_border:["Exclude edge objects","Remove entire objects touching the frame boundary. This changes the reported count."],
+  connectivity:["Connected pixels","Four neighbours join along edges. Eight neighbours also connect diagonal pixels."],
+  min_distance:["Peak distance (px)","Increase to reduce splitting within one cell. Too large a distance can merge neighbours."],
+  threshold:["Foreground cutoff","Enter otsu to estimate the cutoff, or a number in processed units. Use 0.5 for a binary mask."],
+  model:["Model name or path","Choose weights or enter a trusted path the app can read. First use can download weights."],
+  device:["Compute device","Auto prefers an available accelerator. Docker uses CPU."],
+  diameter:["Cell diameter (px)","Zero uses native image scale. Larger settings reduce the apparent size of cells seen by the model."],
+  flow_threshold:["Flow error limit","Lower values reject more inconsistent shapes. Zero disables the flow error check."],
+  cellprob_threshold:["Cell score cutoff","Lower scores include more pixels and can recover faint cells. Scores can be negative."],
+  normalize:["Model normalisation","Rescale input before prediction. Disable this to retain a calibrated scale. Match the training setting."],
+  max_size_fraction:["Maximum area fraction","Remove masks above this fraction of the entire field. Set to 1 to keep large masks."],
+  batch_size:["Tiles per batch","Larger batches process more tiles together. Reduce this if prediction runs out of memory."],
+  niter:["Flow iterations","Zero uses the model default. Longer flow integration can help pixels converge in elongated cells."],
+  tile_overlap:["Tile overlap","More overlap supplies more context at tile boundaries and adds computation."],
+  augment:["Predict flipped tiles","Combine overlapping, flipped tiles. This can reduce edge artefacts and takes longer."],
+  resample:["Resample flows","Reconstruct masks at the original resolution after rescaling. This can improve outlines at a memory cost."],
+  prob_thresh:["Centre probability","Higher cutoffs keep fewer nuclei. Check faint nuclei before accepting a stricter cutoff."],
+  nms_thresh:["Overlap limit","Lower values suppress more overlapping candidates and can remove close neighbours."],
+  scale:["Prediction scale","A scale above 1 enlarges objects before prediction. Labels return to the original pixel grid."],
+  tiles_y:["Vertical tiles","Split the image into rows to reduce memory per tile. Small tiles can lose context."],
+  tiles_x:["Horizontal tiles","Use more columns for wide fields. Set both directions to 1 for a single tile."],
+  sparse:["Sparse candidates","Keep likely centres to save memory. Dense prediction stores complete response maps."],
+  base_model:["Starting checkpoint","Choose the Cellpose model to fine-tune. Use the same checkpoint as the baseline."],
+  epochs:["Training epochs","More passes can reduce training error. Watch for validation loss rising as training loss falls."],
+  learning_rate:["Peak learning rate","Larger steps change weights faster and can destabilise training. Check loss after warm-up."],
+  weight_decay:["Weight decay","Stronger regularisation shrinks weights more at each update and can limit overfitting."],
+  save_every:["Checkpoint interval","Save weights every N epochs. Fewer snapshots save disk space. Final weights are always retained."]
+};
+const ranges={gamma:[.1,4,.05],clip_limit:[.001,1,.001],sigma:[.1,10,.1],radius:[1,100,1],
+  max_gain:[1,10,.1],min_size:[1,500,1],min_distance:[1,50,1],max_hole_size:[0,500,1],
+  block_size:[3,151,2],flow_threshold:[0,1,.01],cellprob_threshold:[-6,6,.1],
+  prob_thresh:[0,1,.01],nms_thresh:[0,1,.01],diameter:[0,200,1],scale:[.25,3,.05],
+  tile_overlap:[.05,.5,.01],max_size_fraction:[.01,1,.01],niter:[0,1000,1],
+  classes:[2,5,1],kernel_size:[1,128,1],amount:[0,4,.1],frequency:[.01,.5,.01],
+  theta:[0,180,1],low_threshold:[0,1,.01],high_threshold:[0,1,.01],max_size:[1,500,1]};
+function parameterText(operation,key,params) {
+  if(Object.hasOwn(state.operations,operation)){
+    const title=key==="sigma" && operation==="illumination_correction"?"Field width σ (px)":label(key);
+    return [title,parameterHelp[operation+"."+key]||parameterHelp[key]];
+  }
+  if(key==="algorithm")return [controls.algorithm[0],algorithms[params.algorithm]?.[1]];
+  if(operation==="training" && key==="batch_size") return ["Images per batch","Larger batches average gradients across more examples and consume more memory."];
+  if(operation==="training" && key==="normalize") return ["Training normalisation","Rescale intensities before training. Use the same setting for evaluation and prediction."];
+  return controls[key] || [label(key),""];
+}
+let controlNumber=0;
 function parameters(parent, params, operation) {
   parent.replaceChildren();
-  for (const [key,value] of Object.entries(params)) {
-    const field=elt("label",operation==="illumination_correction" && key==="sigma"?"Field width σ (px)":label(key));
-    const input=elt(key==="device"?"select":"input");
-    if (key==="device") options(input,["auto","cpu","cuda","mps"],value);
+  const keys=operation==="threshold"?["algorithm",...algorithms[params.algorithm].slice(2),"invert","min_size","max_hole_size","clear_border","connectivity"]:Object.keys(params);
+  for(const key of keys){
+    const value=params[key], [title,hint]=parameterText(operation,key,params);
+    const choices=key==="device"?["auto","cpu","cuda","mps"]:key==="algorithm"?
+      state.backends.threshold.algorithms.map(a=>[a,algorithms[a][0]]):key==="connectivity"?[[1,"4 · share an edge"],[2,"8 · include corners"]]:null;
+    const field=elt("div",null,"parameter"),input=elt(choices?"select":"input");
+    const name=elt("label",title),help=elt("small",hint,"guidance");
+    input.id=name.htmlFor="control-"+(++controlNumber);input.dataset.key=key;
+    help.id=input.id+"-help";input.setAttribute("aria-describedby",help.id);
+    if(choices)options(input,choices,value);
     else if(typeof value==="boolean"){
-      input.type="checkbox"; input.checked=value; field.className="inline";
+      input.type="checkbox"; input.checked=value;field.classList.add("switchRow");
     } else {
-      input.type=typeof value==="number" && key!=="threshold" ? "number":"text";
-      input.step="any"; input.value=value;
-      if (key==="model" || key==="base_model") {
-        const list=elt("datalist"); list.id=key+"Choices";
-        const backend=key==="model"?$("method").value:"cellpose";
-        for (const model of state.backends[backend]?.models || []) list.append(new Option(model,model));
-        input.setAttribute("list",list.id); field.append(list);
+      input.type=typeof value==="number" && !(operation==="watershed" && key==="threshold")?"number":"text";
+      input.step="any";input.value=value;
+      if(key==="model"||key==="base_model"){
+        const list=elt("datalist");list.id=input.id+"-choices";
+        for(const model of state.backends[key==="model"?operation:"cellpose"].models)list.append(new Option(model,model));
+        input.setAttribute("list",list.id);field.append(list);
       }
     }
     input.oninput=()=>{
-      const val=input.value;
-      params[key]=input.type==="checkbox"?input.checked:input.type==="number" || (key==="threshold" && val!=="otsu")?input.valueAsNumber || Number(val):val;
-      if (parent.id!=="trainParams") invalidate();
+      const v=input.value;
+      params[key]=input.type==="checkbox"?input.checked:key==="connectivity"?Number(v):
+        input.type==="number" || (key==="threshold" && v!=="otsu")? (v.trim()?Number(v):null):v;
+      if(operation==="training")return;
+      if(key==="algorithm"){
+        methodEditor();
+        $("params").querySelector('[data-key="algorithm"]').focus({preventScroll:true});
+      }
+      changePreview();
     };
-    field.append(input);
-    if (key in ranges && input.type==="number") {
-      const slider=elt("input");
-      slider.type="range";slider.setAttribute("aria-label",label(key)+" slider");
-      [slider.min,slider.max,slider.step]=operation==="illumination_correction"&&key==="sigma"?[1,250,1]:ranges[key];slider.value=value;
+    field.append(name,input);
+    const range=operation==="illumination_correction"&&key==="sigma"?[1,250,1]:ranges[key];
+    const dynamic=operation==="threshold" && ["value","low","high"].includes(key);
+    if(input.type==="number" && (range||dynamic)){
+      const slider=elt("input");slider.type="range";slider.setAttribute("aria-label",title+" slider");
+      if(dynamic)slider.dataset.cutoff=key;
+      [slider.min,slider.max,slider.step]=range||[0,1,.001];slider.value=value;
       slider.oninput=()=>{input.value=slider.value;input.oninput();};
       input.addEventListener("input",()=>{slider.value=input.value;});
       field.append(slider);
     }
-    parent.append(field);
+    field.append(help);parent.append(field);
   }
 }
+function cutoffRanges(image){
+  for(const slider of document.querySelectorAll("[data-cutoff]")){
+    const {low,high}=image;
+    if(high===low)continue;
+    slider.min=low;slider.max=high;slider.step=(high-low)/1000;
+    slider.value=layer().params[slider.dataset.cutoff];
+  }
+}
+function filterOperations(){
+  const query=$("findOp").value.toLowerCase().trim(), select=$("operation"), previous=select.value;
+  select.replaceChildren();
+  for(const [group,names] of Object.entries(state.operation_groups)){
+    const menu=elt("optgroup");menu.label=group;
+    for(const name of names){
+      const title=operationNames[name]||label(name);
+      if([group,name,title,operationHelp[name]].join(" ").toLowerCase().includes(query))menu.append(new Option(title,name));
+    }
+    if(menu.children.length)select.append(menu);
+  }
+  if([...select.options].some(o=>o.value===previous))select.value=previous;
+  $("add").disabled=!select.value;select.disabled=!select.value;
+  $("findOp").placeholder="Search "+Object.keys(state.operations).length+" operations";
+  $("operation").onchange();
+}
+$("operation").onchange=()=>txt("operationInfo",operationHelp[$("operation").value]||"No operations found. Try another search.");
+$("findOp").oninput=filterOperations;
+$("findOp").onkeydown=e=>{if(e.key==="Enter" && $("operation").options.length===1)$("add").click();};
+$("helpToggle").onclick=()=>{
+  const hidden=document.body.classList.toggle("compact");
+  $("helpToggle").setAttribute("aria-pressed",String(!hidden));
+};
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+document.addEventListener("pointerdown",event=>{
+  const target=event.target.closest("button.primary:not(:disabled)");
+  if(!target||reduced.matches)return;
+  const rect=target.getBoundingClientRect(),circle=elt("span",null,"ink");
+  circle.style.left=event.clientX-rect.left+"px";circle.style.top=event.clientY-rect.top+"px";
+  target.append(circle);
+  circle.animate([{transform:"scale(0)",opacity:.38},{transform:"scale(1)",opacity:0}],{duration:430,easing:"ease-out"}).onfinish=()=>circle.remove();
+});
+let movieTimer,playing=false, movieRequest=0;
+function stopMovie(){
+  clearTimeout(movieTimer);playing=false;txt("playMovie","Play");
+}
+async function movieFrame(){
+  const n=Number($("movieFrame").value), request=++movieRequest;
+  const image=await post("thumbnail",{id:focus,frame:n});
+  if(request!==movieRequest)return;
+  draw($("movie"),image);
+  txt("movieTime",n+" · "+(n/2)+" h");
+  if(playing){
+    if(n>=Number($("movieFrame").max))return stopMovie();
+    movieTimer=setTimeout(safe(async()=>{$("movieFrame").value=n+1;await movieFrame();}),250);
+  }
+}
+function demoPanel(record){
+  stopMovie();
+  $("tutorial").hidden=!state.ctc_demo;
+  const ready=state.ctc_demo && record && !record.error;
+  $("demoHint").hidden=!state.ctc_demo;
+  $("movieDemo").hidden=$("tryCTC").hidden=!ready;
+  $("getCTC").hidden=!!ready;
+  $("ctcTerms").open=!ready;
+  $("fieldPanels").hidden=state.ctc_demo && !state.records.length;
+  $("fieldHeading").hidden=$("fieldPanels").hidden;
+  if(!ready)return;
+  $("movieFrame").max=record.shape[0]-1;$("movieFrame").value=0;
+  safe(movieFrame)();
+}
+$("getCTC").onclick=safe(async()=>{
+  await job("ctc");await refresh();
+  if(!state.records.length||state.records.some(r=>r.error))throw Error("Check the imported movies in the catalogue.");
+  message("Movies ready · Choose a sequence or try nuclear segmentation.");
+});
+$("playMovie").onclick=safe(async()=>{
+  if(playing)return stopMovie();
+  if($("movieFrame").value===$("movieFrame").max)$("movieFrame").value=0;
+  playing=true;txt("playMovie","Pause");await movieFrame();
+});
+$("movieFrame").oninput=safe(async()=>{stopMovie();await movieFrame();});
+$("tryCTC").onclick=safe(async()=>{
+  if(layers.length && !confirm("Set up the tutorial layer? Saved runs and presets will stay unchanged."))return;
+  layers=[];activeLayer=0;
+  openField(state.records.find(r=>r.id===focus),"threshold");
+  $("frames").value="0:"+Math.min(field().shape[0],8);$("frame").value=0;
+  layer().name="Nuclei";
+  layer().steps=[{name:"normalize",params:structuredClone(state.operations.normalize)}];
+  fieldChanged();
+  await preview(true);
+});
+let liveTimer;
+function changePreview(){
+  invalidate();
+  if($("live").checked){
+    liveTimer=setTimeout(safe(async()=>{
+      if(!busy && !$("process").hidden)await preview(!$("predict").disabled);
+    }),500);
+  }
+}
+$("live").onchange=safe(async()=>{
+  clearTimeout(liveTimer);
+  if($("live").checked)await preview(!$("predict").disabled);
+});
+$("compareThresholds").onclick=safe(async()=>{
+  const response=await job("thresholds",{id:field().id,layer:layer(),frame:Number($("frame").value),...selection()});
+  const grid=$("thresholdGrid");grid.replaceChildren();
+  for(const result of response.results){
+    const title=algorithms[result.algorithm][0];
+    const option=button(title,async()=>{
+      $("thresholdDialog").close();
+      layer().params.algorithm=result.algorithm;methodEditor();await preview(true);
+    });
+    if(result.error){option.disabled=true;option.append(elt("small",result.error));}
+    else {
+      const canvas=elt("canvas");draw(canvas,response.image,result.masks);
+      option.append(canvas,elt("small",result.count+" objects · "+(result.coverage*100).toFixed(1)+"% area"));
+    }
+    grid.append(option);
+  }
+  $("thresholdDialog").showModal();
+});
 
 async function job(action, payload) {
   if (busy) throw Error("A job is running.");
+  clearTimeout(liveTimer); stopMovie();
   busy=true;
   document.querySelector("main").inert=true;
   const bar=document.querySelector("progress");
   bar.hidden=$("cancel").hidden=false; bar.removeAttribute("value");
   message(({check_model:"Testing the model on a synthetic image. First use can download weights…",
+    ctc:"Contacting the Cell Tracking Challenge archive…", thresholds:"Testing six thresholds on this frame…",
     adopt:"Checking the model and training dataset…",run:"Preparing segmentation…", preview:"Preparing preview…"})[action] || "Starting "+action+"…");
   try {
     await post(action,payload);
@@ -125,6 +335,9 @@ async function job(action, payload) {
       if (p.epoch) {
         message("Epoch "+p.epoch+" · Training loss "+fmt(p.train_loss)+" · Validation loss "+fmt(p.validation_loss));
         historyPlots(s.history); bar.max=payload.options.epochs; bar.value=p.epoch;
+      } else if(p.stage==="download"){
+        if(p.total){bar.max=p.total;bar.value=p.completed;}
+        message("Downloading HeLa movies · "+(p.completed/1048576).toFixed(1)+" MiB received");
       } else if(p.total) {
         bar.max=p.total; bar.value=p.completed;
         message((p.stage || p.model || action)+" · "+p.completed+" / "+p.total);
@@ -140,6 +353,7 @@ window.addEventListener("beforeunload",e=>{if(busy){e.preventDefault();e.returnV
 function show(page) {
   if(busy) throw Error("Wait for the current operation or cancel it.");
   if(!state) throw Error("The experiment is still loading.");
+  stopMovie(); clearTimeout(liveTimer);
   if(page==="process"){
     if(!selected.size && focus && !state.records.find(r=>r.id===focus)?.error){selected.add(focus);catalogue();}
     if(!selected.size) throw Error("Select one or more readable fields first.");
@@ -150,10 +364,21 @@ function show(page) {
   }
   if(page==="train") assignments();
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);
+  const previous=document.querySelector("nav button.active")?.getBoundingClientRect();
   document.querySelectorAll("nav button").forEach(b=>{
     b.classList.toggle("active",b.dataset.page===page);
     if(b.dataset.page===page)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");
   });
+  const tab=document.querySelector("nav button.active");
+  if(previous && tab && !reduced.matches){
+    const rect=tab.getBoundingClientRect();
+    if(previous.top===rect.top && rect.width>0){
+      const marker=elt("span",null,"tabMarker");
+      tab.prepend(marker);
+      const from="translateX("+(previous.left-rect.left)+"px) scaleX("+(previous.width/rect.width)+")";
+      marker.animate([{transform:from},{transform:"none"}],{duration:220,easing:"ease-out"}).onfinish=()=>marker.remove();
+    }
+  }
   window.scrollTo(0,0);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=safe(()=>show(b.dataset.page)));
@@ -231,7 +456,7 @@ function groupRow(name="",value="") {
   row.append(k,v,button("×",()=>row.remove()));$("groupEditor").append(row);
 }
 function details(r){
-  focus=r?.id; $("details").replaceChildren(); $("fieldActions").replaceChildren(); $("groupEditor").replaceChildren();
+  focus=r?.id; demoPanel(r); $("details").replaceChildren(); $("fieldActions").replaceChildren(); $("groupEditor").replaceChildren();
   txt("meta",r?JSON.stringify(r,null,2):"");
   if(!r){$("details").append(elt("p","No acquisitions found. Check the folder and rescan in Import settings."));return;}
   $("details").append(elt("strong",fieldName(r)),elt("p",r.error || r.channels.join(" · ")));
@@ -271,7 +496,7 @@ for(const action of ["export","import"]) $(action+"Csv").onclick=safe(async()=>{
 });
 
 const layer=()=>layers[activeLayer], field=()=>state.records.find(r=>r.id===$("field").value);
-function invalidate(){ lastPreview=null; $("images").replaceChildren(elt("p","Preview to see this configuration."));$("histograms").replaceChildren();txt("stats",""); }
+function invalidate(){ clearTimeout(liveTimer); lastPreview=null; $("images").replaceChildren(elt("p","Preview to see this configuration."));$("histograms").replaceChildren();txt("stats",""); }
 function newLayer(){
   const channel=Math.min(layers.length,field().shape[1]-1);
   layers.push({name:"Layer "+(layers.length+1),channel,method:"watershed",scope:"frame",steps:[],params:structuredClone(state.methods.watershed)});
@@ -307,7 +532,7 @@ function modelStatus(){
     list.append(row);
   }
   txt("setup",missing.length?"For "+missing.join(" and ")+", open the Docker edition. Your data and corrections stay local.":"");
-  txt("engines",missing.length?"Models · "+(3-missing.length)+"/3":"Models");
+  txt("engines",missing.length?"Models · "+(Object.keys(state.backends).length-missing.length)+"/"+Object.keys(state.backends).length:"Models");
   for(const id of ["trainButton","evaluateButton"])$(id).disabled=!state.backends.cellpose.available;
   txt("trainingAdvice",state.backends.cellpose.available?"":"Use the Docker edition for Cellpose-SAM. You can still curate training examples here.");
 }
@@ -323,7 +548,10 @@ $("maskChannel").onchange=()=>{layer().params.channel=Number($("maskChannel").va
 function methodEditor(){
   const m=layer().method, info=state.backends[m];
   $("method").value=m;
-  parameters($("params"),m==="import"?{}:layer().params);
+  if(state.methods[m])layer().params={...state.methods[m],...layer().params};
+  parameters($("params"),m==="import"?{}:layer().params,m);
+  $("compareThresholds").hidden=m!=="threshold" || !info?.available;
+  if(lastPreview)cutoffRanges(lastPreview.processed);
   $("maskInput").hidden=m!=="import";
   if(m==="import"){
     const candidates=state.records.filter(r=>r.id!==field().id&&!r.error&&/\.tiff?$/i.test(r.path));
@@ -336,7 +564,7 @@ function methodEditor(){
   txt("predict",m==="import"?"Preview masks":m==="manual"?"Preview layer":"Test segmentation");
   txt("runEdit",m==="manual"?"Create & edit masks →":m==="import"?"Import & edit masks →":"Segment & edit masks →");
   txt("advice",missing?methods[missing.method]+" unavailable. Open Models for details.":m==="import"?"Select one acquisition at a time.":!info?"Creates empty masks for manual annotation.":!info.available?
-    "Install cytotoxicvision["+info.extra+"] in this Python environment.":m==="watershed"?"Threshold accepts otsu or an intensity value.":"Use a built-in model or a trusted weights path.");
+    "Install cytotoxicvision["+info.extra+"] in this Python environment.":m==="watershed"?"Enter otsu or an intensity value. Nearby peaks can split touching cells.":m==="threshold"?"Each connected region becomes one object. Use Watershed when adjacent nuclei merge.":"Use a built-in model or a trusted weights path.");
 }
 function layerEditor(){
   invalidate();
@@ -356,10 +584,10 @@ function layerEditor(){
   current.steps.forEach((step,i)=>{
     const panel=elt("div",null,"step"),row=elt("div",null,"row"),args=elt("div");
     const move=offset=>{const target=i+offset;if(target>=0&&target<current.steps.length){
-      current.steps.splice(i,1);current.steps.splice(target,0,step);layerEditor();
+      current.steps.splice(i,1);current.steps.splice(target,0,step);layerEditor();changePreview();
     }};
-    row.append(elt("span",operationNames[step.name]||label(step.name)),button("↑",()=>move(-1)),button("↓",()=>move(1)),button("×",()=>{current.steps.splice(i,1);layerEditor();}));
-    parameters(args,step.params,step.name);panel.append(row,args);$("steps").append(panel);
+    row.append(elt("span",operationNames[step.name]||label(step.name)),button("↑",()=>move(-1)),button("↓",()=>move(1)),button("×",()=>{current.steps.splice(i,1);layerEditor();changePreview();}));
+    parameters(args,step.params,step.name);panel.append(row,elt("small",operationHelp[step.name],"guidance"),args);$("steps").append(panel);
   });
   methodEditor();
 }
@@ -371,20 +599,20 @@ for(const [id,names] of Object.entries({
   $(id).onclick=safe(async()=>{
     if(layer().steps.length && !confirm("Replace the current layer’s preprocessing steps? Saved presets and runs will remain unchanged."))return;
     layer().steps=names.map(name=>({name,params:structuredClone(state.operations[name])}));
-    layerEditor();await preview(false);
+    layerEditor();await preview($("live").checked && !$("predict").disabled);
   });
 }
 $("addLayer").onclick=newLayer;
-$("add").onclick=()=>{const name=$("operation").value;layer().steps.push({name,params:structuredClone(state.operations[name])});layerEditor();};
-$("channel").onchange=()=>{layer().channel=Number($("channel").value);invalidate();};
-$("scope").onchange=()=>{layer().scope=$("scope").value;invalidate();};
+$("add").onclick=()=>{const name=$("operation").value;layer().steps.push({name,params:structuredClone(state.operations[name])});layerEditor();changePreview();};
+$("channel").onchange=()=>{layer().channel=Number($("channel").value);changePreview();};
+$("scope").onchange=()=>{layer().scope=$("scope").value;changePreview();};
 $("name").oninput=()=>{layer().name=$("name").value;$("layers").children[activeLayer].firstChild.textContent=layer().name;};
 $("method").onchange=()=>{
-  layer().method=$("method").value; layer().params=structuredClone(state.methods[layer().method]||{});methodEditor();invalidate();
+  layer().method=$("method").value; layer().params=structuredClone(state.methods[layer().method]||{});methodEditor();changePreview();
 };
-$("frame").oninput=()=>{txt("frameValue",$("frame").value+" / "+$("frame").max);invalidate();};
-$("z").onchange=$("frames").oninput=invalidate;
-$("load").onclick=safe(async()=>{if(!$("preset").value)return;layers=await post("load_recipe",{name:$("preset").value});activeLayer=0;layerEditor();});
+$("frame").oninput=()=>{txt("frameValue",$("frame").value+" / "+$("frame").max);changePreview();};
+$("z").onchange=$("frames").oninput=changePreview;
+$("load").onclick=safe(async()=>{if(!$("preset").value)return;layers=await post("load_recipe",{name:$("preset").value});activeLayer=0;layerEditor();changePreview();});
 $("save").onclick=()=>$("saveDialog").showModal();
 $("saveDialog").onclose=safe(async()=>{
   if($("saveDialog").returnValue!=="save")return;
@@ -404,7 +632,7 @@ function selection(){
 async function preview(predict){
   invalidate();
   const data=await job("preview",{id:field().id,layer:layer(),frame:Number($("frame").value),predict,...selection()});
-  lastPreview=data;previewImages();
+  lastPreview=data;cutoffRanges(data.processed);previewImages();
 }
 $("preview").onclick=safe(()=>preview(false));
 $("predict").onclick=safe(()=>preview(true));
@@ -417,12 +645,12 @@ async function runSelected(edit){
 }
 $("run").onclick=safe(()=>runSelected(false));
 $("runEdit").onclick=safe(()=>runSelected(true));
-$("contours").onchange=previewImages;
+$("fill").onchange=$("contours").onchange=previewImages;
 
 const colors=["#0e7490","#df6736","#7462c8","#0e9679"];
 const errorColors=[[0,0,0],[77,213,173],[248,177,68],[242,98,124],[110,155,255],[200,121,233],[234,234,245]];
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-function draw(canvas,image,mask,errors=false) {
+function draw(canvas,image,mask,errors=false,fill=false,outline=true) {
   const {width:w,height:h}=image;
   canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext("2d"),data=ctx.createImageData(w,h),pixels=decode(image.data);
@@ -430,7 +658,8 @@ function draw(canvas,image,mask,errors=false) {
   for(let i=0;i<pixels.length;i++){
     const v=pixels[i],id=marks?.[i],j=i*4;
     if(errors&&id)data.data.set(errorColors[id],j);
-    else if(id&&(i%w===0||i%w===w-1||[i-1,i+1,i-w,i+w].some(k=>marks[k]!==id)))data.data.set([255,151,88],j);
+    else if(id&&outline&&(i%w===0||i%w===w-1||[i-1,i+1,i-w,i+w].some(k=>marks[k]!==id)))data.data.set([255,151,88],j);
+    else if(id&&fill)data.data.set([.6*v+102,.6*v+60,.6*v+35],j);
     else data.data.fill(v,j,j+3);
     data.data[j+3]=255;
   }
@@ -439,9 +668,9 @@ function draw(canvas,image,mask,errors=false) {
 function views(parent,series) {
   parent.replaceChildren();
   const slider=parent.closest("section").querySelector(".zoom");
-  const canvases=series.map(([title,image,mask,errors])=>{
+  const canvases=series.map(([title,image,mask,errors,fill,outline])=>{
     const fig=elt("figure"),base=elt("canvas"),out=elt("canvas");
-    draw(base,image,mask,errors);out.width=base.width;out.height=base.height;
+    draw(base,image,mask,errors,fill,outline);out.width=base.width;out.height=base.height;
     fig.append(elt("figcaption",title),out);parent.append(fig);return [base,out];
   });
   let x=.5,y=.5;
@@ -491,7 +720,7 @@ function chart(parent,title,rows,keys,xkey) {
 function previewImages(){
   if(!lastPreview)return;
   const {raw,processed,masks,stats,objects}=lastPreview;
-  views($("images"),[["Original",raw],["Processed",processed,$("contours").checked?masks:null]]);
+  views($("images"),[["Original",raw],["Processed",processed,masks,false,$("fill").checked,$("contours").checked]]);
   $("histograms").replaceChildren();
   for(const image of [raw,processed]){
     const box=elt("div");$("histograms").append(box);
@@ -499,7 +728,11 @@ function previewImages(){
   }
   if(stats){
     txt("stats",stats.count+" objects · "+(stats.coverage*100).toFixed(1)+"% coverage · "+stats.border_count+" at edge");
-    const d=elt("details"),box=elt("div",null,"scroll");d.append(elt("summary","Object measurements"),box);grid(box,objects);$("stats").append(d);
+    const d=elt("details"),box=elt("div",null,"scroll");
+    d.append(elt("summary","Object measurements"),elt("p","Intensities use the original channel. Areas are in px². Lengths and zero-based centroid coordinates are in pixels."),box);
+    if(objects.length)grid(box,objects);
+    else box.append(elt("p","No objects detected. Check the channel, polarity and minimum area."));
+    $("stats").append(d);
   }
 }
 function historyPlots(rows){
@@ -516,7 +749,7 @@ async function qc(name){
     }
   }
   const box=elt("div",null,"scroll");panel.append(box);grid(box,rows);
-  panel.scrollIntoView({behavior:"smooth"});
+  panel.scrollIntoView({behavior:reduced.matches?"instant":"smooth"});
 }
 async function openEditor(name,action="edit"){
   if(busy)throw Error("Wait until processing is complete.");
@@ -689,15 +922,16 @@ async function refresh(){
   txt("source",state.root.split(/[\\/]/).at(-1));txt("folder",state.root+"   ·   Output in "+state.workspace);
   $("levels").value=state.levels.join(", ");$("sequence").checked=state.sequences;
   $("axes").value=typeof state.axes==="string"?state.axes:"";
-  options($("operation"),Object.keys(state.operations).map(s=>[s,operationNames[s]||label(s)]));
+  filterOperations();
   options($("method"),Object.entries(methods).map(([key,name])=>[key,name+(state.backends[key]?.available===false?" · unavailable":"")]));
   modelStatus();variableFilters();
+  if(state.ctc_demo && $("groupBy").value==="donor")$("groupBy").value="file";
   $("thumbs").classList.toggle("active",thumbnails);
   options($("preset"),state.recipes.length?state.recipes:[["","No saved presets"]]);
   options($("dataset"),state.datasets.map(d=>d.name));options($("evalData"),state.datasets.map(d=>d.name));
   $("groups").replaceChildren(...[...new Set(["fov","file",...state.records.flatMap(r=>Object.keys(r.groups))])].map(k=>new Option(k,k)));
   $("backends").replaceChildren(...Object.entries(state.backends).map(([name,b])=>elt("p",label(name)+" · "+(b.available?b.version:"Install ["+b.extra+"]")+" "+b.models.join(", "))));
-  parameters($("trainParams"),trainOptions);
+  parameters($("trainParams"),trainOptions,"training");
   for(const name of picked)if(!state.runs.some(r=>r.name===name))picked.delete(name);
   details(state.records.find(r=>r.id===focus)||state.records[0]);if(!state.records.length)catalogue();
   runs();modelLists();await membership();

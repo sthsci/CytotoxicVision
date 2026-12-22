@@ -16,7 +16,7 @@ import tifffile
 from .common import atomic_json, read_json, sha256, digest
 from .experiment import open_experiment
 from .project import Dataset
-from .preprocessing import OPERATIONS
+from .preprocessing import OPERATIONS, OPERATION_GROUPS
 from .review import ReviewRuns, ReviewStore, _local_server, _ReviewHandler, encoded
 from .segmentation import SEGMENTERS, backend_info, objects, quality, segment
 from .workflow import preview, run_batch
@@ -84,7 +84,8 @@ def _verified_model(dataset, name):
 
 
 class _Studio:
-    def __init__(self, experiment):
+    def __init__(self, experiment, *, ctc_demo=False):
+        self.ctc_demo = ctc_demo
         self.exp = experiment
         self.workspace = experiment.workspace
         self.projects = _child(self.workspace, "segmentations")
@@ -113,8 +114,9 @@ class _Studio:
             reports = [d.name for d in _entries(p / "evaluation", "comparison.json")]
             datasets.append(dict(name=p.name, counts=read_json(p / "manifest.json")["counts"],
                                  models=models, reports=reports))
-        return dict(root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
-                    operations=OPERATIONS, methods=SEGMENTERS, backends=backend_info(), verified=sorted(self.verified),
+        return dict(ctc_demo=self.ctc_demo, root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
+                    operations=OPERATIONS, operation_groups=OPERATION_GROUPS,
+                    methods=SEGMENTERS, backends=backend_info(), verified=sorted(self.verified),
                     runs=sorted(runs, key=lambda r: r["created"], reverse=True), datasets=datasets,
                     projects=[p.name for p in _entries(self.standalone, "project.json")],
                     recipes=[p.stem for p in self.recipes.glob("*.json")])
@@ -136,6 +138,13 @@ class _Studio:
             if "train_loss" in event:
                 self.job["history"] = [*self.job["history"], event]
 
+        if action == "ctc":
+            if not self.ctc_demo:
+                raise ValueError("Open the Cell Tracking Challenge demo first.")
+            from .ctc import create_ctc_demo
+            create_ctc_demo(self.exp.root, progress=progress)
+            self.exp.rescan()
+            return
         if action == "check_model":
             method = data["method"]
             if method not in SEGMENTERS:
@@ -147,16 +156,32 @@ class _Studio:
                 raise ValueError("Model returned the wrong image dimensions")
             self.verified.add(method)
             return method
-        if action in ("preview", "run"):
+        if action in ("preview", "run", "thresholds"):
             params = dict(z=data["z"], frames=data.get("frames"), progress=progress)
             if action == "run":
                 paths = run_batch(self.exp, [self.record(k) for k in data["ids"]], data["layers"], **params)
                 return [p.name for p in paths]
-            a, b, masks = preview(self.exp, self.record(data["id"]), data["layer"], frame=data["frame"],
-                                  predict=data["predict"], **params)
+            layer = data["layer"]
+            a, b, masks = preview(self.exp, self.record(data["id"]), layer, frame=data["frame"],
+                                  predict=action == "preview" and data["predict"], **params)
+            if action == "thresholds":
+                if layer["method"] != "threshold":
+                    raise ValueError("Choose thresholding before comparing thresholds.")
+                choices = ("otsu", "yen", "li", "isodata", "triangle", "mean")
+                results = []
+                for i, algorithm in enumerate(choices):
+                    progress(dict(stage="Comparing thresholds", completed=i, total=len(choices)))
+                    try:
+                        options = dict(layer.get("params", {}), algorithm=algorithm)
+                        labels = segment(b, method="threshold", **options)
+                    except (ValueError, RuntimeError) as error:
+                        results.append(dict(algorithm=algorithm, error=str(error)))
+                    else:
+                        results.append(dict(algorithm=algorithm, masks=_plane(labels, True, 320), **quality(labels)))
+                return dict(image=_plane(b, size=320), results=results)
             out = dict(raw=_plane(a), processed=_plane(b), masks=_plane(masks, True))
             if data["predict"]:
-                out.update(stats=quality(masks), objects=objects(masks) if masks.any() and backend_info()["watershed"]["available"] else [])
+                out.update(stats=quality(masks), objects=objects(masks, a) if masks.any() and backend_info()["watershed"]["available"] else [])
             return out
         dataset = _child(self.training, data["dataset"])
         if action == "curate":
@@ -199,7 +224,7 @@ class _Studio:
                 return {}
             if self.job.get("busy"):
                 raise ValueError("Wait for the current job to finish")
-            if action in ("run", "preview", "curate", "train", "evaluate", "check_model", "adopt"):
+            if action in ("run", "preview", "thresholds", "curate", "train", "evaluate", "check_model", "adopt", "ctc"):
                 self.cancel.clear()
                 self.job = dict(busy=True, history=[], action=action)
                 self.worker = threading.Thread(target=self._worker, args=(action, data), daemon=False)
@@ -210,7 +235,7 @@ class _Studio:
             if action == "duplicates":
                 return self.exp.duplicates()
             if action == "thumbnail":
-                return _plane(self.exp.read(data["id"])[0], size=140)
+                return _plane(self.exp.read(data["id"], frame=data.get("frame", 0))[0], size=384 if "frame" in data else 140)
             if action == "rescan":
                 self.exp.rescan(**data)
             elif action == "groups":
@@ -272,8 +297,8 @@ class _Studio:
 class StudioSession:
     """Running local workspace. Use as a context manager or call close()."""
 
-    def __init__(self, experiment, port, *, password=None):
-        studio = self.studio = _Studio(experiment)
+    def __init__(self, experiment, port, *, password=None, ctc_demo=False):
+        studio = self.studio = _Studio(experiment, ctc_demo=ctc_demo)
         token = secrets.token_urlsafe(32)
 
         class Handler(_ReviewHandler):
@@ -294,6 +319,7 @@ class StudioSession:
                         super().get()
                     return
                 assets = {"/": ("studio.html", "text/html; charset=utf-8"), "/studio.css": ("studio.css", "text/css"),
+                          "/operationHelp.js": ("operationHelp.js", "text/javascript"),
                           "/studio.js": ("studio.js", "text/javascript"), "/icon.png": ("../icon.png", "image/png")}
                 if self.path not in assets:
                     return super().get()
@@ -343,14 +369,17 @@ class StudioSession:
         self.close()
 
 
-def launch_studio(root, *, workspace=None, port=0, open_browser=True):
+def launch_studio(root, *, workspace=None, port=0, open_browser=True, ctc_demo=False):
     """Start a local experiment manager on a loopback port and return its session.
 
     Supply a raw folder or an open Experiment. Use workspace to keep analysis
     outside a read-only source tree. In a notebook keep the session alive.
+    Use ctc_demo=True only with a dedicated tutorial folder and a separate
+    workspace. It enables the Cell Tracking Challenge download control.
     """
-    exp = root if hasattr(root, "records") else open_experiment(root, workspace=workspace)
-    session = StudioSession(exp, port)
+    exp = root if hasattr(root, "records") else open_experiment(
+        root, workspace=workspace, folder_levels=["dataset"] if ctc_demo else None)
+    session = StudioSession(exp, port, ctc_demo=ctc_demo)
     if open_browser:
         webbrowser.open(session.url)
     return session

@@ -14,19 +14,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - run: python -m pip install ".[docs,processing]"
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Capture the synthetic example for the guide
-        env:
-          CV_BROWSER_CHANNEL: chromium
-        run: |
-          python tests/run_studio_checks.py
-          mkdir -p docs/source/screens
-          cp test-artifacts/studio-{catalogue,illumination,preview,editor,quality,dataset}.png docs/source/screens/
       - run: python -m sphinx -W -b html docs/source build/site
       - uses: actions/upload-pages-artifact@v3
         with:
