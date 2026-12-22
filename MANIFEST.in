@@ -1,0 +1,4 @@
+include CITATION.cff .zenodo.json package.json package-lock.json
+recursive-include docs *.md *.json *.png
+recursive-include notebooks *.ipynb
+recursive-include tests *.py *.cjs

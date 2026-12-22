@@ -1,0 +1,34 @@
+{
+  "title": "CytotoxicVision: image and mask review",
+  "upload_type": "software",
+  "description": "CytotoxicVision provides a local image and instance-mask editor with Python and Jupyter launch, reviewed-mask exports and an optional napari viewing companion. The original time-lapse analysis pipeline is preserved as a prototype.",
+  "creators": [
+    {
+      "name": "Sung, Elephes"
+    },
+    {
+      "name": "Hosty, Cathal"
+    },
+    {
+      "name": "O\u2019Halon, Daniel"
+    },
+    {
+      "name": "Perez-Carrasco, Ruben"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "microscopy",
+    "segmentation",
+    "annotation",
+    "mask editing",
+    "time-lapse"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/sthsci/CytotoxicVision",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

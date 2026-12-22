@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "For this unreleased editor, cite the repository commit used. The 2025 DOI refers to the original pipeline, not this development snapshot."
+type: software
+title: "CytotoxicVision: image and mask review"
+version: 0.2.0.dev0
+license: MIT
+repository-code: "https://github.com/sthsci/CytotoxicVision"
+authors:
+  - family-names: Sung
+    given-names: Elephes
+  - family-names: Hosty
+    given-names: Cathal
+  - family-names: "O'Halon"
+    given-names: Daniel
+  - family-names: Perez-Carrasco
+    given-names: Ruben
+references:
+  - type: software
+    title: "CytotoxicVision: A Pipeline for Single-Cell Tracking and Fluorescence Analysis"
+    authors:
+      - family-names: Sung
+        given-names: Elephes
+      - family-names: Hosty
+        given-names: Cathal
+      - family-names: "O'Halon"
+        given-names: Daniel
+      - family-names: Perez-Carrasco
+        given-names: Ruben
+    year: 2025
+    doi: 10.5281/zenodo.17011641

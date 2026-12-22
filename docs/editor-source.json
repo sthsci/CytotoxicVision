@@ -1,0 +1,59 @@
+{
+  "source_project": "Orca/Barracuda Imaging_Analysis",
+  "copied_on": "2026-12-21",
+  "license": "MIT",
+  "files": [
+    {
+      "source": "mask_review.py",
+      "source_sha256": "f16ffd390ae997150fdf19b21a047293cb30ec4b40e5feed4277654132baa51d"
+    },
+    {
+      "source": "viewer/index.html",
+      "source_sha256": "79b0ea426f002432990cef71f3cc74479303039b0186dd0adcfb6b7e5eca0a14"
+    },
+    {
+      "source": "viewer/display.js",
+      "source_sha256": "b1e9c2511cbe49624c3927704603b22b5b57c640a0dc993b2880f86273b12503"
+    },
+    {
+      "source": "viewer/cache.js",
+      "source_sha256": "ad68f6b9a8d3908952dacf901c79204a9d7f6b535ed83e81fcb459f9d007e645"
+    },
+    {
+      "source": "viewer/editor.js",
+      "source_sha256": "aed5aced45d8447acfe21e59a99f73f47dfdb4f2e58ebf5e44aebd808a79aec2"
+    },
+    {
+      "source": "viewer/style.css",
+      "source_sha256": "fbf4ba1b794e659afb209104fd98bfa2f112cfe8ec0eb6789d1575a386acad69"
+    },
+    {
+      "source": "viewer/app.js",
+      "source_sha256": "301ea23c0adf9c9f7aa881b87b15a2dcbe3bac41d0cc7006828d5a76363fc076"
+    },
+    {
+      "source": "tests/test_viewer_interactions.cjs",
+      "source_sha256": "08f87140145b8fb0c197138724fe14ce850d32ae9111a845666fa251e96fb902"
+    },
+    {
+      "source": "tests/test_display_controls.cjs",
+      "source_sha256": "1fb910fd2f45856a3197c68a5a91935cc0ece5496783d6597d7c5f2caec34f3d"
+    },
+    {
+      "source": "tests/check_editor_browser.cjs",
+      "source_sha256": "8a61b4702e1a160e8487c05a97a74f22931352b3dadf523b5a9273a92b05a2de"
+    },
+    {
+      "source": "tests/test_frame_cache.cjs",
+      "source_sha256": "1e44519acb26164ea1d1761883831c3ad917334f203b85e7e24da53485e0362f"
+    },
+    {
+      "source": "tests/test_mask_editor.cjs",
+      "source_sha256": "e197d6bc01b79906bf77cce009a23f73b95b4bbb82f85d24c3146ae13efbff11"
+    },
+    {
+      "source": "tests/test_mask_peek.cjs",
+      "source_sha256": "c997d7922f23b81643e641aea8496c60608825d260a888fe51c637b4e2ed5ba9"
+    }
+  ]
+}
