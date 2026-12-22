@@ -1,0 +1,34 @@
+#cv-guide, #cv-range, .cv-trouble {
+  margin: 1.25rem 0;
+  padding: 1.2rem 1.4rem;
+  border: 1px solid var(--pst-color-border, #b5c8dd);
+  border-radius: .85rem;
+}
+#cv-guide {
+  background: #102944;
+  color: #fff;
+  border: 0;
+  padding: 1.55rem;
+}
+#cv-guide strong { display: block; font-size: 1.4rem; line-height: 1.3; }
+#cv-guide p { margin: .65rem 0; color: #d1e2f7; }
+.cv-kicker { color: #9ddcf3; font-size: .77rem; letter-spacing: .085em; text-transform: uppercase; margin-bottom: .65rem; }
+.cv-meter:not([hidden]), .cv-done { display: flex; align-items: center; gap: .7rem; font-size: .91rem; }
+.cv-meter { flex-wrap: wrap; margin-top: 1rem; }
+.cv-meter progress { accent-color: #ffab70; flex: 1; min-width: 5rem; height: .8rem; }
+.cv-done { cursor: pointer; width: fit-content; font-weight: 600; padding: .55rem 0; }
+.cv-done input { width: 1.1rem; height: 1.1rem; margin: 0; }
+#cv-range:not([hidden]) { display: grid; gap: .8rem; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+#cv-range label { font-weight: 650; }
+#cv-selection { font-family: monospace; color: white; background: #224f87; border-radius: .4rem; padding: .15rem .65rem; }
+#cv-range input, #cv-elapsed, #cv-frames { grid-column: 1 / -1; width: 100%; }
+#cv-range input, .cv-done input { accent-color: #2467ae; cursor: pointer; }
+#cv-frames { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: .3rem; }
+#cv-frames span { text-align: center; font-variant-numeric: tabular-nums; border-radius: .38rem; border: 1px dashed currentColor; padding: .45rem 0; }
+#cv-frames .included { border: 1px solid transparent; background: #225f9e; color: white; }
+#cv-elapsed { font-size: .9rem; }
+.cv-trouble summary { cursor: pointer; font-weight: 600; padding: .65rem 0; color: var(--pst-color-link, #1d5f99); }
+.cv-trouble details { border-top: 1px solid var(--pst-color-border, #b5c8dd); }
+.cv-trouble details:first-of-type { margin-top: .8rem; }
+.cv-trouble details p { margin: 0 0 1rem; }
+@media print { .cv-done, .cv-meter, #cv-range input { display: none !important; } }

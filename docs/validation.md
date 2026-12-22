@@ -1,5 +1,11 @@
 # Validation of the experiment studio
 
+See the [2.1 validation record](source/checks.rst) for the Mac app, Docker,
+thresholding and model checks. The [HeLa tutorial](source/demo.rst) explains
+how to inspect predictions before accepting a frame.
+
+## Version 2.0
+
 The 2.0 workflow tests use generated acquisitions. They exercise layered masks,
 Z projections, shared calibration, channel mapping, source immutability,
 approval rules, grouped splitting, model comparisons and exports.

@@ -17,3 +17,8 @@ empty-project/
 training-pairs/
 
 local-data/
+/raw/
+/raw-analysis/
+/notebooks/raw/
+/notebooks/raw-analysis/
+Fluo-N2DL-HeLa.zip

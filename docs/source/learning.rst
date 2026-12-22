@@ -11,7 +11,7 @@ is a two-dimensional image paired with an integer instance mask. The workflow
 accepts corrected predictions from any segmentation method. Fine-tuning
 and paired model comparison use Cellpose 4.
 
-If you followed the :doc:`HeLa tutorial <studio>`, save approved examples
+If you followed the :doc:`HeLa tutorial <demo>`, save approved examples
 from both movies and enter ``file`` in **Group by**. The two recordings
 support training and validation only. They share the same dataset label
 and carry no donor labels. To compare the tuned and original models on an
@@ -21,11 +21,11 @@ Prepare the environment
 -----------------------
 
 Install the Cellpose extra in the environment that runs CytotoxicVision.
-For the desktop interface, install both extras together from the 2.1 checkout.
+For the desktop interface, install both extras together.
 
 .. code-block:: bash
 
-   python -m pip install -e ".[desktop,cellpose]"
+   python -m pip install "cytotoxicvision[desktop,cellpose]==2.1.0"
 
 Pretrained weights may download on first use. Only open local weights from
 a trusted source. The training and validation images and their flow fields

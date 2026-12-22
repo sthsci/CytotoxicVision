@@ -5,6 +5,7 @@ recursive-include docker *.py *.txt
 recursive-include macos *.swift *.sh
 recursive-include docs *.md *.json *.png *.rst
 include docs/source/conf.py
+include docs/source/_static/demo.css docs/source/_static/demo.js
 exclude docs/images/brand/b2/codex-prompt.md
 prune local-data
 recursive-include notebooks *.ipynb

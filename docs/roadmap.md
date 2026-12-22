@@ -1,6 +1,6 @@
 # Development roadmap
 
-Version 2.0 connects acquisition import, preprocessing, instance segmentation,
+Version 2.1 connects acquisition import, preprocessing, instance segmentation,
 review, model fine-tuning and comparison. The [studio guide](source/studio.rst)
 describes the current workflow. The [1.x editor](editor.md) remains available
 for self-contained image and mask projects.

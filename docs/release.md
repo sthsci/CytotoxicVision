@@ -1,17 +1,9 @@
-# Publishing CytotoxicVision 2.0.0
+# Publishing CytotoxicVision 2.1.0
 
-Version 2.0.0 was published on 22 December 2026. The
-[GitHub release](https://github.com/sthsci/CytotoxicVision/releases/tag/v2.0.0)
-and [PyPI distribution](https://pypi.org/project/cytotoxicvision/2.0.0/)
-share the same [build and publication run](https://github.com/sthsci/CytotoxicVision/actions/runs/51063122817).
-Zenodo archived the tagged source at
-[10.5281/zenodo.25527218](https://doi.org/10.5281/zenodo.25527218).
-
-See the [release notes](release-notes-2.0.0.md), [installation guide](source/studio.rst)
-and [Python API](https://sthsci.github.io/CytotoxicVision/api.html). The
-[Zenodo concept DOI](https://doi.org/10.5281/zenodo.17011640) groups software
-versions. The earlier 1.0.1 release is archived at
-[10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798).
+The [release notes](release-notes-2.1.0.md) link to the [HeLa tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
+[installation guide](source/docker.rst) and [Python API](https://sthsci.github.io/CytotoxicVision/api.html).
+The [Zenodo concept DOI](https://doi.org/10.5281/zenodo.17011640) groups all versions.
+The [2.0.0 archive](https://doi.org/10.5281/zenodo.25527218) remains available.
 
 ## Build and review
 
@@ -26,8 +18,8 @@ npm ci
 npm test
 python tests/run_browser_checks.py
 python tests/run_studio_checks.py
-python -m build --outdir dist/2.0.0
-python -m twine check dist/2.0.0/*
+python -m build --outdir dist/2.1.0
+python -m twine check dist/2.1.0/*
 ```
 
 Install the built wheel in a fresh environment outside the checkout. Confirm
@@ -42,8 +34,8 @@ describes wheel and source-distribution builds.
 
 Before publishing, confirm that Zenodo's GitHub integration is enabled for
 `sthsci/CytotoxicVision` and connected to the intended version history. Publish
-GitHub release `v2.0.0` from the reviewed commit. Attach the wheel and source
-distribution, and use `release-notes-2.0.0.md` for its description.
+GitHub release `v2.1.0` from the reviewed commit. Attach the wheel and source
+distribution, and use `release-notes-2.1.0.md` for its description.
 
 An enabled Zenodo integration archives published GitHub releases. The
 `.zenodo.json` file supplies metadata but does not enable this integration.
@@ -83,23 +75,22 @@ For a TestPyPI rehearsal, configure the same fields on TestPyPI with environment
 
 ## Publish the tagged package
 
-Publication of the stable GitHub release v2.0.0 triggers the configured workflow.
+Publication of the stable GitHub release v2.1.0 triggers the configured workflow.
 Check the run and uploaded assets before any manual retry. For a manual dispatch, run **Actions → Publish Python package → Run
-workflow**. Choose tag `v2.0.0` and target `pypi`, or `testpypi` for a rehearsal.
+workflow**. Choose tag `v2.1.0` and target `pypi`, or `testpypi` for a rehearsal.
 With the GitHub CLI:
 
 ```bash
 gh workflow run publish.yml --repo sthsci/CytotoxicVision \
-  --ref main -f tag=v2.0.0 -f target=pypi
+  --ref main -f tag=v2.1.0 -f target=pypi
 ```
 
 Check that the build and upload jobs finish successfully. Verify the project
 page and install the exact published version in a fresh environment:
 
 ```bash
-python -m pip install "cytotoxicvision[desktop]==2.0.0"
-cytotoxicvision demo demo-project
-cytotoxicvision desktop demo-project
+python -m pip install "cytotoxicvision[desktop,processing]==2.1.0"
+cytotoxicvision studio --demo raw
 ```
 
 Use `[napari]` for the plugin environment, `[desktop,notebook]` for notebooks, or
@@ -108,5 +99,5 @@ be replaced with different files. If a published package needs a fix, prepare
 a new patch version instead of overwriting an existing release.
 
 For a manual upload from a configured environment, Twine remains supported:
-`python -m twine upload dist/2.0.0/*`. See the [Twine documentation](https://twine.readthedocs.io/en/stable/).
+`python -m twine upload dist/2.1.0/*`. See the [Twine documentation](https://twine.readthedocs.io/en/stable/).
 GitHub and Zenodo publication do not themselves upload a package to PyPI.

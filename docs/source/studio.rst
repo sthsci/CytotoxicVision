@@ -1,155 +1,12 @@
-Segment and review HeLa nuclei
-==============================
+Work with your own experiment
+=============================
 
-Start with one movie and eight frames. You will compare six thresholds
-on the same image, check whether they separate adjacent nuclei and correct
-the result in the mask editor. This exercise runs on a CPU without model
-weights. You can also :doc:`open your own images <import>` and skip the
-download.
+For a guided first run, follow the :doc:`HeLa time-lapse tutorial <demo>`.
+The same controls work with your own acquisitions. See :doc:`docker` for the
+Mac launcher and Docker setup.
 
-.. _ctc-source:
-
-About the movies
-----------------
-
-The MitoCheck Consortium recorded two sequences of HeLa cells expressing
-H2B–GFP. The fluorescence marks nuclei. Each pixel spans 0.645 µm and
-consecutive frames are 30 minutes apart. Both recordings come from the
-**Fluo-N2DL-HeLa** training set in the
-`Cell Tracking Challenge (CTC) catalogue <https://celltrackingchallenge.net/2d-datasets/>`_.
-
-Read the `CTC conditions of use <https://celltrackingchallenge.net/datasets/>`_
-before downloading. The images and annotations have their own terms. Do
-not redistribute them or subsets of them. For public scientific use outside
-the challenge, obtain permission from the organisers. Commercial use also
-requires permission from the data providers. Publications should acknowledge
-the Cell Tracking Challenge and cite
-`Maška et al., Nature Methods (2023) <https://doi.org/10.1038/s41592-023-01879-y>`_.
-
-Open the tutorial
------------------
-
-* **On a Mac**, open CytotoxicVision and choose **Try demo**. The tutorial
-  opens inside the app. See :doc:`docker` for installation.
-* **With Docker Compose**, run ``docker compose up --build`` from this checkout
-  without setting a source directory. Open the private local link from
-  the terminal.
-* **For Python**, activate a Python 3.11 or newer environment. Install
-  from the 2.1 checkout, then start the tutorial in a private working folder.
-
-.. code-block:: console
-
-   python -m pip install -e ".[desktop,processing]"
-
-.. code-block:: console
-
-   cytotoxicvision studio --demo raw
-
-Use a dedicated, empty or new folder for ``raw``. The command keeps
-analysis in a sibling directory named ``raw-analysis``. Repeat the same
-command to resume. For a local browser session, install the processing
-extra and run ``cytotoxicvision studio --demo raw --browser``. Keep the
-terminal open until you finish, then stop the server with Ctrl+C.
-
-Inspect the recordings
+Choose an installation
 ----------------------
-
-#. In **Experiment**, expand **Data source and conditions of use**. Choose
-   **Download movies · 182 MB** to fetch the official archive. Allow 1 GB
-   of free space plus room for your runs. The app stacks the original
-   16-bit frames in time order and leaves out the reference annotations.
-   Once the movies are ready you can reopen them offline.
-#. Select **01.ome.tif** in the catalogue. Press **Play** or drag the
-   timeline. Find a dim nucleus, a pair of touching nuclei and a patch
-   of empty background. These regions reveal different kinds of error.
-#. Click **02.ome.tif** to inspect the second recording. Select the first
-   movie again and choose **Try nuclear segmentation**. The app opens
-   **Process & segment** with percentile normalisation, Otsu thresholding
-   and **Batch frames** set to ``0:8``. This selects indices 0 through 7.
-   At 30 minutes per frame, frame 7 is 3 hours 30 minutes after frame 0.
-
-Compare thresholds
-------------------
-
-#. Set **Frame** to 0 and select **Test segmentation**. Zoom in on the
-   regions you chose. In the first movie, inspect the faint nuclei near
-   the upper left and the closely spaced nuclei on the right. Check
-   whether each visible nucleus has its own orange outline. A single
-   outline around a pair counts them as one object.
-#. Choose **Compare thresholds**. Otsu, Yen, Li, ISODATA, Triangle and
-   Mean use the same processed frame, foreground polarity and cleanup
-   settings. Select an image to test that method at full resolution.
-   Check for missed dim nuclei, background specks and merged neighbours.
-   A higher object count alone gives no evidence of better segmentation.
-#. Turn on **Guidance** for an explanation of each parameter. Enable
-   **Live preview**, choose **Manual** and increase the cutoff in small
-   steps. Check which nuclei disappear first. The cutoff applies after
-   normalisation. Return to your preferred method before running the batch.
-#. Move **Frame** to 7 and repeat the check. If the background connects
-   adjacent objects, try another threshold. If touching nuclei remain
-   joined, test **Watershed** or a fluorescence model in **StarDist**.
-   StarDist needs its optional backend and pretrained weights.
-#. Select **Segment & edit masks**. The batch uses the chosen settings
-   across the selected frames. Automatic methods estimate the threshold
-   for each frame. A manual cutoff stays fixed in processed intensity units.
-   The editor opens the new project and retains the starting labels.
-
-Review a frame
---------------
-
-#. Select a joined pair and use **Split · pencil** to draw a line across
-   the join. To add a missed nucleus, use **Draw contour**, follow its
-   boundary and press Enter. Hold **Option** on Mac or **Alt** elsewhere
-   to check the fluorescence underneath the mask.
-#. Enter your reviewer name. Set **Frame/channel review** to **Looks
-   correct** after checking an unchanged prediction, or **Corrected**
-   after completing edits. Choose **Needs correction** if errors remain.
-   Select **Save changes**. Repeat for each frame you review.
-#. Choose **Review runs** to return to **Mask editor**. **Edit masks**
-   reopens saved work. **Quality** summarises the initial predictions.
-   To save the edited labels as TIFFs, choose **Export corrected masks**
-   inside the editor. This export also includes unreviewed frames.
-#. Repeat the exercise for **02.ome.tif** if you want to practise
-   :doc:`curating training examples <learning>`. Use the same layer name
-   in both projects. Choose **Group by** ``file`` to keep each recording
-   intact. These are two movies of the same cell line. One file can
-   supply training images and the other validation images. Neither is an
-   independent test set. A held-out comparison needs another group.
-
-The labels identify nuclei within one frame. Their numbers can change
-between frames. See :doc:`editor` for correction tools and
-:doc:`workflow` for the Python equivalent of this exercise.
-
-Practise local thresholding
----------------------------
-
-Return to the first movie and choose **Try nuclear segmentation** for
-a fresh preview. Keep percentile normalisation as the only step. For this
-exercise, leave **Live preview** off until you have set the window and
-area. No new run is needed.
-
-#. Choose **Local · Gaussian** under **Threshold rule**. Set **Window
-   width** to 81 pixels and **Minimum area** to 100 square pixels.
-   With **Local offset** set to zero, click **Test segmentation**. Inspect
-   a dark patch. Local fluctuations can produce many small outlines
-   because the cutoff follows the background.
-#. Set **Local offset** to ``-0.03`` and repeat. The software subtracts
-   the offset from the weighted mean, so this negative value raises the
-   cutoff by 0.03 on the normalised scale. Compare the background and
-   the faint nuclei on the same patch. For raw 16-bit images, choose
-   an offset in raw intensity units instead.
-#. Enable **Live preview**. Try ``-0.05`` and check for nuclei whose
-   outlines now fall inside the fluorescent boundary. Repeat on frame 7.
-   If a small nucleus disappears entirely, reduce **Minimum area**
-   while keeping the offset fixed. This distinguishes area filtering
-   from a change in the intensity cutoff.
-
-These values illustrate how the controls interact. Check the contours
-on both movies before saving a preset. To resume the previous exercise,
-open its saved run under **Mask editor**.
-
-Use your own experiment
------------------------
 
 In the Mac project chooser, select **Open experiment**. For the native
 Python desktop folder picker, run ``cytotoxicvision studio`` without a
@@ -177,8 +34,8 @@ formats. Choose extras to match your data and analysis.
    * - notebook, napari
      - Jupyter tools and the optional napari launcher, respectively.
 
-To add both neural segmentation engines from the 2.1 checkout, run
-``python -m pip install -e ".[cellpose,stardist]"``.
+To add both neural segmentation engines to the Python app, run
+``python -m pip install "cytotoxicvision[desktop,cellpose,stardist]==2.1.0"``.
 Open **Models** and select **Test model**. An installed package may still need
 to download weights on first use. Only load checkpoints from trusted sources.
 For GPU installation consult the

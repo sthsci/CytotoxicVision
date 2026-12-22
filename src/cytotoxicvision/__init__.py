@@ -12,7 +12,7 @@ from .training import training_dataset, train_cellpose
 from .evaluation import evaluate, instance_metrics
 from .studio import launch_studio
 
-__version__ = "2.1.0.dev0"
+__version__ = "2.1.0"
 __all__ = [
     "Experiment", "open_experiment", "load_experiment", "launch_studio", "create_demo_experiment", "create_ctc_demo",
     "Pipeline", "normalize", "illumination_correction", "unmix_channels", "segment", "backend_info", "quality", "objects",

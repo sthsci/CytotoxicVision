@@ -1,4 +1,4 @@
-What the 2.1 preview has been tested on
+What we tested in version 2.1
 =======================================
 
 The acceptance checks below concern software behaviour. A lab adopting a

@@ -68,8 +68,8 @@ Choose a starting point
 A first analysis
 ----------------
 
-This example repeats the :doc:`HeLa tutorial <studio>` from Python.
-Install the processing extra from the 2.1 checkout. Read the
+This example repeats the :doc:`HeLa tutorial <demo>` from Python.
+Install ``cytotoxicvision[processing]==2.1.0``. Read the
 :ref:`data conditions <ctc-source>` before running the download.
 The first call fetches the 182 MB training archive unless an intact
 import already exists. To use a local ZIP, see :doc:`workflow`.

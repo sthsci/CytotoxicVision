@@ -1,7 +1,7 @@
 Run the complete application locally
 ====================================
 
-The 2.1 development branch packages the experiment catalogue, preprocessing,
+CytotoxicVision 2.1 packages the experiment catalogue, preprocessing,
 prediction, mask editor, training and evaluation in one Docker image. The
 Mac app displays the workspace in its own WebKit window. Starting Compose
 from a terminal gives you a private link for a local browser. Processing
@@ -10,8 +10,10 @@ No Python installation is needed on the host. The first build needs internet
 access and several gigabytes of free disk space. Each pretrained model can
 also download weights the first time it runs.
 
-Use this branch's source checkout. The published 2.0 package and its desktop
-launcher have a different installation procedure.
+Download and extract the
+`2.1.0 source archive <https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.0.zip>`_.
+Keep the folder containing ``compose.yaml`` and the ``macos`` directory together.
+For a Python desktop installation without Docker, follow :doc:`demo`.
 
 On a Mac
 --------
@@ -23,7 +25,7 @@ For a fresh checkout with Apple's command line developer tools installed,
 run ``bash macos/build.sh`` once from the repository root. This generates a
 local app for that Mac. The project does not distribute a notarised installer.
 
-* **Try demo** opens :doc:`the HeLa tutorial <studio>`. Review the
+* **Try demo** opens :doc:`the HeLa tutorial <demo>`. Review the
   :ref:`data source and terms <ctc-source>` before choosing **Download
   movies · 182 MB**. The app stores the recordings in
   ``local-data/docker-demo/ctc`` and saves runs in
@@ -84,7 +86,7 @@ Compose. Use a new terminal when returning to the demo.
 
 The browser displays the container paths ``/data`` and ``/workspace``.
 They refer to those two folders on your computer. Without these variables
-the terminal demo opens the :doc:`CTC tutorial <studio>`. After you
+the terminal demo opens the :doc:`CTC tutorial <demo>`. After you
 choose **Download movies · 182 MB**, it stores the recordings in
 ``local-data/docker/ctc`` and analysis in ``local-data/docker/ctc-analysis``.
 To open a standalone editor
@@ -128,5 +130,5 @@ of memory for the model, optimiser and training examples. Start with a
 small dataset, one image per batch and a checkpoint interval at least
 as long as the run.
 
-See :doc:`studio` for the complete exercise and :doc:`learning` for a
+See :doc:`demo` for the complete exercise and :doc:`learning` for a
 donor-level split, loss interpretation and model comparison.

@@ -8,6 +8,7 @@ extensions = ['sphinx.ext.autodoc', 'sphinx.ext.napoleon', 'sphinx.ext.mathjax',
 autodoc_member_order = 'bysource'
 autodoc_typehints = 'description'
 html_theme = 'pydata_sphinx_theme'
+html_static_path = ['_static']
 html_title = f'{project} {release}'
 html_logo = '../../src/cytotoxicvision/icon.png'
 html_favicon = html_logo

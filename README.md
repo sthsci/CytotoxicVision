@@ -12,6 +12,7 @@
 
 <p align="center">
   <strong><a href="#quick-start">Quick start</a></strong> &nbsp;·&nbsp;
+  <strong><a href="https://sthsci.github.io/CytotoxicVision/demo.html">HeLa demo</a></strong> &nbsp;·&nbsp;
   <a href="https://sthsci.github.io/CytotoxicVision/studio.html">User guide</a> &nbsp;·&nbsp;
   <a href="https://sthsci.github.io/CytotoxicVision/api.html">Python API</a> &nbsp;·&nbsp;
   <a href="https://github.com/sthsci/CytotoxicVision/releases">Releases</a> &nbsp;·&nbsp;
@@ -25,7 +26,9 @@ examples to fine-tune Cellpose and inspect both models on the same held-out imag
 
 ## Quick start
 
-**2.1 development preview.** Use this checkout for the Docker app and Cell Tracking Challenge tutorial. The published 2.0.0 package predates these features.
+**Start with the [interactive HeLa tutorial](https://sthsci.github.io/CytotoxicVision/demo.html).** Compare six thresholds, correct a merged nucleus and export an eight-frame mask TIFF. You can use a CPU without downloading model weights.
+
+For the Mac launcher or Docker, [download and extract the 2.1.0 source](https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.0.zip). For the Python desktop app, skip to [native installation](#native-python-installation).
 
 **On a Mac**, start Docker Desktop. If you have Apple's command line developer tools, run `bash macos/build.sh` once from the repository root. Double-click `local-data/CytotoxicVision.app` in Finder. Choose **Try demo**, **Open experiment** or **Open mask project**. The workspace opens inside the app. Use **Show output** to find your results and **Project chooser** to return to the launcher. **Resume workspace** reopens the running session.
 
@@ -46,7 +49,7 @@ The MitoCheck Consortium's **Fluo-N2DL-HeLa** recordings show H2B–GFP-labelled
 3. Use **Compare thresholds** to inspect Otsu, Yen, Li, ISODATA, Triangle and Mean on one frame. Select a result and check its outlines again on frame 7.
 4. Click **Segment & edit masks**. Split merged nuclei, draw missing contours and enter a reviewer name. Set the frame status, then **Save changes**. **Review runs** returns to the run list.
 
-See the [step-by-step tutorial](docs/source/studio.rst). For training practice, review both recordings and group by `file`. Two recordings allow a training and validation split. A [comparison on an independent test set](docs/source/learning.rst) needs at least three groups.
+See the [step-by-step tutorial](https://sthsci.github.io/CytotoxicVision/demo.html). For training practice, review both recordings and group by `file`. Two recordings allow a training and validation split. A [comparison on an independent test set](docs/source/learning.rst) needs at least three groups.
 
 ### Native Python installation
 
@@ -76,7 +79,7 @@ py -3.11 -m venv .venv
 ### Start with raw images
 
 ```bash
-python -m pip install -e ".[desktop,processing]"
+python -m pip install "cytotoxicvision[desktop,processing]==2.1.0"
 cytotoxicvision studio --demo raw
 ```
 
@@ -95,7 +98,7 @@ to choose an experiment folder in the desktop app.
 | `stardist` | StarDist 2D inference with TensorFlow |
 | `all` | Desktop, readers and both segmentation engines on compatible platforms |
 
-For example, run `python -m pip install -e ".[desktop,io,cellpose]"`.
+For example, run `python -m pip install "cytotoxicvision[desktop,io,cellpose]==2.1.0"`.
 Pretrained models may download weights on first use. For a read-only source folder
 use `cytotoxicvision studio images --workspace analysis`. The studio supports 2D
 and time series, with explicit selection or projection of Z stacks.
@@ -288,7 +291,7 @@ listed in `requirements.txt`; the editor installs its own dependencies through p
 
 See the [roadmap](https://github.com/sthsci/CytotoxicVision/blob/main/docs/roadmap.md) for planned tracking, cell-interaction,
 fluorescence and cytotoxicity analyses. The [release guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md)
-covers version `2.0.0`, PyPI installation and Zenodo archiving.
+covers version `2.1.0`, PyPI installation and Zenodo archiving.
 
 For help or bug reports, [open an issue](https://github.com/sthsci/CytotoxicVision/issues)
 with your package version, operating system and steps to reproduce the problem.
@@ -320,14 +323,15 @@ what has been checked and what still needs evaluation.
 
 CytotoxicVision is licensed under the [MIT License](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE).
 
-For analyses carried out with version 2.0.0, please cite the archived release.
+For analyses carried out with version 2.1.0, cite the following release.
 
 > Sung, E., Hosty, C., O'Hanlon, D., & Perez-Carrasco, R. (2026).
-> *CytotoxicVision: microscopy experiments and segmentation* (Version 2.0.0) [Computer software]. Zenodo.
-> [10.5281/zenodo.25527218](https://doi.org/10.5281/zenodo.25527218).
+> *CytotoxicVision: microscopy experiments and segmentation* (Version 2.1.0) [Computer software].
+> [GitHub release v2.1.0](https://github.com/sthsci/CytotoxicVision/releases/tag/v2.1.0).
 
 If you used an earlier version, cite the corresponding record in the
-[Zenodo version history](https://doi.org/10.5281/zenodo.17011640), including the
+[Zenodo version history](https://doi.org/10.5281/zenodo.17011640), including
+[version 2.0.0](https://doi.org/10.5281/zenodo.25527218), the
 [standalone editor 1.0.1](https://doi.org/10.5281/zenodo.25522798) and the
 [original 2025 pipeline](https://doi.org/10.5281/zenodo.17011641).
 
