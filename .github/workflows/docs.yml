@@ -20,8 +20,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         working-directory: build/site/_static
         run: |
-          curl -fsSL --retry 3 -o CytotoxicVision.mp4 https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision.mp4
-          echo "683822a22d5ec2ffa30789efde0f892385b8e9b3ee83c139fb7a51c9909e321d  CytotoxicVision.mp4" | sha256sum --check
+          curl -fsSL --retry 3 -o CytotoxicVision-Cellpose.mp4 https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4
+          echo "87bbe484c7a40176764cb54ae15ee0a835b37d16d567aac0b85395d0aa8c6c3d  CytotoxicVision-Cellpose.mp4" | sha256sum --check
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site

@@ -1,16 +1,15 @@
 CytotoxicVision
 ===============
 
-CytotoxicVision helps microscopy users organise time-lapse experiments,
-segment cells, correct individual masks and evaluate a model on held-out
-fields. All analysis runs on the machine that opens the images.
+Use CytotoxicVision to segment microscopy images, correct masks and
+export the results. The images and edits stay on your computer.
 
-**Start with the** :doc:`NK cell tutorial <demo>`. Segment eight
-frames, inspect the outlines and export a corrected label image. To work
-with your own experiment, open :doc:`studio`.
-For an existing set of masks, go directly to :doc:`editor`. Python users
-can start with the :doc:`api` and the
-`example notebook <https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/experiment.ipynb>`_.
+* :ref:`Watch the Cellpose recording <screen-recording>` or follow the
+  :doc:`NK cell tutorial <demo>` to separate four targets that share a mask.
+* Open :doc:`studio` to process your own images or go straight to the
+  :doc:`editor` if you already have masks.
+* For Python, see the :doc:`api` and the
+  `example notebook <https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/experiment.ipynb>`_.
 
 .. toctree::
    :maxdepth: 2

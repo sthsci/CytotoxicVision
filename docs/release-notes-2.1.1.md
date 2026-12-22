@@ -4,12 +4,12 @@
 
 [PyPI 2.1.1](https://pypi.org/project/cytotoxicvision/2.1.1/) · [Zenodo 10.5281/zenodo.25532747](https://doi.org/10.5281/zenodo.25532747)
 
-[Watch the screen recording](https://sthsci.github.io/CytotoxicVision/demo.html#screen-recording) · [Download the MP4](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision.mp4)
+[Watch the Cellpose recording](https://sthsci.github.io/CytotoxicVision/demo.html#screen-recording) · [Download the MP4](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4)
 
-Watch NK cells interact with CHP134 and K562 targets. Compare six thresholds, split touching targets and export corrected masks for eight frames.
+In the NK cell demo, Cellpose draws one outline around four touching CHP134 targets. The recording shows how to separate them, check the edits and export all eight frames.
 
 ```bash
-python -m pip install "cytotoxicvision[desktop,processing]==2.1.1"
+python -m pip install "cytotoxicvision[desktop,cellpose]==2.1.1" "cellpose==4.0.9"
 cytotoxicvision studio --demo nk-demo
 ```
 

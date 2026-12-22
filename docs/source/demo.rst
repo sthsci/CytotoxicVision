@@ -7,36 +7,32 @@ Review target cells in NK cell movies
    <script defer src="_static/nk-demo.js"></script>
    <div id="cv-guide">
      <div class="cv-kicker">CytotoxicVision 2.1.1 &nbsp; / &nbsp; NK cell tutorial</div>
-     <strong>When does one target become several masks?</strong>
-     <p>CHP134 and K562 &nbsp; · &nbsp; Calcein-labelled targets &nbsp; · &nbsp; CC BY 4.0</p>
+     <strong>How do you separate four cells that share one mask?</strong>
+     <p>CHP134 and K562 &nbsp; · &nbsp; Targets labelled with calcein &nbsp; · &nbsp; CC BY 4.0</p>
      <div class="cv-meter" hidden><progress max="5" value="0" aria-label="Tutorial progress"></progress><output aria-live="polite"></output></div>
    </div>
 
-Natural killer (NK) cells interact with green, calcein-labelled targets
-in these movies. One target can break into several fluorescent fragments.
-A segmentation algorithm may count each fragment as a separate object.
-In this exercise you will compare six thresholds, review touching targets
-and export eight frames of masks. You only need a CPU.
+In the first frame of this natural killer (NK) cell movie, Cellpose
+draws one outline around four touching CHP134 targets. Follow the
+recording to separate them, check the boundaries against the image
+and export the masks for eight frames.
 
 .. _screen-recording:
 
-Watch a mask correction
+Correct a Cellpose mask
 -----------------------
 
 .. raw:: html
 
-   <video controls playsinline preload="metadata" width="1600" height="900" style="display:block;width:100%;height:auto;background:#102944;border-radius:8px" aria-label="Screen recording of a mask correction in CytotoxicVision, with captions" src="https://sthsci.github.io/CytotoxicVision/_static/CytotoxicVision.mp4"></video>
+   <video controls playsinline preload="metadata" width="1728" height="972" style="display:block;width:100%;height:auto;background:#103e3c" aria-label="Screen recording with captions showing how to split a Cellpose mask in CytotoxicVision" src="https://sthsci.github.io/CytotoxicVision/_static/CytotoxicVision-Cellpose.mp4"></video>
 
-`Download the captioned MP4 <https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision.mp4>`_
+`Download the captioned MP4 <https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4>`_
 
-In frame 3, one outline encloses several touching CHP134 cells. Select
-that mask, choose **Split** and draw across the narrow join. The cell
-on the right now has its own mask. Save the correction and export all
-eight frames. Only frame 3 changes.
-
-This screen recording uses an excerpt of :ref:`Movie S1 <nk-source>`
-by Somanchi et al. (2015), CC BY 4.0. It shows the derived image channels
-and the mask outlines in CytotoxicVision.
+The recording uses Cellpose 4.0.9 with the ``cpsam`` model and an
+excerpt of :ref:`Movie S1 <nk-source>` by Somanchi et al. (2015),
+CC BY 4.0. We shortened two waits in this screen recording. On the CPU
+used here, the preview took 2 minutes and 30 seconds. The eight frames
+took 14 minutes and 2 seconds. Processing times vary by computer.
 
 **Watch the originals.** Open a player and press Play to stream a movie
 from PLOS. You can also download each MP4 directly. The players show
@@ -65,23 +61,17 @@ the published colour movies. Studio uses two :ref:`derived channels <nk-source>`
 1. Open the demo
 ----------------
 
-Choose one route. If the movies already appear in **Experiment**, skip
-straight to :ref:`demo-inspect`.
-
-* **Mac app.** Double-click ``CytotoxicVision.app`` in ``local-data`` and
-  choose **Try demo**. For the first installation, follow :doc:`docker`.
-* **Docker Compose.** Extract the
-  `source ZIP <https://github.com/sthsci/CytotoxicVision/archive/refs/heads/main.zip>`_.
-  Run ``docker compose up --build`` in the folder containing ``compose.yaml``
-  without setting ``CV_DATA``. Open the private link printed in the terminal.
-* **Python desktop.** Run the commands below
-  using Python 3.11 or newer. Choose a dedicated demo directory. The
-  processing extra supplies FFmpeg for video decoding.
+Use Python 3.11 or newer in a fresh environment. These commands install
+the version of Cellpose used in the recording. You can run it on a CPU.
 
 .. code-block:: console
 
-   python -m pip install "cytotoxicvision[desktop,processing]==2.1.1"
+   python -m pip install "cytotoxicvision[desktop,cellpose]==2.1.1" "cellpose==4.0.9"
    cytotoxicvision studio --demo nk-demo
+
+If you use the :doc:`Mac launcher or Docker <docker>`, open the demo
+there and skip the commands above. The outlines can vary with the
+Cellpose version.
 
 In **Experiment**, open **Movie credits and licence**, then click
 **Download movies · 1.5 MB**. The app checks each MP4 against its expected
@@ -98,15 +88,14 @@ a **Red** channel for context. You can reuse the same demo directory.
 2. Choose eight frames
 ----------------------
 
-#. Click the **filename** ``CHP134.ome.tif``. The checkbox selects a movie
-   for batch processing. The filename changes the movie you see.
-#. Press **Play**. Return to frame 0 and find two touching targets in
-   the green band running from bottom left to top right. Pick an isolated
-   target and a dark patch of background for comparison.
-#. Click **Try target segmentation**. In **Process & segment**, check
-   that the layer is **Targets**, the channel is **Green excess** and
-   **Batch frames** reads ``0:8``. The app previews frame 0 with Otsu
-   thresholding.
+#. In **Experiment**, click **Process** beside ``CHP134.ome.tif``.
+   If you have already saved a run, click the filename and choose
+   **Process this field** to start a new one.
+#. In **Process & segment**, choose **Cellpose-SAM** and set the model
+   to ``cpsam``. The recording uses a CPU. Leave **Live preview** off
+   and the preprocessing list empty.
+#. Set **Batch frames** to ``0:8``. Name the layer ``Targets`` and
+   select **Green excess** as the **Source channel**.
 
 .. raw:: html
 
@@ -125,53 +114,49 @@ Change **Batch frames** in the app to change the actual run.
 
 .. _demo-compare:
 
-3. Compare the outlines
+3. Check the prediction
 -----------------------
 
-The preset maps the 1st and 99.8th intensity percentiles to 0 and 1 for
-each frame. This helps reveal faint outlines, but the display scale can
-change as targets lose fluorescence.
+Click **Test segmentation** on frame 0. The first run downloads the
+model weights and may take several minutes. When the outlines appear,
+look at the cluster near the top right. In the recording, four bright
+regions share one outline. Compare them with a single isolated target.
 
-#. Click **Compare thresholds**. Otsu, Yen, Li, ISODATA, Triangle and Mean
-   use the same processed pixels and cleanup settings. Click a thumbnail
-   for a larger preview. Use **Zoom** and drag to compare matching regions.
-#. Look for one orange outline per intact target. Hold preprocessing
-   fixed as you switch methods. Check whether a higher count comes from
-   separating neighbours or labelling more fragments.
-#. Under **Threshold rule**, try **Manual cutoff**. With **Live preview**
-   on, raise **Intensity cutoff** in small steps. Observe which outlines
-   shrink first. The value refers to the processed image. The separate
-   **Manual annotation** method starts with empty masks.
-#. Return to your preferred rule. Set **Frame** to 7 and inspect the same
-   regions again. Click **Test segmentation** if live preview is off.
+Click **Segment & edit masks**. Wait for the editor to open, then
+play the eight frames. Check whether the boundaries remain visible
+as the targets move. Return to frame 0 before editing.
 
 .. raw:: html
 
    <div class="cv-trouble" id="cv-troubleshooting">
      <strong>What do you see?</strong>
      <details><summary>A faint target has no outline</summary>
-       <p>Compare Li with Otsu on the same frame. With Manual cutoff, lower the cutoff slightly. Check the background before accepting extra outlines.</p></details>
+       <p>Check that you selected Green excess. Compare neighbouring frames before drawing a missing outline.</p></details>
      <details><summary>Two touching targets share one outline</summary>
-       <p>Try Watershed and reduce Peak distance in small steps. Check whether isolated targets now split in two. For a single error, use Split · pencil in the editor.</p></details>
+       <p>Use Split in the editor where you can see a boundary. If the boundary is unclear, flag the frame for review.</p></details>
      <details><summary>The background fills with specks</summary>
-       <p>Raise Minimum area and check the smallest intact target. For uneven illumination, try the <a href="#demo-local">local threshold exercise</a> below.</p></details>
+       <p>Check a dark region in the original movie. To compare another approach to uneven illumination, try the <a href="#demo-local">local threshold exercise</a>.</p></details>
      <details><summary>One target becomes several bright objects</summary>
        <p>Check adjacent frames in the original movie. K562 fragments can retain calcein. If you cannot tell what to label, leave the frame flagged for review.</p></details>
    </div>
 
-For neural segmentation, turn off **Live preview** first. Open **Models**
-and use **Test model** to check the installation. First use can download
-weights. See :doc:`processing` for the differences between the predictors.
+If Cellpose is unavailable, open **Models** and select **Test model**
+to check your installation. See :doc:`processing` for model settings.
 
 .. _demo-review:
 
-4. Correct a frame
-------------------
+4. Separate the four targets
+----------------------------
 
-Click **Segment & edit masks** once. The app creates a new run and opens
-the mask editor. If you already have a saved run, use **Mask editor →
-Edit masks** instead. Hold **Option** on Mac or **Alt** elsewhere
-to inspect the image without the overlay.
+#. Switch to orange contours. Pan to the cluster and zoom in. Hold
+   **Option** on Mac or **Alt** elsewhere to hide the masks and inspect
+   the image.
+#. Select the shared mask. Choose **Split** and draw from left to right
+   between the upper and lower pairs. Start and end outside the mask.
+#. Select the upper pair and draw a cut between the two targets. Repeat
+   for the lower pair. Check that you can select all four separately.
+   If your prediction already separates some targets, cut only the
+   remaining joins.
 
 .. list-table::
    :header-rows: 1
@@ -223,8 +208,8 @@ For a practice split by movie, follow the :doc:`training guide <learning>`.
 
 .. _demo-local:
 
-Practise local thresholding
----------------------------
+Optional exercise with local thresholds
+----------------------------------------
 
 Return to the first movie and choose **Try target segmentation** for
 a fresh preview. Keep percentile normalisation as the only step. Leave
