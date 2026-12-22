@@ -521,5 +521,3 @@ def make_server(store, port=0, runs=None):
                 self.send(400, {"error": str(exc)})
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
-
-
