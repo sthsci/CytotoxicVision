@@ -19,6 +19,7 @@ import numpy as np
 import tifffile
 
 from .common import atomic_json, digest, now, read_json, sha256
+from .preprocessing import Pipeline
 from .project import Dataset
 from .review import ReviewStore
 
@@ -49,6 +50,45 @@ def _write_csv(path, rows):
         writer = csv.writer(stream)
         writer.writerow(rows[0])
         writer.writerows([safe(value) for value in row.values()] for row in rows)
+
+
+def _inference_recipe(meta, mask_layer, processed):
+    """Recover the original channel and unfitted steps from a batch run."""
+    provenance = meta['provenance']
+    layers, z = provenance.get('layers'), provenance.get('z')
+    if (not isinstance(layers, list) or len(layers) != len(meta['mask_names'])
+            or not isinstance(layers[mask_layer], dict)):
+        return None
+    if z not in ('mean', 'max') and (type(z) is not int or z < 0):
+        return None
+    layer = layers[mask_layer]
+    name = meta['mask_names'][mask_layer]
+    channels = meta['channel_names']
+    mapped = meta['image_channels'][mask_layer]
+    source = layer.get('channel', layer.get('channel_name', 0))
+    if type(source) is int and 0 <= source < len(channels):
+        source = channels[source]
+    if not isinstance(source, str) or source not in channels:
+        return None
+    if layer.get('channel_name', source) != source or layer.get('name', name) != name:
+        return None
+    # Multiple layers can share a raw channel but have different processed pixels.
+    if channels[mapped] not in (source, f'{source} (input {mapped + 1})'):
+        return None
+    steps = layer.get('steps', []) if processed else []
+    scope = layer.get('scope', 'frame') if processed else 'frame'
+    if not isinstance(steps, list) or scope not in ('series', 'frame'):
+        return None
+    flags = provenance.get('processed')
+    if processed and isinstance(flags, list) and flags[mask_layer] != bool(steps):
+        return None
+    try:
+        steps = Pipeline(steps).steps
+    except (ValueError, TypeError):
+        return None
+    if scope == 'series' and sum(s['name'] in ('normalize', 'minmax') for s in steps) != 1:
+        return None
+    return dict(name=name, channel_name=source, scope=scope, steps=steps, z=z)
 
 
 def _snapshot(dataset, stage, records, mask_layer, processed, group_by):
@@ -100,6 +140,7 @@ def _snapshot(dataset, stage, records, mask_layer, processed, group_by):
                 pair[key] = filename
                 pair[key + '_sha256'] = sha256(stage / filename)
             records.append(pair)
+    return _inference_recipe(meta, mask_layer, processed)
 
 
 def _check_splits(records, group_by):
@@ -148,6 +189,8 @@ def training_dataset(projects, destination, *, group_by='donor', seed=42, mask_l
     processed : bool, optional
         Use processed pixels when true, raw when false. By default use the run's
         recorded choice, falling back to the processed array when available.
+        The manifest stores a shared inference recipe only when all contributing
+        projects agree on the mask, input channel, Z selection and preprocessing.
 
     Returns
     -------
@@ -158,11 +201,14 @@ def training_dataset(projects, destination, *, group_by='donor', seed=42, mask_l
         warnings.warn('Adjacent frames can leak between splits. Prefer donor or fov.', UserWarning,
                       stacklevel=2)
     destination = Path(destination).expanduser().absolute()
-    records = []
+    records, recipes = [], []
     with _output(destination) as stage:
         for project in projects:
             with closing(Dataset(project)) as dataset:
-                _snapshot(dataset, stage, records, mask_layer, processed, group_by)
+                before = len(records)
+                recipe = _snapshot(dataset, stage, records, mask_layer, processed, group_by)
+                if len(records) > before:
+                    recipes.append(recipe)
         groups = sorted({item['group'] for item in records})
         if len(groups) < 2:
             raise ValueError('Approve frames from at least two independent groups for training and validation')
@@ -182,7 +228,7 @@ def training_dataset(projects, destination, *, group_by='donor', seed=42, mask_l
         atomic_json(stage / 'manifest.json', {
             'created_utc': now(), 'group_by': group_by, 'mask_layer': mask_layer, 'seed': seed,
             'assignments': assignments, 'counts': {s: counts[s] for s in ('train', 'validation', 'test')},
-            'records': records,
+            'records': records, 'inference': recipes[0] if all(r == recipes[0] for r in recipes) else None,
         })
     return destination
 
@@ -287,8 +333,9 @@ def train_cellpose(dataset, *, base_model='cpsam', name='fine-tuned', epochs=100
     Returns
     -------
     dict
-        Weights path, parameters and per-epoch losses. Missing validation values
-        are null. The run also includes CSV, JSON, PNG and SVG exports.
+        Weights path, parameters, per-epoch losses and the shared inference
+        recipe if available. Missing validation values are null. The run also
+        includes CSV, JSON, PNG and SVG exports.
 
     Notes
     -----
@@ -355,7 +402,7 @@ def train_cellpose(dataset, *, base_model='cpsam', name='fine-tuned', epochs=100
                       cellpose_version=version('cellpose'), dataset_id=digest(manifest),
                       device=str(model.net.device), epochs=epochs, batch_size=batch_size,
                       learning_rate=learning_rate, weight_decay=weight_decay, normalize=normalize,
-                      save_every=save_every, history=history)
+                      save_every=save_every, history=history, inference=manifest.get('inference'))
         atomic_json(stage / 'history.json', report)
         _write_csv(stage / 'history.csv', history)
         _loss_plots(stage, history)

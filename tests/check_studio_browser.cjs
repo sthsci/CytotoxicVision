@@ -24,6 +24,13 @@ async function main() {
     await waitFor("#catalog tbody tr:nth-child(3)");
     assert.equal(await el("#catalog tbody tr").count(), 3);
     assert.match(await el("#details").textContent(), /Nuclei/);
+    await page.getByLabel("Filter by donor").selectOption("D02");
+    assert.equal(await el("#catalog tbody tr").count(), 1);
+    await page.getByLabel("Filter by donor").selectOption("");
+    await el("#engines").click();
+    await el("#modelList").getByRole("button", {name:"Test model"}).first().click();
+    await el("#modelDialog").getByText("Verified ✓").waitFor();
+    await el("#modelDialog").getByRole("button", {name:"Done"}).click();
     await el("#search").fill("D01");
     assert.equal(await el("#catalog tbody tr").count(), 1);
     await el("#search").fill("");
@@ -32,6 +39,14 @@ async function main() {
     await capture("catalogue");
 
     await el("#toProcess").click();
+    await el("#even").click();
+    await waitFor("#histograms canvas");
+    assert.equal(await el("#steps .step").count(), 2);
+    assert.equal(await el("#steps input[type=range]").first().inputValue(), "40");
+    await capture("illumination");
+    page.once("dialog", d=>d.accept());
+    await el("#resetSteps").click();
+    await waitFor("#histograms canvas");
     await el("#name").fill("Nuclei");
     await el("#operation").selectOption("normalize");
     await el("#add").click();
@@ -79,6 +94,24 @@ async function main() {
     for (const split of ["train", "validation", "test"])
       assert.equal(await el("#members").getByText(split, {exact: true}).count(), 1);
     await capture("dataset");
+    await el('[data-page="fields"]').click();
+    await el("#catalog .editLink").first().click();
+    await el('#canvas').waitFor();
+    assert.equal(await el('.tool-grid [data-tool="paint"]').count(), 1);
+    assert.equal(await el('.tool-grid [data-tool="split"]').count(), 1);
+    assert.equal(await el('.tool-grid [data-tool="merge"]').count(), 1);
+    await page.waitForFunction(() => document.querySelector("#message")?.textContent.startsWith("Ready."));
+    await capture("editor");
+    await el("#backStudio").click();
+    await waitFor("#review:not([hidden]) #runs tbody tr:nth-child(3)");
+    await el('[data-page="fields"]').click();
+    await el("#fieldActions").getByText("Annotate from scratch").click();
+    assert.equal(await el("#method").inputValue(), "manual");
+    await el("#runEdit").click();
+    await el("#backStudio").waitFor();
+    await page.waitForFunction(() => document.querySelector("#message")?.textContent.startsWith("Ready."));
+    await el("#backStudio").click();
+    await waitFor("#review:not([hidden]) #runs tbody tr:nth-child(4)");
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(artifacts, "studio-browser.json"), JSON.stringify({
       passed: true, fields: 3, frames: 6, approved: 3, browser_errors: errors

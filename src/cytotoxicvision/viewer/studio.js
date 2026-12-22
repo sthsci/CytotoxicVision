@@ -10,8 +10,12 @@ const txt = (id, value) => $(id).textContent = value;
 const label = key => key.replaceAll("_", " ").replace(/^./, x => x.toUpperCase());
 const fmt = x => x == null ? "—" : typeof x === "number" ? Number(x.toPrecision(5)) : x;
 const selected = new Set(), picked = new Set();
-let state, focus, busy = false, activeLayer = 0, layers = [], lastPreview, comparison, report, thumbnails = false;
+let state, focus, busy = false, activeLayer = 0, layers = [], lastPreview, comparison, report, thumbnails = true;
 let sort = "path", direction = 1;
+const methods={watershed:"Watershed",cellpose:"Cellpose-SAM",stardist:"StarDist",manual:"Manual annotation",import:"Import label TIFF"};
+const operationNames={normalize:"Percentile normalisation",illumination_correction:"Illumination correction",
+  equalize_adapthist:"Adaptive contrast (CLAHE)",rolling_ball:"Rolling-ball background",equalize_hist:"Histogram equalisation"};
+const groupFilters=new Map();
 const trainOptions = {base_model:"cpsam", epochs:100, learning_rate:0.00001, batch_size:1, weight_decay:0.1, save_every:10, device:"auto", normalize:true};
 
 async function post(action, data = {}) {
@@ -67,10 +71,10 @@ function check(set, value, change) {
 const ranges={gamma:[.1,4,.05],clip_limit:[.001,1,.001],sigma:[0,10,.05],radius:[1,100,1],
   flow_threshold:[0,1,.01],cellprob_threshold:[-6,6,.1],prob_thresh:[0,1,.01],nms_thresh:[0,1,.01],
   min_size:[1,500,1],min_distance:[1,50,1]};
-function parameters(parent, params) {
+function parameters(parent, params, operation) {
   parent.replaceChildren();
   for (const [key,value] of Object.entries(params)) {
-    const field=elt("label",label(key));
+    const field=elt("label",operation==="illumination_correction" && key==="sigma"?"Field width σ (px)":label(key));
     const input=elt(key==="device"?"select":"input");
     if (key==="device") options(input,["auto","cpu","cuda","mps"],value);
     else if(typeof value==="boolean"){
@@ -94,7 +98,7 @@ function parameters(parent, params) {
     if (key in ranges && input.type==="number") {
       const slider=elt("input");
       slider.type="range";slider.setAttribute("aria-label",label(key)+" slider");
-      [slider.min,slider.max,slider.step]=ranges[key];slider.value=value;
+      [slider.min,slider.max,slider.step]=operation==="illumination_correction"&&key==="sigma"?[1,250,1]:ranges[key];slider.value=value;
       slider.oninput=()=>{input.value=slider.value;input.oninput();};
       input.addEventListener("input",()=>{slider.value=input.value;});
       field.append(slider);
@@ -106,9 +110,11 @@ function parameters(parent, params) {
 async function job(action, payload) {
   if (busy) throw Error("A job is running.");
   busy=true;
+  document.querySelector("main").inert=true;
   const bar=document.querySelector("progress");
   bar.hidden=$("cancel").hidden=false; bar.removeAttribute("value");
-  message("Starting "+action+"…");
+  message(({check_model:"Testing the model on a synthetic image. First use can download weights…",
+    adopt:"Checking the model and training dataset…",run:"Preparing segmentation…", preview:"Preparing preview…"})[action] || "Starting "+action+"…");
   try {
     await post(action,payload);
     for (;;) {
@@ -126,13 +132,16 @@ async function job(action, payload) {
       await new Promise(done=>setTimeout(done,350));
     }
   } finally {
-    busy=false; bar.hidden=$("cancel").hidden=true;
+    busy=false; document.querySelector("main").inert=false; bar.hidden=$("cancel").hidden=true;
   }
 }
 $("cancel").onclick=safe(async()=>{await post("cancel");message("Stopping at the next safe boundary…");});
 window.addEventListener("beforeunload",e=>{if(busy){e.preventDefault();e.returnValue="";}});
 function show(page) {
+  if(busy) throw Error("Wait for the current operation or cancel it.");
+  if(!state) throw Error("The experiment is still loading.");
   if(page==="process"){
+    if(!selected.size && focus && !state.records.find(r=>r.id===focus)?.error){selected.add(focus);catalogue();}
     if(!selected.size) throw Error("Select one or more readable fields first.");
     const rows=state.records.filter(r=>selected.has(r.id));
     options($("field"),rows.map(r=>[r.id,fieldName(r)]));
@@ -141,13 +150,36 @@ function show(page) {
   }
   if(page==="train") assignments();
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);
-  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+  document.querySelectorAll("nav button").forEach(b=>{
+    b.classList.toggle("active",b.dataset.page===page);
+    if(b.dataset.page===page)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");
+  });
+  window.scrollTo(0,0);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=safe(()=>show(b.dataset.page)));
 for (const [id,page] of Object.entries({toProcess:"process",toTrain:"train",toCompare:"evaluate"}))
   $(id).onclick=safe(()=>show(page));
 
-function fieldName(r){return r.path+" · "+(Number(r.series||0)+1);}
+function fieldName(r){return r.path+(r.series?" · Series "+(Number(r.series)+1):"");}
+function variableFilters(){
+  const list=$("variables");list.replaceChildren();
+  const keys=new Set(state.records.flatMap(r=>Object.keys(r.groups)));
+  for(const k of groupFilters.keys())if(!keys.has(k))groupFilters.delete(k);
+  for(const key of keys){
+    const values=[...new Set(state.records.map(r=>r.groups[key]).filter(Boolean))].sort();
+    const select=elt("select");select.setAttribute("aria-label","Filter by "+key);
+    options(select,[["","All · "+label(key)],...values],groupFilters.get(key)||"");
+    if(!select.value)groupFilters.delete(key);
+    select.onchange=()=>{if(select.value)groupFilters.set(key,select.value);else groupFilters.delete(key);catalogue();};
+    list.append(select);
+  }
+}
+function openField(r,method){
+  selected.clear();selected.add(r.id);
+  $("field").replaceChildren(new Option(fieldName(r),r.id));catalogue();
+  show("process");
+  if(method){$("method").value=method;$("method").onchange();}
+}
 function status(r){
   const run=state.runs.find(x=>x.source_id===r.id);
   return r.error?"Errors":!run?"Unprocessed":run.approved===run.total?"Reviewed":"Segmented";
@@ -156,10 +188,14 @@ function visible() {
   const query=$("search").value.toLowerCase(), filter=$("filter").value;
   const key=r=>String(r.groups[sort]??r[sort]??"");
   return state.records.filter(r=>(filter==="All fields" || status(r)===filter) &&
+    [...groupFilters].every(([k,v])=>r.groups[k]===v) &&
     [r.path,...Object.values(r.groups)].join(" ").toLowerCase().includes(query))
     .sort((a,b)=>direction*key(a).localeCompare(key(b),undefined,{numeric:true}));
 }
-const count=()=>txt("total",selected.size+" selected / "+state.records.length);
+function count(){
+  txt("total",selected.size+" selected / "+state.records.length);
+  txt("toProcess",selected.size?"Process selection ("+selected.size+") →":"Process current field →");
+}
 function catalogue() {
   count();
   const groups=[...new Set(state.records.flatMap(r=>Object.keys(r.groups)))];
@@ -168,14 +204,16 @@ function catalogue() {
   const heading=key=>button(label(key)+(sort===key?(direction===1?" ↑":" ↓"):""),()=>{
     direction=sort===key?-direction:1;sort=key;catalogue();
   });
-  const body=table($("catalog"),["",heading("path"),...groups.map(heading),"T × C × Z","Y × X","Status"],
+  const body=table($("catalog"),["",heading("path"),...groups.map(heading),"T × C × Z","Status",""],
     rows.map(r=>{
       const box=check(selected,r.id,count);box.disabled=!!r.error;
       const name=button(fieldName(r),()=>details(r),"link");name.title=r.path;
       if(thumbnails&&!r.error){
         const c=elt("canvas");name.prepend(c,elt("br"));observe.observe(c);c.dataset.id=r.id;
       }
-      return [box,name,...groups.map(k=>r.groups[k]),r.shape.slice(0,3).join(" × "),r.shape.slice(3).join(" × "),elt("span",status(r),"badge "+status(r))];
+      const latest=state.runs.find(run=>run.source_id===r.id);
+      const action=latest?button("Edit masks",()=>openEditor(latest.name),"editLink"):r.error?button("Details",()=>details(r)):button("Process",()=>openField(r));
+      return [box,name,...groups.map(k=>r.groups[k]),r.shape.slice(0,3).join(" × "),elt("span",status(r),"badge "+status(r)),action];
     }));
   [...body.rows].forEach((tr,i)=>tr.classList.toggle("selected",focus===rows[i].id));
   if(!rows.length) $("catalog").append(elt("p","No matching files. Check the filter, folder and import settings."));
@@ -193,11 +231,17 @@ function groupRow(name="",value="") {
   row.append(k,v,button("×",()=>row.remove()));$("groupEditor").append(row);
 }
 function details(r){
-  focus=r?.id; $("details").replaceChildren(); $("groupEditor").replaceChildren();
+  focus=r?.id; $("details").replaceChildren(); $("fieldActions").replaceChildren(); $("groupEditor").replaceChildren();
   txt("meta",r?JSON.stringify(r,null,2):"");
-  if(!r) return;
+  if(!r){$("details").append(elt("p","No acquisitions found. Check the folder and rescan in Import settings."));return;}
   $("details").append(elt("strong",fieldName(r)),elt("p",r.error || r.channels.join(" · ")));
-  if(!r.error) {const c=elt("canvas");$("details").append(c);thumb(c,r.id);}
+  if(!r.error) {
+    const c=elt("canvas");$("details").append(c,elt("p",r.shape[4]+" × "+r.shape[3]+" px · "+r.shape[0]+" frames · "+r.dtype));thumb(c,r.id);
+    const latest=state.runs.find(run=>run.source_id===r.id);
+    if(latest)$("fieldActions").append(button("Open mask editor",()=>openEditor(latest.name),"primary"));
+    $("fieldActions").append(button("Process this field",()=>openField(r),latest?"":"primary"),
+      button("Annotate from scratch",()=>openField(r,"manual")),button("Import existing masks",()=>openField(r,"import")));
+  }
   Object.entries(r.groups).forEach(([k,v])=>groupRow(k,v));
   catalogue();
 }
@@ -241,11 +285,57 @@ function fieldChanged(){
   options($("z"),planes);
   if(!layers.length) newLayer();else layerEditor();
 }
+function modelStatus(){
+  const list=$("modelList");list.replaceChildren();
+  const missing=[];
+  for(const [key,b] of Object.entries(state.backends)){
+    const row=elt("div",null,"modelRow");
+    const detail=elt("div");
+    detail.append(elt("strong",methods[key]),elt("p",b.available?"Installed · "+b.version+" "+b.models.join(", "):"Unavailable in this installation"));
+    row.append(detail);
+    if(b.available){
+      const checked=state.verified?.includes(key);
+      const test=button(checked?"Verified ✓":"Test model",async()=>{
+        $("modelDialog").close();
+        await job("check_model",{method:key});
+        await refresh();
+        message(methods[key]+" completed a test prediction.");
+        $("modelDialog").showModal();
+      });
+      test.type="button";row.append(test);
+    } else missing.push(methods[key]);
+    list.append(row);
+  }
+  txt("setup",missing.length?"For "+missing.join(" and ")+", open the Docker edition. Your data and corrections stay local.":"");
+  txt("engines",missing.length?"Models · "+(3-missing.length)+"/3":"Models");
+  for(const id of ["trainButton","evaluateButton"])$(id).disabled=!state.backends.cellpose.available;
+  txt("trainingAdvice",state.backends.cellpose.available?"":"Use the Docker edition for Cellpose-SAM. You can still curate training examples here.");
+}
+$("engines").onclick=()=>$("modelDialog").showModal();
+function maskOptions(){
+  const source=state.records.find(r=>r.id===$("maskFile").value);
+  options($("maskChannel"),source?.channels.map((name,i)=>[i,name])||[],layer().params.channel??0);
+  layer().params={source:source?.id,channel:Number($("maskChannel").value)};
+  invalidate();
+}
+$("maskFile").onchange=maskOptions;
+$("maskChannel").onchange=()=>{layer().params.channel=Number($("maskChannel").value);invalidate();};
 function methodEditor(){
   const m=layer().method, info=state.backends[m];
   $("method").value=m;
-  parameters($("params"),layer().params);
-  txt("advice",!info?"Creates empty masks for manual annotation.":!info.available?
+  parameters($("params"),m==="import"?{}:layer().params);
+  $("maskInput").hidden=m!=="import";
+  if(m==="import"){
+    const candidates=state.records.filter(r=>r.id!==field().id&&!r.error&&/\.tiff?$/i.test(r.path));
+    options($("maskFile"),[["","Choose a label TIFF"],...candidates.map(r=>[r.id,fieldName(r)])],layer().params.source||"");
+    maskOptions();
+  }
+  const missing=layers.find(l=>state.backends[l.method]?.available===false);
+  $("runEdit").disabled=$("run").disabled=!!missing;
+  $("predict").disabled=info?.available===false;
+  txt("predict",m==="import"?"Preview masks":m==="manual"?"Preview layer":"Test segmentation");
+  txt("runEdit",m==="manual"?"Create & edit masks →":m==="import"?"Import & edit masks →":"Segment & edit masks →");
+  txt("advice",missing?methods[missing.method]+" unavailable. Open Models for details.":m==="import"?"Select one acquisition at a time.":!info?"Creates empty masks for manual annotation.":!info.available?
     "Install cytotoxicvision["+info.extra+"] in this Python environment.":m==="watershed"?"Threshold accepts otsu or an intensity value.":"Use a built-in model or a trusted weights path.");
 }
 function layerEditor(){
@@ -258,6 +348,7 @@ function layerEditor(){
     $("layers").append(row);
   });
   const current=layer();
+  txt("stepAdvice",current.steps.some(s=>s.name==="illumination_correction")?"Use a field width larger than a cell. Clipped highlights cannot be recovered.":current.steps.length?"Steps run from top to bottom. Raw data is preserved.":"Choose a recipe or add an operation below.");
   $("name").value=current.name; $("scope").value=current.scope;
   options($("channel"),field().channels.map((c,i)=>[i,c]),current.channel);
   if(!field().channels[current.channel]) $("channel").selectedIndex=-1;
@@ -267,12 +358,22 @@ function layerEditor(){
     const move=offset=>{const target=i+offset;if(target>=0&&target<current.steps.length){
       current.steps.splice(i,1);current.steps.splice(target,0,step);layerEditor();
     }};
-    row.append(elt("span",label(step.name)),button("↑",()=>move(-1)),button("↓",()=>move(1)),button("×",()=>{current.steps.splice(i,1);layerEditor();}));
-    parameters(args,step.params);panel.append(row,args);$("steps").append(panel);
+    row.append(elt("span",operationNames[step.name]||label(step.name)),button("↑",()=>move(-1)),button("↓",()=>move(1)),button("×",()=>{current.steps.splice(i,1);layerEditor();}));
+    parameters(args,step.params,step.name);panel.append(row,args);$("steps").append(panel);
   });
   methodEditor();
 }
 $("field").onchange=fieldChanged;
+for(const [id,names] of Object.entries({
+  even:["illumination_correction","normalize"],adaptive:["normalize","equalize_adapthist"],
+  smooth:["normalize","gaussian"],resetSteps:[]
+})){
+  $(id).onclick=safe(async()=>{
+    if(layer().steps.length && !confirm("Replace the current layer’s preprocessing steps? Saved presets and runs will remain unchanged."))return;
+    layer().steps=names.map(name=>({name,params:structuredClone(state.operations[name])}));
+    layerEditor();await preview(false);
+  });
+}
 $("addLayer").onclick=newLayer;
 $("add").onclick=()=>{const name=$("operation").value;layer().steps.push({name,params:structuredClone(state.operations[name])});layerEditor();};
 $("channel").onchange=()=>{layer().channel=Number($("channel").value);invalidate();};
@@ -300,16 +401,22 @@ function selection(){
   }
   return {frames,z:isNaN(Number(z))?z:Number(z)};
 }
-for(const id of ["preview","predict"]) $(id).onclick=safe(async()=>{
+async function preview(predict){
   invalidate();
-  const data=await job("preview",{id:field().id,layer:layer(),frame:Number($("frame").value),predict:id==="predict",...selection()});
+  const data=await job("preview",{id:field().id,layer:layer(),frame:Number($("frame").value),predict,...selection()});
   lastPreview=data;previewImages();
-});
-$("run").onclick=safe(async()=>{
+}
+$("preview").onclick=safe(()=>preview(false));
+$("predict").onclick=safe(()=>preview(true));
+async function runSelected(edit){
+  if(layers.some(l=>l.method==="import")&&selected.size!==1)throw Error("Select one image acquisition to pair with the label TIFF.");
   const configured=layers.map(l=>({...l,channel_name:field().channels[l.channel]}));
   const names=await job("run",{ids:[...selected],layers:configured,...selection()});
   await refresh();picked.clear();names.forEach(name=>picked.add(name));runs();show("review");
-});
+  if(edit && names.length)await openEditor(names[0]);
+}
+$("run").onclick=safe(()=>runSelected(false));
+$("runEdit").onclick=safe(()=>runSelected(true));
 $("contours").onchange=previewImages;
 
 const colors=["#0e7490","#df6736","#7462c8","#0e9679"];
@@ -411,17 +518,41 @@ async function qc(name){
   const box=elt("div",null,"scroll");panel.append(box);grid(box,rows);
   panel.scrollIntoView({behavior:"smooth"});
 }
-function runs() {
-  table($("runs"),["","Field","Model","Layers","Approved","Created",""],state.runs.map(r=>{
-    const controls=elt("div",null,"row");
-    controls.append(button("Quality",()=>qc(r.name)),button("Edit masks",async()=>{
-      if(busy)throw Error("Wait until processing is complete.");
-      sessionStorage.setItem("reviewState",JSON.stringify({selected:[...selected],picked:[...picked],layers,activeLayer}));
-      location.href=(await post("edit",{name:r.name})).url+"#studio";
-    },"primary"));
-    return [check(picked,r.name,assignments),r.source_path,r.model,r.layers.join(", "),r.approved+" / "+r.total,new Date(r.created).toLocaleString(),controls];
+async function openEditor(name,action="edit"){
+  if(busy)throw Error("Wait until processing is complete.");
+  const destination=await post(action,{name});
+  const controls=Object.fromEntries(["field","frame","frames","z","search","filter","groupBy","seed"].map(id=>[id,$(id).value]));
+  sessionStorage.setItem("reviewState",JSON.stringify({
+    workspace:state.workspace,selected:[...selected],picked:[...picked],layers,activeLayer,
+    focus,controls,filters:[...groupFilters]
   }));
-  if(!state.runs.length)$("runs").append(elt("p","Run a segmentation or choose manual masks under Process to begin."));
+  location.href=destination.url+"#studio";
+}
+$("approvedRuns").onclick=()=>{
+  picked.clear();
+  const seen=new Set();
+  for(const r of state.runs){
+    if(r.approved && !seen.has(r.source_id)){
+      picked.add(r.name);seen.add(r.source_id);
+    }
+  }
+  runs();message(picked.size+" fields selected. Check the chosen runs and mask layer before training.");
+};
+function runs() {
+  txt("reviewCount",state.runs.length||"");
+  const older=state.projects||[];
+  $("oldProjects").hidden=!older.length;
+  $("oldProjects").replaceChildren(elt("h2","Existing editor projects"),...older.map(name=>button(name,()=>openEditor(name,"open_project"))));
+  table($("runs"),["","Field","Method","Layers","Approved","Created",""],state.runs.map(r=>{
+    const controls=elt("div",null,"row");
+    controls.append(button("Quality",()=>qc(r.name)),button("Edit masks",()=>openEditor(r.name),"primary"));
+    return [check(picked,r.name,assignments),r.source_path||r.name,methods[r.model]||r.model,r.layers.join(", "),r.approved+" / "+r.total,new Date(r.created).toLocaleString(),controls];
+  }));
+  if(!state.runs.length){
+    $("runs").replaceChildren(elt("h2","Start a mask project"),
+      elt("p","Select a field in Experiment. You can segment it, annotate it from scratch or pair it with a TIFF of existing labels."),
+      button("Choose a field",()=>show("fields"),"primary"));
+  }
   assignments();
 }
 function assignments(){
@@ -429,6 +560,8 @@ function assignments(){
   const common=(rows[0]?.layers || []).flatMap((name,i)=>rows.every(r=>r.layers[i]===name)?[[i,name]]:[]);
   options($("layerIndex"),common);
   txt("approved",rows.length+" selected runs · "+rows.reduce((n,r)=>n+r.approved,0)+" approved across all layers.");
+  $("toTrain").disabled=!rows.length;
+  $("curate").disabled=!common.length || !rows.some(r=>r.approved);
   $("assignments").replaceChildren();
   if(key==="frame")$("assignments").append(elt("p","Adjacent frames may leak across splits. Use donor or fov instead."));
   const groups=new Set(rows.map(r=>key==="fov"?r.source_id:key==="file"?r.source_path:r.groups?.[key]).filter(Boolean));
@@ -451,6 +584,7 @@ async function membership(){
   const dataset=$("dataset").value;
   const row=state.datasets.find(d=>d.name===dataset);
   options($("past"),row?.models||[]);
+  $("trainApply").disabled=$("showHistory").disabled=!row?.models.length;
   txt("counts","");txt("members","");txt("saved","");historyPlots([]);
   if(row){
     grid($("counts"),[row.counts]);
@@ -460,6 +594,8 @@ async function membership(){
 }
 function modelLists(){
   const d=state.datasets.find(d=>d.name===$("evalData").value);
+  $("remaining").disabled=$("adopt").disabled=!d?.models.length;
+  $("showReport").disabled=!d?.reports.length;
   options($("evalModel"),d?.models||[]);options($("reports"),d?.reports||[]);
   for(const key of ["metrics","comparison","byGroup","example"])$(key).replaceChildren();
   report=comparison=null;
@@ -515,12 +651,37 @@ $("evaluateButton").onclick=safe(async()=>{
   await job("evaluate",{dataset,model,base:$("base").value,device:$("device").value,report:name});
   await refresh();$("reports").value=name;await getReport();
 });
-$("adopt").onclick=safe(async()=>{
-  const data=await post("history",{dataset:$("evalData").value,model:$("evalModel").value});
-  if(report && report.models.tuned!==data.weights)throw Error("Choose the model shown in this comparison or clear the report.");
-  show("process");$("method").value="cellpose";$("method").onchange();layer().params.model=data.weights;
-  layer().params.normalize=data.normalize;methodEditor();message("Tuned weights selected. Check the input channel and recipe before running.");
-});
+async function applyModel(remaining,fromTrain=false){
+  const dataset=$(fromTrain?"dataset":"evalData").value,model=$(fromTrain?"past":"evalModel").value;
+  if(!model)throw Error("Choose a completed model first.");
+  const data=await job("adopt",{dataset,model});
+  if(!fromTrain && report && report.models.tuned!==data.weights)throw Error("Choose the model shown in this comparison or clear the report.");
+  const recipe=data.inference;
+  if(!recipe && remaining)throw Error("No shared training recipe. Select fields and set the input channel and preprocessing in Process before applying this model.");
+  const maskInputs=new Set(state.runs.flatMap(r=>r.mask_inputs||[]));
+  const candidates=state.records.filter(r=>remaining?status(r)==="Unprocessed"&&!maskInputs.has(r.id):selected.has(r.id)&&!r.error);
+  if(!candidates.length)throw Error(remaining?"No unprocessed fields remain. Select fields explicitly to create another run.":"Select fields in Experiment first.");
+  if(recipe){
+    const channel=candidates[0].channels.indexOf(recipe.channel_name);
+    if(channel<0||candidates.some(r=>r.channels[channel]!==recipe.channel_name ||
+         (typeof recipe.z==="number"?r.shape[2]<=recipe.z:r.shape[2]===1))){
+      throw Error("The fields do not share the training channel and Z layout. Select compatible fields and choose Use tuned model on selection.");
+    }
+    if(layers.length&&!confirm("Restore the training channel and recipe for "+candidates.length+" fields? This replaces the unsaved Process settings. Saved runs are preserved."))return;
+    layers=[{name:recipe.name,channel,scope:recipe.scope,steps:recipe.steps,method:"cellpose",params:{}}];
+    activeLayer=0;$("frames").value="";$("frame").value=0;
+  }else if(!confirm("No shared recipe is stored. Use the current Process settings and check them before running?"))return;
+  selected.clear();candidates.forEach(r=>selected.add(r.id));catalogue();
+  show("process");
+  if(recipe)$("z").value=String(recipe.z);
+  layer().method="cellpose";
+  layer().params={...state.methods.cellpose,model:data.weights,normalize:data.normalize};
+  layerEditor();
+  message(model+" selected for "+selected.size+" fields. Check the preview, then run to create new masks.");
+}
+$("adopt").onclick=safe(()=>applyModel(false));
+$("remaining").onclick=safe(()=>applyModel(true));
+$("trainApply").onclick=safe(()=>applyModel(true,true));
 
 async function refresh(){
   state=await post("catalogue");
@@ -528,14 +689,18 @@ async function refresh(){
   txt("source",state.root.split(/[\\/]/).at(-1));txt("folder",state.root+"   ·   Output in "+state.workspace);
   $("levels").value=state.levels.join(", ");$("sequence").checked=state.sequences;
   $("axes").value=typeof state.axes==="string"?state.axes:"";
-  options($("operation"),Object.keys(state.operations).map(s=>[s,label(s)]));
-  options($("method"),[["watershed","Watershed"],["cellpose","Cellpose"],["stardist","StarDist"],["manual","Manual / empty"]]);
+  options($("operation"),Object.keys(state.operations).map(s=>[s,operationNames[s]||label(s)]));
+  options($("method"),Object.entries(methods).map(([key,name])=>[key,name+(state.backends[key]?.available===false?" · unavailable":"")]));
+  modelStatus();variableFilters();
+  $("thumbs").classList.toggle("active",thumbnails);
   options($("preset"),state.recipes.length?state.recipes:[["","No saved presets"]]);
   options($("dataset"),state.datasets.map(d=>d.name));options($("evalData"),state.datasets.map(d=>d.name));
   $("groups").replaceChildren(...[...new Set(["fov","file",...state.records.flatMap(r=>Object.keys(r.groups))])].map(k=>new Option(k,k)));
   $("backends").replaceChildren(...Object.entries(state.backends).map(([name,b])=>elt("p",label(name)+" · "+(b.available?b.version:"Install ["+b.extra+"]")+" "+b.models.join(", "))));
   parameters($("trainParams"),trainOptions);
-  catalogue();details(state.records.find(r=>r.id===focus)||state.records[0]);runs();modelLists();await membership();
+  for(const name of picked)if(!state.runs.some(r=>r.name===name))picked.delete(name);
+  details(state.records.find(r=>r.id===focus)||state.records[0]);if(!state.records.length)catalogue();
+  runs();modelLists();await membership();
   message("Ready · "+state.records.length+" fields · "+state.runs.length+" saved runs");
 }
 $("refresh").onclick=safe(refresh);
@@ -546,7 +711,17 @@ window.addEventListener("pageshow",safe(async()=>{
     saved.selected.forEach(x=>selected.add(x));saved.picked.forEach(x=>picked.add(x));
     layers=saved.layers;activeLayer=saved.activeLayer;
     sessionStorage.removeItem("reviewState");
-    $("seed").value="42";$("groupBy").value="donor";
+    focus=saved.focus;
+    for(const [key,value] of saved.filters||[])groupFilters.set(key,value);
+    for(const [key,value] of Object.entries(saved.controls||{}))if($(key))$(key).value=value;
   }
-  await refresh();show(saved?"review":"fields");
+  await refresh();
+  if(saved?.workspace===state.workspace){
+    options($("field"),state.records.filter(r=>selected.has(r.id)).map(r=>[r.id,fieldName(r)]),saved.controls?.field);
+    if(field() && layers.length){
+      fieldChanged();
+      for(const id of ["frame","z"])if(saved.controls?.[id]!=null)$(id).value=saved.controls[id];
+    }
+    show("review");
+  } else show("fields");
 }));

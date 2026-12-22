@@ -3,32 +3,39 @@
 <meta name="token" content="__STUDIO_TOKEN__"><title>CytotoxicVision · Experiments</title>
 <link rel="icon" href="/icon.png"><link rel="stylesheet" href="/studio.css"><script src="/studio.js" defer></script></head>
 <body>
-<header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">2.0</span>
-<nav id="nav"><button data-page="fields">Experiment</button><button data-page="process">Process</button><button data-page="review">Review</button><button data-page="train">Train</button><button data-page="evaluate">Compare</button></nav>
-<span id="source"></span><button id="refresh">Refresh</button></header>
+<header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">2.1 dev</span>
+<nav id="nav" aria-label="Workflow">
+<button data-page="fields">Experiment</button><button data-page="process">Process &amp; segment</button>
+<button data-page="review">Mask editor <span id="reviewCount"></span></button>
+<button data-page="train">Train</button><button data-page="evaluate">Compare &amp; apply</button></nav>
+<span id="source"></span><button id="engines">Models</button><button id="refresh">Refresh</button></header>
 <div id="feedback" role="status"><span id="message">Opening experiment…</span><progress hidden></progress><button hidden id="cancel">Cancel</button></div>
 <main>
 <section id="fields">
 <div class="heading"><div><h1>Experiment</h1><p id="folder"></p></div>
-<button id="duplicates">Check duplicates</button><button id="settings">Import settings</button><button class="primary" id="toProcess">Process selection</button></div>
+<button id="duplicates">Check duplicates</button><button id="settings">Import settings</button><button class="primary" id="toProcess">Process selection →</button></div>
 <div class="split">
 <article>
 <div class="row"><input id="search" type="search" placeholder="Search files or groups" aria-label="Search fields"><select id="filter" aria-label="Status"><option>All fields</option><option>Unprocessed</option><option>Segmented</option><option>Reviewed</option><option>Errors</option></select>
 <button id="selectVisible">Select visible</button><button id="clear">Clear</button><button id="thumbs">Thumbnails</button><span id="total"></span></div>
+<div id="variables" class="row"></div>
 <div id="catalog" class="scroll"></div>
 </article>
-<aside><h2>Field details</h2><div id="details"></div>
-<div id="groupEditor"></div><div class="row"><button id="addGroup">+ Variable</button><button id="saveGroups">Save groups</button></div>
+<aside><h2>Current field</h2><div id="details"></div>
+<div id="fieldActions"></div>
+<details><summary>Experimental groups</summary>
+<div id="groupEditor"></div><div class="row"><button id="addGroup">+ Variable</button><button id="saveGroups">Save groups</button></div></details>
 <details><summary>Acquisition metadata</summary><pre id="meta"></pre></details>
 <details><summary>Transfer groups by CSV</summary><p>Use a file in the analysis workspace. Export a new file, edit the group columns, then import.</p>
 <label>Filename<input id="csv" value="groups.csv"></label><div class="row"><button id="exportCsv">Export</button><button id="importCsv">Import</button></div></details>
 </aside></div></section>
 <section id="process" hidden>
-<div class="heading"><div><h1>Process images</h1><p id="selection"></p></div>
+<div class="heading"><div><h1>Process &amp; segment</h1><p id="selection"></p></div>
 <select id="preset" aria-label="Preset"></select><button id="load">Load</button><button id="save">Save preset</button>
-<button class="primary" id="run">Run selection</button></div>
+<button id="run">Run selection</button>
+<button class="primary" id="runEdit">Segment &amp; edit masks →</button></div>
 <div class="layout">
-<aside><h2>Input</h2><label>Preview field<select id="field"></select></label>
+<aside><h2>1 · Input</h2><label>Preview field<select id="field"></select></label>
 <label>Frame <output id="frameValue"></output><input id="frame" type="range" min="0" value="0"></label>
 <label>Batch frames<input id="frames" placeholder="All, or 0:50:2"></label><small>Start : stop : step, excluding stop. Indices start at 0.</small>
 <label>Z plane or projection<select id="z"></select></label>
@@ -40,17 +47,24 @@
 <div class="row"><button id="preview">Preview images</button><button id="predict" class="primary">Test segmentation</button>
 <label class="inline"><input id="contours" type="checkbox" checked> Contours</label></div>
 <div class="images" id="images"></div>
+<div class="row previewTools"><label class="inline">Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label><small>Drag to pan both views. Each view has its own display range.</small></div>
 <div id="stats"></div><div id="histograms" class="pair"></div>
-<div class="row"><label class="inline">Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label><small>Drag to pan both images. Each display spans its own intensity range.</small></div>
+
 </article>
-<aside><h2>Preprocessing</h2><div id="steps"></div>
+<aside><h2>2 · Preprocessing</h2>
+<div id="quickSteps" class="buttons"><button id="even">Even illumination</button><button id="adaptive">Local contrast</button><button id="smooth">Denoise</button><button id="resetSteps">Reset</button></div>
+<small id="stepAdvice">Add a recipe above or choose individual operations below.</small>
+<div id="steps"></div>
 <div class="row"><select id="operation" aria-label="Operation"></select><button id="add">+ Add</button></div>
-<hr><h2>Segmentation</h2><label>Method<select id="method"></select></label><div id="params"></div>
+<hr><h2>3 · Segmentation</h2><label>Method<select id="method"></select></label><div id="params"></div>
+<div id="maskInput" hidden><label>Label TIFF<select id="maskFile"></select></label><label>Label channel<select id="maskChannel"></select></label>
+<small>Pair one movie with matching integer labels. Background is 0. Check the overlay for alignment before saving.</small></div>
 <small id="advice"></small><details><summary>Model and image guidance</summary><p>Choose StarDist fluorescence for stained nuclei. Watershed separates bright regions using local peaks. For Cellpose, enter a supported model name or a trusted local weights path. Pretrained models may download on first use. Disable model normalisation to preserve a calibrated input scale.</p></details></aside>
 </div></section>
 <section id="review" hidden>
-<div class="heading"><div><h1>Review masks</h1><p>Each run preserves its starting labels. Save a status of Correct or Corrected for each approved frame and layer.</p></div>
-<button id="toTrain" class="primary">Use selected runs</button></div>
+<div class="heading"><div><h1>Mask editor</h1><p>Open a field to paint, split or merge cells. Mark each reviewed layer Correct or Corrected and save.</p></div>
+<button id="approvedRuns">Select reviewed fields</button><button id="toTrain" class="primary">Use selected runs →</button></div>
+<article id="oldProjects" hidden></article>
 <article id="runs" class="scroll"></article><article id="quality" hidden></article>
 </section>
 <section id="train" hidden>
@@ -67,7 +81,8 @@
 <details><summary>Dataset membership</summary><div id="members" class="scroll"></div></details></article>
 <aside><h2>2 · Train</h2><label>Dataset<select id="dataset"></select></label>
 <label>New model name<input id="modelName" value="tuned-01"></label><div id="trainParams"></div>
-<button class="primary" id="trainButton">Start training</button></aside></div>
+<button class="primary" id="trainButton">Start training</button>
+<p id="trainingAdvice"></p><button id="trainApply">Apply completed model to remaining fields</button></aside></div>
 </section>
 <section id="evaluate" hidden><div class="heading"><div><h1>Compare models</h1><p>Both models use the same held-out images. Keep the test set independent of model selection.</p></div><button class="primary" id="evaluateButton">Evaluate test split</button></div>
 <div class="split reversed"><aside><label>Dataset<select id="evalData"></select></label><label>Tuned model<select id="evalModel"></select></label>
@@ -76,10 +91,14 @@
 <hr><label>Saved comparison<select id="reports"></select></label><button id="showReport">Open report</button>
 <label>Test image<select id="example"></select></label><label class="inline"><input type="checkbox" id="errors"> Show errors</label>
 <label>Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label>
-<div id="legend"></div><button id="adopt">Use tuned model in Process</button></aside>
+<div id="legend"></div><button id="adopt">Use tuned model on selection</button>
+<button id="remaining" class="primary">Apply to remaining fields →</button><small>Review the restored settings before running. Each run creates a new mask project.</small></aside>
 <article><div id="metrics" class="scroll"></div><div id="comparison" class="images"></div><details><summary>By group</summary><div id="byGroup" class="scroll"></div></details></article>
 </div></section>
 </main>
+<dialog id="modelDialog"><form method="dialog"><h2>Segmentation models</h2>
+<div id="modelList"></div><p>Installed packages can still require a weights download on first use. Test segmentation on one frame before running a batch.</p>
+<p id="setup"></p><button class="primary">Done</button></form></dialog>
 <dialog id="config"><form method="dialog"><h2>Import settings</h2>
 <p>Assign folder levels from outermost to innermost. Rescan to discover new data.</p>
 <label>Group names, separated by commas<input id="levels" placeholder="donor, condition"></label>

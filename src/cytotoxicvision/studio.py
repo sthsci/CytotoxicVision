@@ -18,7 +18,7 @@ from .experiment import open_experiment
 from .project import Dataset
 from .preprocessing import OPERATIONS
 from .review import ReviewRuns, ReviewStore, _local_server, _ReviewHandler, encoded
-from .segmentation import SEGMENTERS, backend_info, objects, quality
+from .segmentation import SEGMENTERS, backend_info, objects, quality, segment
 from .workflow import preview, run_batch
 
 
@@ -75,6 +75,14 @@ def _history(model):
     return report
 
 
+def _verified_model(dataset, name):
+    history = _history(_child(_child(dataset, "models"), name))
+    if (history["dataset_id"] != digest(read_json(dataset / "manifest.json"))
+            or sha256(history["weights"]) != history["weights_sha256"]):
+        raise ValueError("Model or dataset has changed since training")
+    return history
+
+
 class _Studio:
     def __init__(self, experiment):
         self.exp = experiment
@@ -84,6 +92,7 @@ class _Studio:
         self.training = _child(self.workspace, "training")
         self.recipes = _child(self.workspace, "recipes")
         self.editors = {}
+        self.verified = set()
         self.job = {}
         self.cancel = threading.Event()
         self.lock = threading.Lock()
@@ -92,7 +101,10 @@ class _Studio:
         runs = []
         for p in _entries(self.projects, "project.json"):
             m = read_json(p / "project.json")
+            mask_inputs = [s["params"]["source"] for s in m["provenance"].get("layers", [])
+                           if s.get("method") == "import"]
             runs.append(dict(name=p.name, created=m["created_utc"], layers=m["mask_names"],
+                             mask_inputs=mask_inputs,
                              total=m["mask_shape"][0]*m["mask_shape"][1], approved=_approved(p),
                              **{k: m["provenance"].get(k) for k in ("source_id", "source_path", "groups", "model")}))
         datasets = []
@@ -102,7 +114,7 @@ class _Studio:
             datasets.append(dict(name=p.name, counts=read_json(p / "manifest.json")["counts"],
                                  models=models, reports=reports))
         return dict(root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
-                    operations=OPERATIONS, methods=SEGMENTERS, backends=backend_info(),
+                    operations=OPERATIONS, methods=SEGMENTERS, backends=backend_info(), verified=sorted(self.verified),
                     runs=sorted(runs, key=lambda r: r["created"], reverse=True), datasets=datasets,
                     projects=[p.name for p in _entries(self.standalone, "project.json")],
                     recipes=[p.stem for p in self.recipes.glob("*.json")])
@@ -124,6 +136,17 @@ class _Studio:
             if "train_loss" in event:
                 self.job["history"] = [*self.job["history"], event]
 
+        if action == "check_model":
+            method = data["method"]
+            if method not in SEGMENTERS:
+                raise ValueError("Choose a built-in segmentation method")
+            y, x = np.ogrid[:128, :128]
+            image = np.exp(-((y - 64)**2 + (x - 64)**2) / 250).astype("float32")
+            labels = segment(image, method=method)
+            if labels.shape != image.shape:
+                raise ValueError("Model returned the wrong image dimensions")
+            self.verified.add(method)
+            return method
         if action in ("preview", "run"):
             params = dict(z=data["z"], frames=data.get("frames"), progress=progress)
             if action == "run":
@@ -133,7 +156,7 @@ class _Studio:
                                   predict=data["predict"], **params)
             out = dict(raw=_plane(a), processed=_plane(b), masks=_plane(masks, True))
             if data["predict"]:
-                out.update(stats=quality(masks), objects=objects(masks) if masks.any() else [])
+                out.update(stats=quality(masks), objects=objects(masks) if masks.any() and backend_info()["watershed"]["available"] else [])
             return out
         dataset = _child(self.training, data["dataset"])
         if action == "curate":
@@ -141,15 +164,15 @@ class _Studio:
                              mask_layer=data["layer"], group_by=data["group"], seed=data["seed"],
                              assignments=data.get("assignments"))
             return read_json(dataset / "manifest.json")["counts"]
+        if action == "adopt":
+            return _verified_model(dataset, data["model"])
         model = _child(_child(dataset, "models"), data["model"])
         if action == "train":
             result = train_cellpose(dataset, name=model.name, destination=model, progress=progress, **data["options"])
             return result
         if action == "evaluate":
-            history = _history(model)
+            history = _verified_model(dataset, model.name)
             weights = history["weights"]
-            if sha256(weights) != history["weights_sha256"] or history["dataset_id"] != digest(read_json(dataset / "manifest.json")):
-                raise ValueError("Model or dataset has changed since training")
             target = _child(_child(dataset, "evaluation"), data["report"])
             target.parent.mkdir(exist_ok=True)
             report = evaluate(dataset, {"original": data["base"], "tuned": str(_inside(dataset, weights))},
@@ -176,7 +199,7 @@ class _Studio:
                 return {}
             if self.job.get("busy"):
                 raise ValueError("Wait for the current job to finish")
-            if action in ("run", "preview", "curate", "train", "evaluate"):
+            if action in ("run", "preview", "curate", "train", "evaluate", "check_model", "adopt"):
                 self.cancel.clear()
                 self.job = dict(busy=True, history=[], action=action)
                 self.worker = threading.Thread(target=self._worker, args=(action, data), daemon=False)

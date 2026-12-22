@@ -45,6 +45,7 @@ def test_reviewed_snapshots_and_group_assignments(tmp_path, projects):
     projects.append(_reviewed(tmp_path / 'another', 'a', 'fov-2'))
     dataset = training_dataset(projects, tmp_path / 'pairs')
     manifest = read_json(dataset / 'manifest.json')
+    assert manifest['inference'] is None
     assert sum(manifest['counts'].values()) == 8
     assert all(manifest['counts'].values())
     assert {item['frame'] for item in manifest['records']} == {10, 20}
@@ -58,6 +59,47 @@ def test_reviewed_snapshots_and_group_assignments(tmp_path, projects):
     assert tifffile.imread(again / repeat['records'][0]['image']).max() == 100
     with pytest.raises(FileExistsError):
         training_dataset(projects, dataset)
+
+
+def test_shared_recipe_uses_original_channel_and_unfitted_series_steps(tmp_path):
+    from cytotoxicvision.experiment import open_experiment
+    from cytotoxicvision.workflow import run_batch
+
+    raw = tmp_path / 'raw'
+    for i in range(3):
+        folder = raw / f'donor-{i}'
+        folder.mkdir(parents=True)
+        image = np.arange(2 * 2 * 2 * 16 * 16, dtype=np.uint16).reshape(2, 2, 2, 16, 16) + i
+        tifffile.imwrite(folder / 'movie.ome.tif', image, photometric='minisblack',
+                         metadata={'axes': 'TCZYX', 'Channel': {'Name': ['Green', 'Red']}})
+    exp = open_experiment(raw)
+    steps = [{'name': 'normalize', 'params': {'low': 2, 'high': 99}}]
+    runs = []
+    for i, row in enumerate(exp.records):
+        layers = [
+            {'method': 'manual', 'name': 'Other', 'channel': 1},
+            {'method': 'manual', 'name': 'Cells', 'channel': 'Red' if i == 1 else 1,
+             'steps': steps, 'scope': 'series'},
+        ]
+        run, = run_batch(exp, [row], layers, z='max' if i < 2 else 'mean')
+        runs.append(run)
+        store = ReviewStore(Dataset(run), run / 'review')
+        try:
+            channel = store.frame('image', 0, native=True)['channels'][1]
+            mask = np.zeros((16, 16), dtype=np.uint32)
+            mask[2:6, 3:8] = 1
+            store.save(dict(video='image', frame=0, channel=1, reviewer='Reviewer',
+                            status='corrected', request_id=str(uuid.uuid4()), original_hash=channel['original_hash'],
+                            base_revision=0, labels=encoded(mask), objects={}, actions=[{'action': 'paint'}]))
+        finally:
+            store.dataset.close()
+    same = training_dataset(runs[:2], tmp_path / 'same', mask_layer=1)
+    recipe = dict(name='Cells', channel_name='Red', scope='series', steps=steps, z='max')
+    assert read_json(same / 'manifest.json')['inference'] == recipe
+    original = training_dataset(runs[:2], tmp_path / 'original', mask_layer=1, processed=False)
+    assert read_json(original / 'manifest.json')['inference'] == dict(recipe, scope='frame', steps=[])
+    mixed = training_dataset(runs, tmp_path / 'mixed', mask_layer=1)
+    assert read_json(mixed / 'manifest.json')['inference'] is None
 
 
 def test_leakage_guards(tmp_path, projects):
@@ -94,9 +136,16 @@ def test_manifest_tampering_and_validation(tmp_path, projects):
         train_cellpose(dataset)
 
 
-def test_train_cellpose_adapter(tmp_path, projects, monkeypatch):
+@pytest.mark.parametrize('legacy', [True, False])
+def test_train_cellpose_adapter(tmp_path, projects, monkeypatch, legacy):
     dataset = training_dataset(projects, tmp_path / 'pairs', assignments=dict(a='train', b='validation', c='test'))
-    for item in read_json(dataset / 'manifest.json')['records']:
+    manifest = read_json(dataset / 'manifest.json')
+    if legacy:
+        del manifest['inference']
+    else:
+        manifest['inference'] = dict(name='Cells', channel_name='Red', scope='frame', steps=[], z=0)
+    atomic_json(dataset / 'manifest.json', manifest)
+    for item in manifest['records']:
         if item['split'] == 'test':
             (dataset / item['image']).unlink()
     history = []
@@ -118,6 +167,7 @@ def test_train_cellpose_adapter(tmp_path, projects, monkeypatch):
     monkeypatch.setattr('cytotoxicvision.training.version', lambda _: '4')
     monkeypatch.setattr('cytotoxicvision.training._loss_plots', lambda *_: None)
     report = train_cellpose(dataset, name='example', epochs=2, progress=history.append)
+    assert report['inference'] == manifest.get('inference')
     assert history == [dict(epoch=1, train_loss=1.2, validation_loss=0., learning_rate=0.)]
     assert [r['validation_loss'] for r in report['history']] == [0, None]
     assert Path(report['weights']).read_bytes() == b'synthetic'

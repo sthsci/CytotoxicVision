@@ -83,3 +83,40 @@ figcaption{font-size:12px;font-weight:600;color:#55697d;margin:6px 0}
 @media(max-width:490px){.images{grid-template-columns:1fr}nav button{padding:6px;font-size:12px}}
 
 #legend:not(:empty){padding:10px;background:#112940;border-radius:7px}#legend p{color:white}#legend b{display:inline-block}
+
+header{background:white;color:#23374b;border-bottom:1px solid var(--rule);padding:10px 2%}
+header strong{letter-spacing:-.5px}
+.version{color:#49667e;background:#eef3f8;border-radius:5px;padding:3px 6px}
+nav button,header button{color:#455f77;font-size:13px;padding:8px 11px}
+nav button.active,header button:hover{background:#e7f0ff;color:#175499;border-color:#c8daf1}
+nav button.active{box-shadow:inset 0 -2px 0 #316fb4}
+#engines,#refresh{border-color:#d0dce9}
+#feedback{background:#eef4fc;border-bottom:1px solid #dce6f1}
+#source{font-size:13px}
+#variables select{max-width:190px;font-size:13px}
+#fieldActions,.buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+#fieldActions button:first-child{grid-column:1/-1}
+#fieldActions button,.buttons button{font-size:12px}
+#quickSteps button:first-child{color:#125998;background:#edf5ff}
+#steps{margin-top:12px}
+#catalog td:nth-child(2) button{display:flex;align-items:center;text-align:left;white-space:normal;overflow-wrap:anywhere;max-width:245px}
+#catalog td:nth-child(2) canvas{flex:none;width:64px;height:48px;margin-right:9px;border-radius:5px}
+#catalog td:last-child,#runs td:last-child{position:sticky;right:0;background:white;border-left:1px solid #edf1f4}
+#runs td:last-child{min-width:185px}
+#catalog .editLink{color:var(--blue);border-color:#b3cfec}
+#modelDialog{width:min(460px,95vw);max-width:95vw}
+.modelRow{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--rule);gap:8px;padding:13px 0}
+.modelRow button{flex:none}
+#modelDialog p,#trainingAdvice:not(:empty){margin:6px 0 14px}
+#trainApply,#remaining,#adopt{margin:8px 0;width:100%}
+#oldProjects button{margin:3px}
+#runs>button{margin-top:12px}
+#stepAdvice,#advice{display:block;color:#466481;font-size:12px}
+#images:has(figure){background:#0c1927;border-radius:9px;padding:10px}
+#images figcaption{color:#d5e3f1;margin:0 0 6px 4px}
+#images canvas{border-radius:5px}
+#images>p{padding:50px 18px;background:#f1f5f9;grid-column:1/-1;text-align:center}
+#process .previewTools{justify-content:space-between}
+@media(min-width:1120px){.preview{position:sticky;top:12px}}
+@media(max-width:1250px){#source{display:none}}
+@media(max-width:980px){nav{order:5;width:100%;justify-content:center}}

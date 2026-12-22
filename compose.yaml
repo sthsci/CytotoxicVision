@@ -29,3 +29,4 @@ services:
       - no-new-privileges:true
 volumes:
   models:
+    name: cytotoxicvision-models
