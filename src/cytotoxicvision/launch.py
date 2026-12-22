@@ -1,6 +1,9 @@
 """Launch the existing browser editor and an optional napari viewing companion."""
 from __future__ import annotations
 import atexit
+import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 import threading
 import webbrowser
@@ -56,12 +59,39 @@ def launch(project, *, port=0, open_browser=True, discover=False):
     return session
 
 
+def launch_desktop(project):
+    """Open the full editor in a separate desktop process and return its handle.
+
+    Install the desktop extra in this Python environment. In Jupyter, no Qt
+    event-loop magic is needed. Save and close through the editor window;
+    terminating the returned process would discard any unsaved edits.
+    """
+    project = Path(project).expanduser().resolve()
+    dataset = Dataset(project)
+    dataset.close()
+    try:
+        available = importlib.util.find_spec('PyQt6.QtWebEngineWidgets') is not None
+    except ModuleNotFoundError:
+        available = False
+    if not available:
+        raise ImportError('Install desktop support: python -m pip install "cytotoxicvision[desktop]"')
+    # Detach notebook output pipes; Qt startup errors remain in the project log.
+    review = project / 'review'
+    review.mkdir(exist_ok=True)
+    with (review / 'desktop.log').open('ab') as log:
+        return subprocess.Popen(
+            [sys.executable, '-m', 'cytotoxicvision', 'desktop', str(project)],
+            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+
+
 def open_napari(project):
     """Open original images and saved masks in an optional, read-only napari view.
 
     Use ``%gui qt`` first in a local Jupyter kernel. The native window uses the
     same machine as the kernel. Reopen it to refresh newly saved corrections.
-    Editing remains in the browser so all changes use its revision journal.
+    Use the correction editor to keep changes in its revision journal.
     """
     try:
         import napari

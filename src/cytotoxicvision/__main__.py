@@ -24,6 +24,8 @@ def main():
     edit.add_argument('--port', type=int, default=0)
     edit.add_argument('--no-browser', action='store_true')
     edit.add_argument('--discover', action='store_true', help='List sibling CytotoxicVision projects')
+    desktop = sub.add_parser('desktop', help='Open the correction editor in a separate desktop window')
+    desktop.add_argument('project')
     companion = sub.add_parser('napari', help='Inspect original images and saved mask snapshots')
     companion.add_argument('project')
     export = sub.add_parser('export', help='Export all saved masks and their audit trail')
@@ -36,6 +38,9 @@ def main():
                              channel_names=args.channel_names, mask_names=args.mask_names, image_channels=args.image_channels))
     elif args.command == 'export':
         print(export_masks(args.project)['directory'])
+    elif args.command == 'desktop':
+        from .desktop import run
+        run(args.project)
     elif args.command == 'napari':
         open_napari(args.project)
         import napari

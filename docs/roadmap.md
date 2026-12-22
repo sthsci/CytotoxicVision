@@ -9,8 +9,8 @@ are not changed by this migration.
 
 Keep the current browser interface and editing engine. Package its reusable
 review and export functions, accept arbitrary mask-layer names, and support
-empty masks. Provide Python/Jupyter launch, a synthetic example, an optional
-napari viewing companion, and a documented project format.
+empty masks. Provide Python/Jupyter launch, a synthetic example, a desktop window, a napari launcher and viewing
+companion, and a documented project format.
 
 Before a public release, review the interface with representative data, run
 cross-platform checks, and confirm source attribution and release metadata. The
@@ -19,9 +19,9 @@ editors require a user evaluation; none are made for this release.
 
 ## Step 1.2: interoperability
 
-Start with a [napari launcher plugin](napari-plugin.md) that opens the current
-correction editor. It can reuse the existing Python launcher and save behavior.
-Native editing and live synchronization are separate additions.
+The [napari launcher plugin](napari-plugin.md) opens the current correction
+editor in a separate desktop window. Native editing and live synchronization
+are separate additions to evaluate after the 1.0.0 release.
 
 Fiji integration is deferred. Decide its scope after the editor workflow has
 been evaluated. A narrow bridge that exchanges images and integer label masks
@@ -47,8 +47,8 @@ thermodynamic interpretations need an explicit measurement model first.
 
 ## Step 3: distribution and assisted workflows
 
-Consider a packaged desktop launcher after installation friction has been
-measured. Keep Python and notebook access to the same core rather than maintaining
+Consider a standalone application installer after installation friction with
+the Python desktop launcher has been measured. Keep Python and notebook access to the same core rather than maintaining
 independent implementations of the editing rules.
 
 A local language-model assistant is an optional feasibility study. Start with

@@ -1,136 +1,109 @@
-# Releasing CytotoxicVision 1.0.0
+# Publishing CytotoxicVision
 
-Version **1.0.0** marks the first release of the packaged segmentation editor.
-The original pipeline remains available as a prototype. The package version,
-Python API, citation file and proposed Zenodo metadata are set to `1.0.0`.
-This preparation does not publish a package, create a GitHub release or deposit
-an archive in Zenodo.
+Version **1.0.0** introduces the packaged segmentation editor, desktop window,
+Python/Jupyter launch and napari launcher plugin. The original pipeline remains
+available as a prototype. GitHub, PyPI and Zenodo provide distinct parts of the
+release:
 
-| Service | What it provides | Release identifier |
+| Service | What it provides | Identifier for this release |
 | --- | --- | --- |
-| GitHub | Source, documentation and release notes | `v1.0.0` tag |
-| PyPI | Installable Python wheel and source distribution | `cytotoxicvision==1.0.0` |
-| Zenodo | Archived source release and citation | DOI assigned to the deposited version |
+| GitHub | Source, release notes and downloadable Python distributions | `v1.0.0` |
+| PyPI | Installation through pip | `cytotoxicvision==1.0.0` |
+| Zenodo | Archived source and a citable record | DOI assigned to the deposited version |
 
-## 1. Review the release candidate
+## Build and review
 
-Work from `main` in the CytotoxicVision checkout. Confirm that its CI checks pass
-and review the [validation record](validation.md). Try import, correction, save,
-reopen and export on representative images. Check that array axes and layer
-names match the intended data. The existing tests use synthetic projects;
-independent-user evaluation and large-image performance remain to be assessed.
-
-Review author order, source notices, the MIT license and the limitations in the
-README. Keep `pyproject.toml`, `cytotoxicvision.__version__`, `CITATION.cff` and
-`.zenodo.json` at the same version. Prepare release notes that distinguish the
-working browser editor and napari viewing companion from planned integrations.
-Remove the README's pending-release wording when preparing the final release
-commit, and add the actual release date to `CITATION.cff`.
-
-The first release does not require a registered napari plugin. The current
-companion can already open saved masks from Python, Jupyter or the terminal.
-The [plugin guide](napari-plugin.md) describes the next integration step.
-
-## 2. Build and check the distributions
-
-Activate the project environment, then run:
+Run the checks on the release commit. Keep `pyproject.toml`, the Python API,
+`CITATION.cff` and `.zenodo.json` at the same version. Review author names,
+source notices, MIT licensing and the [validation record](validation.md).
 
 ```bash
-python -m pip install build twine
+python -m pip install -e ".[test]" twine
+python -m pytest -q
+npm ci
+npm test
+python tests/run_browser_checks.py
 python -m build --outdir dist/1.0.0
 python -m twine check dist/1.0.0/*
 ```
 
-The directory should contain `cytotoxicvision-1.0.0-py3-none-any.whl` and
-`cytotoxicvision-1.0.0.tar.gz`. Inspect their metadata and confirm that the wheel
-contains the viewer's HTML, JavaScript and CSS. Install the wheel in a fresh
-environment outside the checkout and repeat the README demo, including saving
-and exporting a correction. Check the rendered package description on TestPyPI;
-the workflow diagram uses Mermaid, which may appear as code outside GitHub.
+Install the built wheel in a fresh environment outside the checkout. Confirm
+desktop launch, correction, save, reopen and export. Check napari discovery from
+the wheel as well as the editable installation. Desktop tests run with
+`CV_TEST_DESKTOP=1` and the desktop extra installed; Linux CI uses Xvfb.
 
 The [Python Packaging User Guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/)
-explains the build and upload tools.
+describes wheel and source-distribution builds.
 
-## 3. Test the PyPI upload
+## GitHub release and Zenodo archive
 
-Create a TestPyPI account and an upload token in its web interface. TestPyPI and
-PyPI are separate services with separate accounts and credentials. Upload only
-the two artifacts in the version-specific directory:
+Before publishing, confirm that Zenodo's GitHub integration is enabled for
+`sthsci/CytotoxicVision` and connected to the intended version history. Publish
+GitHub release `v1.0.0` from the reviewed commit. Attach the wheel and source
+distribution, and use `release-notes-1.0.0.md` for its description.
 
-```bash
-python -m twine upload --repository testpypi dist/1.0.0/*
-```
-
-When Twine prompts, use `__token__` as the username and the TestPyPI token as the
-password. Do not place the token in a source file or command-line argument.
-
-In a fresh environment, install the runtime dependencies from PyPI, then the
-candidate from TestPyPI:
-
-```bash
-python -m pip install "numpy>=1.26" "tifffile>=2024.8.30"
-python -m pip install --index-url https://test.pypi.org/simple/ --no-deps cytotoxicvision==1.0.0
-```
-
-Run the demo from outside the source checkout. If the uploaded candidate needs
-changes, use a distinct test version for another rehearsal. An uploaded
-distribution filename cannot simply be replaced with different contents.
-
-## 4. Publish the reviewed version on PyPI
-
-Use a PyPI account authorized to publish `cytotoxicvision`. Verify the package
-name in PyPI before release; its availability is not reserved by this repository.
-Use a PyPI upload token when Twine prompts:
-
-```bash
-python -m twine upload dist/1.0.0/*
-```
-
-Publish the same artifacts that passed the installation check. After publication,
-users can install and launch the editor without cloning the repository:
-
-```bash
-python -m pip install cytotoxicvision==1.0.0
-cytotoxicvision demo demo-project
-cytotoxicvision edit demo-project
-```
-
-Notebook and napari dependencies remain optional:
-
-```bash
-python -m pip install "cytotoxicvision[notebook,napari]==1.0.0"
-```
-
-For automated releases, use PyPI's [Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
-with GitHub Actions. Configure the exact owner (`sthsci`), repository
-(`CytotoxicVision`), workflow filename and publishing environment in PyPI.
-A new project can use a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
-No publishing workflow or account configuration is included in this release
-preparation; the commands above describe the manual route.
-
-## 5. Archive the release with Zenodo
-
-Before publishing the GitHub release, sign in to Zenodo with the repository
-owner's GitHub account and enable `sthsci/CytotoxicVision` in Zenodo's GitHub
-settings. Confirm that the repository is connected to its existing software
-record so that the new release belongs to the intended version history.
-The `.zenodo.json` file supplies metadata; it does not activate the integration.
-
-In GitHub, create a release from the reviewed `main` commit with tag `v1.0.0`
-and title **CytotoxicVision 1.0.0: segmentation correction**. Include installation
-instructions, supported inputs, validation results and known limits. If PyPI
-publication succeeded, link to that version. Publishing the GitHub release
-triggers Zenodo's archive when the integration is enabled.
+An enabled Zenodo integration archives published GitHub releases. The
+`.zenodo.json` file supplies metadata but does not enable this integration.
 See [GitHub's Zenodo guide](https://docs.github.com/en/repositories/archiving-a-github-repository/referencing-and-citing-content).
 
-Check the completed Zenodo record: source files, version, authors, MIT license,
-version DOI and concept DOI. Use the version DOI when citing this exact release;
-the concept DOI identifies the software across versions. Add the verified DOI
-to the README and citation metadata in a follow-up commit. If the archived copy
-must also contain its own DOI, arrange a DOI reservation and deposition workflow
-before tagging. Do not invent a DOI or retag a published release to change its
-contents.
+Verify the completed record's files, version, authors and MIT license. Record
+the actual version DOI in the release notes, README and citation metadata.
+A version DOI identifies one release; the concept DOI groups its versions.
+See [Zenodo's explanation](https://support.zenodo.org/help/en-gb/1-upload-deposit/97-what-is-doi-versioning).
+Keep the 2025 prototype citation as a historical reference. Never retag an
+existing release to change its contents.
 
-Keep the 2025 prototype citation, `10.5281/zenodo.17011641`, as a historical
-reference. It does not by itself archive the new editor. GitHub, PyPI and Zenodo
-publication are separate steps; verify each one before announcing the release.
+## Configure PyPI Trusted Publishing
+
+The repository includes `.github/workflows/publish.yml`. It builds a chosen
+release tag, checks that the tag matches the package version, validates both
+distributions, and uploads through PyPI's Trusted Publishing service. No stored
+upload token is needed once the publisher is configured.
+
+For the first publication, sign in to PyPI and add a **pending publisher** in
+the account's Publishing settings:
+
+| Field | Value |
+| --- | --- |
+| PyPI project name | `cytotoxicvision` |
+| GitHub owner | `sthsci` |
+| Repository | `CytotoxicVision` |
+| Workflow filename | `publish.yml` |
+| Environment | `pypi` |
+
+The PyPI account must be able to create or manage this project. Pending
+publishers do not reserve project names. If the project already exists, add
+the publisher through that project's Publishing settings instead.
+See [PyPI's pending-publisher instructions](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
+
+For a TestPyPI rehearsal, configure the same fields on TestPyPI with environment
+`testpypi`. TestPyPI has its own account and publisher settings.
+
+## Publish the tagged package
+
+After configuring the publisher, run **Actions → Publish Python package → Run
+workflow**. Choose tag `v1.0.0` and target `pypi`, or `testpypi` for a rehearsal.
+With the GitHub CLI:
+
+```bash
+gh workflow run publish.yml --repo sthsci/CytotoxicVision \
+  --ref main -f tag=v1.0.0 -f target=pypi
+```
+
+Check that the build and upload jobs finish successfully. Verify the project
+page and install the exact published version in a fresh environment:
+
+```bash
+python -m pip install "cytotoxicvision[desktop]==1.0.0"
+cytotoxicvision demo demo-project
+cytotoxicvision desktop demo-project
+```
+
+Use `[napari]` for the plugin environment, `[desktop,notebook]` for notebooks, or
+the base package for browser-only use. Uploaded distribution filenames cannot
+be replaced with different files. If a published package needs a fix, prepare
+a new patch version instead of overwriting 1.0.0.
+
+For a manual upload from a configured environment, Twine remains supported:
+`python -m twine upload dist/1.0.0/*`. See the [Twine documentation](https://twine.readthedocs.io/en/stable/).
+GitHub and Zenodo publication do not themselves upload a package to PyPI.

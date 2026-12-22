@@ -1,0 +1,73 @@
+"""Run the existing correction editor in its own Qt window."""
+from pathlib import Path
+import sys
+
+from PyQt6.QtCore import QEvent, QUrl
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
+from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+from PyQt6.QtWebEngineWidgets import QWebEngineView
+
+from .launch import launch
+
+
+class EditorPage(QWebEnginePage):
+    def javaScriptConfirm(self, origin, message):
+        answer = QMessageBox.question(
+            self.parent(), 'CytotoxicVision', message,
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        return answer == QMessageBox.StandardButton.Ok
+
+
+class EditorWindow(QMainWindow):
+    def __init__(self, session):
+        super().__init__()
+        self.session = session
+        self._close_accepted = False
+        self.setWindowTitle('CytotoxicVision · segmentation correction')
+        self.resize(1440, 960)
+        self.view = QWebEngineView(self)
+        self.profile = QWebEngineProfile.defaultProfile()
+        self.page = EditorPage(self.profile, self.view)
+        self.view.setPage(self.page)
+        self.setCentralWidget(self.view)
+        self.profile.downloadRequested.connect(self.download)
+        self.page.windowCloseRequested.connect(self.accept_close)
+        self.view.setUrl(QUrl(session.url))
+
+    def download(self, request):
+        filename, _ = QFileDialog.getSaveFileName(
+            self, 'Save exported file', request.suggestedFileName(),
+        )
+        if not filename:
+            request.cancel()
+            return
+        path = Path(filename)
+        request.setDownloadDirectory(str(path.parent))
+        request.setDownloadFileName(path.name)
+        request.accept()
+
+    def accept_close(self):
+        self._close_accepted = True
+        self.close()
+
+    def closeEvent(self, event):
+        if self._close_accepted:
+            self.session.close()
+            event.accept()
+        else:
+            # RequestClose runs the editor's existing unsaved-change guard.
+            event.ignore()
+            self.page.triggerAction(QWebEnginePage.WebAction.RequestClose)
+
+
+def run(project):
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('CytotoxicVision')
+    with launch(project, open_browser=False) as session:
+        window = EditorWindow(session)
+        window.show()
+        app.exec()
+        window.deleteLater()
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)

@@ -1,0 +1,11 @@
+name: cytotoxicvision
+display_name: CytotoxicVision
+contributions:
+  commands:
+    - id: cytotoxicvision.launch_editor
+      title: Open segmentation correction
+      python_name: cytotoxicvision.napari_plugin:launch_editor
+  widgets:
+    - command: cytotoxicvision.launch_editor
+      display_name: Segmentation correction
+      autogenerate: true
