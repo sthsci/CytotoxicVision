@@ -27,10 +27,14 @@ def test_desktop_uses_same_python_and_preserves_paths_with_spaces(tmp_path, monk
     monkeypatch.setattr(launch_module.subprocess, 'Popen', spawn)
     monkeypatch.setattr(launch_module.importlib.util, 'find_spec', lambda name: object())
     assert launch_desktop(project) is spawn.return_value
-    spawn.assert_called_once_with(
-        [launch_module.sys.executable, '-m', 'cytotoxicvision', 'desktop', str(project.resolve())],
-        start_new_session=True,
-    )
+    spawn.assert_called_once()
+    args, options = spawn.call_args
+    assert args == ([launch_module.sys.executable, '-m', 'cytotoxicvision', 'desktop', str(project.resolve())],)
+    assert options['start_new_session']
+    assert options['stdin'] == launch_module.subprocess.DEVNULL
+    assert options['stderr'] == launch_module.subprocess.STDOUT
+    assert options['stdout'].name == str(project.resolve() / 'review' / 'desktop.log')
+    assert (project / 'review' / 'desktop.log').is_file()
 
 
 def test_napari_reuses_live_editor_and_reopens_closed_editor(tmp_path, monkeypatch):

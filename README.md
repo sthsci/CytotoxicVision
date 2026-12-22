@@ -134,8 +134,8 @@ editor = cv.launch_desktop("my-project")
 ```
 
 This opens a separate desktop window. No browser tab or `%gui qt` command is
-needed. The window runs in its own process, so it remains open if the notebook
-kernel stops. Save changes and close the window when finished. To use a browser
+needed. The window runs in its own process. Keep the kernel running while
+editing, and save and close the window before stopping the kernel. To use a browser
 instead, call `cv.launch("my-project")` and keep that kernel running.
 
 Install napari support with `python -m pip install -e ".[napari]"`, then run

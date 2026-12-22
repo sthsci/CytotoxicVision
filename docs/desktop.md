@@ -32,8 +32,9 @@ same Python environment as the caller, so install the desktop extra in that
 environment. The window opens on the machine running the kernel; a remote
 notebook server does not put a window on the laptop accessing it.
 
-Closing the notebook or stopping its kernel leaves the editor running. Save and
-close it through its own window. Calling `editor.terminate()` bypasses the
+Keep the kernel running while editing. Notebook shutdown behavior varies by
+platform and kernel; stopping it may terminate child processes. Save and close
+the editor through its own window before stopping the kernel. Calling `editor.terminate()` bypasses the
 unsaved-change warning and can lose pending edits. To avoid opening duplicate
 windows when rerunning a notebook cell:
 
@@ -41,6 +42,10 @@ windows when rerunning a notebook cell:
 if "editor" not in globals() or editor.poll() is not None:
     editor = cv.launch_desktop("my-project")
 ```
+
+Startup and server messages are recorded in `review/desktop.log` inside the
+project when launched through Python or napari. Consult this file if the window
+does not appear.
 
 ## Saving, downloads and closing
 

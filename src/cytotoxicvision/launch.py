@@ -75,11 +75,15 @@ def launch_desktop(project):
         available = False
     if not available:
         raise ImportError('Install desktop support: python -m pip install "cytotoxicvision[desktop]"')
-    # A separate process avoids conflicts with notebook and napari Qt backends.
-    return subprocess.Popen(
-        [sys.executable, '-m', 'cytotoxicvision', 'desktop', str(project)],
-        start_new_session=True,
-    )
+    # Detach notebook output pipes; Qt startup errors remain in the project log.
+    review = project / 'review'
+    review.mkdir(exist_ok=True)
+    with (review / 'desktop.log').open('ab') as log:
+        return subprocess.Popen(
+            [sys.executable, '-m', 'cytotoxicvision', 'desktop', str(project)],
+            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
 
 
 def open_napari(project):

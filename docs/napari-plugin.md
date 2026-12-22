@@ -27,7 +27,7 @@ Qt backend of the running napari application.
 
 Repeated clicks reuse the running editor for that project. After it closes, the
 same command opens it again. Save changes and close through the editor window.
-Closing napari leaves the separate editor process running.
+Save and close the editor before closing napari.
 
 The optional viewing companion, `cv.open_napari(project)`, displays original
 images and read-only snapshots of saved masks. Reopen it to refresh after saving.
