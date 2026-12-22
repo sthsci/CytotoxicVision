@@ -10,9 +10,9 @@ It covers image import, preprocessing, segmentation, tracking, cell interactions
 and fluorescence analysis. The first release of the new editor focuses on mask
 correction and annotation.
 
-**Version `1.0.0` is being prepared for release.** Install the current code from
-this repository using the instructions below. PyPI publication and a new Zenodo
-archive are pending.
+**Version `1.0.0` introduces the packaged segmentation editor.** Use it in a
+separate desktop window or a local browser. Python, Jupyter and napari can launch
+the same editor. Installation from source is described below.
 
 ![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/docs/images/editor.png)
 
@@ -29,8 +29,8 @@ The screenshot shows synthetic images with two mask layers and one reference cha
 | Inspect | Independent image/mask visibility, intensity limits, colors, opacity, zoom and playback |
 | Save | Revision journal with conflict detection and CSV/JSON change logs |
 | Export | Full corrected TIFF stacks, or paired image/mask TIFFs for training workflows |
-| Use from Python/Jupyter | Start the same editor in a local browser tab |
-| Use with napari | Open original images and a read-only snapshot of saved masks in a native window |
+| Use from Python/Jupyter | Open a separate desktop editor window, or start a local browser session |
+| Use with napari | Launch the desktop editor from the Plugins menu; inspect saved masks with the viewing companion |
 
 Images stay on the machine running the Python process. The editor serves its
 assets locally and needs no account, model download, or GPU. Display adjustments
@@ -41,18 +41,19 @@ tracking identities.
 flowchart LR
     I[Images] --> P[Create local project]
     M[Existing masks or empty layers] --> P
-    P --> E[Browser editor]
-    J[Python or Jupyter] --> E
+    P --> E[Correction editor]
+    D[Desktop window] --> E
+    B[Local browser] --> E
+    J[Python or Jupyter] --> D
+    N[napari plugin] --> D
     E --> R[Saved corrections and review history]
     R --> X[Corrected TIFFs and training pairs]
-    P --> N[napari companion]
-    R --> N
 ```
 
 ## Install and try the demo
 
-Use a separate environment with Python 3.11 or newer. The optional napari
-companion was tested with Python 3.13. The editor dependencies are installed
+Use a separate environment with Python 3.11 or newer. Python 3.13 is a
+practical choice for the desktop editor and napari integration. The editor dependencies are installed
 with the package; `requirements.txt` is for the original pipeline.
 
 Clone the repository and create an environment:
@@ -62,19 +63,24 @@ git clone https://github.com/sthsci/CytotoxicVision.git
 cd CytotoxicVision
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
+python -m pip install -e ".[desktop]"
 cytotoxicvision demo demo-project
-cytotoxicvision edit demo-project
+cytotoxicvision desktop demo-project
 ```
 
 On Windows, create the environment with `py -3.13 -m venv .venv`, then activate
 it with `.venv\Scripts\Activate.ps1` in PowerShell. The remaining commands are
 the same. Platform test coverage is documented in [validation](https://github.com/sthsci/CytotoxicVision/blob/main/docs/validation.md).
 
-The terminal prints a local address and opens the editor. Enter a reviewer name,
-edit a mask, and select **Save changes**. Stop the server with Ctrl+C when finished.
-Reopen the same project to continue. To practice creating masks, use
+The editor opens in its own desktop window. Enter a reviewer name, edit a mask,
+and select **Save changes**. Close the window when finished. It warns before
+discarding unsaved edits. Reopen the same project to continue. To practice creating masks, use
 `cytotoxicvision demo empty-project --scratch` instead.
+
+For browser use, the smaller base installation is sufficient:
+`python -m pip install -e .`, followed by `cytotoxicvision edit demo-project`.
+The browser server stops with Ctrl+C. See the [desktop guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/desktop.md)
+for notebook launch, downloads and window lifetime.
 
 ## Open your images and masks
 
@@ -83,7 +89,7 @@ For a time series with one image channel and one mask layer:
 ```bash
 cytotoxicvision create my-project --images images.tif --masks masks.tif \
   --axes TYX --mask-axes TYX --mask-names Cells
-cytotoxicvision edit my-project
+cytotoxicvision desktop my-project
 ```
 
 Omit `--masks` to start with empty masks. Import creates a separate copy of your
@@ -106,8 +112,8 @@ project = cv.create_project(
     image_channels=[0, 1],
     provenance={"model": "Record your segmentation method and version here"},
 )
-editor = cv.launch(project)
-# Keep the process running while editing. Call editor.close() when finished.
+editor = cv.launch_desktop(project)
+# Save and close through the editor window.
 ```
 
 Image channels without a mask layer remain available as references. See
@@ -116,36 +122,39 @@ processed-image comparisons, metadata, and size limits.
 
 ## Python, Jupyter and napari
 
-Install notebook support with `python -m pip install -e ".[notebook]"`, then open
-[the editor notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/mask_editor.ipynb) in a local Jupyter kernel.
+Install desktop and notebook support with
+`python -m pip install -e ".[desktop,notebook]"`, then open
+[the editor notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/mask_editor.ipynb)
+in a local kernel.
 
 ```python
 import cytotoxicvision as cv
 
-editor = cv.launch("my-project", open_browser=False)
-editor  # Jupyter displays a link to the same browser editor.
+editor = cv.launch_desktop("my-project")
 ```
 
-The editor opens in a separate browser tab. Keep the kernel running while
-editing, then use `editor.close()` to stop the server.
+This opens a separate desktop window. No browser tab or `%gui qt` command is
+needed. The window runs in its own process, so it remains open if the notebook
+kernel stops. Save changes and close the window when finished. To use a browser
+instead, call `cv.launch("my-project")` and keep that kernel running.
 
-For the optional native viewing companion, install
-`python -m pip install -e ".[napari]"`. In a notebook:
+Install napari support with `python -m pip install -e ".[napari]"`, then run
+`napari`. Open **Plugins → CytotoxicVision → Segmentation correction**, select
+the project's `project.json`, and click **Run**. The plugin opens the full editor
+in a separate desktop window. See the [napari guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/napari-plugin.md).
+
+The viewing companion remains available as `cytotoxicvision napari my-project`.
+In a local notebook:
 
 ```python
 %gui qt
 viewer = cv.open_napari("my-project")
 ```
 
-Or run `cytotoxicvision napari my-project` in a terminal. The companion displays
-original images and read-only snapshots of saved masks. Use the browser to edit
-masks, then reopen napari to refresh the view. The native window opens on the
-machine running the kernel.
-The `%gui qt` command follows [napari's event-loop guidance](https://napari.org/stable/guides/event_loop.html).
-
-A registered napari plugin is a next development step. The
-[plugin guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/napari-plugin.md) describes a Python panel that launches the
-existing correction editor from napari.
+The companion displays original images and read-only snapshots of saved masks.
+Reopen it to refresh after saving corrections. Both desktop windows and napari
+open on the machine running Python. The `%gui qt` command follows
+[napari's event-loop guidance](https://napari.org/stable/guides/event_loop.html).
 
 ## Save, export and continue analysis
 
@@ -218,6 +227,6 @@ If you use the original pipeline, cite:
 > Elephes Sung, Cathal Hosty, Daniel O'Halon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
-Until version `1.0.0` is published, cite the repository commit used for the editor.
-The 2025 DOI identifies the original pipeline. Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
+For the editor, cite the version-specific record linked from its GitHub release,
+or the repository commit used. The 2025 DOI identifies the original pipeline. Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
 with source attribution in [`THIRD_PARTY_NOTICES.md`](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md).

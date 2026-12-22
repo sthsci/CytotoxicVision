@@ -5,7 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cytotoxicvision"
 version = "1.0.0"
-description = "Local image and instance-mask review, with a Python and Jupyter launcher"
+description = "Microscopy mask correction in a desktop window or browser, with Python, Jupyter and napari launch"
+classifiers = ["Framework :: napari"]
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -15,11 +16,15 @@ dependencies = ["numpy>=1.26", "tifffile>=2024.8.30"]
 
 [project.optional-dependencies]
 notebook = ["jupyterlab>=4", "ipykernel>=6"]
-napari = ["napari[pyqt6]>=0.5"]
+desktop = ["PyQt6>=6.5", "PyQt6-WebEngine>=6.5"]
+napari = ["napari[pyqt6]>=0.5", "PyQt6-WebEngine>=6.5"]
 test = ["pytest>=8", "build", "nbformat", "nbclient", "ipykernel"]
 
 [project.scripts]
 cytotoxicvision = "cytotoxicvision.__main__:main"
+
+[project.entry-points."napari.manifest"]
+cytotoxicvision = "cytotoxicvision:napari.yaml"
 
 [project.urls]
 Repository = "https://github.com/sthsci/CytotoxicVision"
@@ -29,7 +34,7 @@ Issues = "https://github.com/sthsci/CytotoxicVision/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-cytotoxicvision = ["viewer/*.js", "viewer/*.css", "viewer/*.html"]
+cytotoxicvision = ["viewer/*.js", "viewer/*.css", "viewer/*.html", "napari.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
