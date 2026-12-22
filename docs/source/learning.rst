@@ -11,21 +11,22 @@ is a two-dimensional image paired with an integer instance mask. The workflow
 accepts corrected predictions from any segmentation method. Fine-tuning
 and paired model comparison use Cellpose 4.
 
-If you followed the :doc:`HeLa tutorial <demo>`, save approved examples
-from both movies and enter ``file`` in **Group by**. The two recordings
-support training and validation only. They share the same dataset label
-and carry no donor labels. To compare the tuned and original models on an
-independent test split, use an experiment with at least three groups.
+To practise with the :doc:`NK-cell tutorial <demo>`, approve examples from
+both movies and enter ``file`` in **Group by**. One movie shows CHP134
+targets and the other shows K562 targets. This split can demonstrate the
+workflow, but it confounds cell line and recording, provides no donor
+labels and leaves no independent test group. To compare the tuned and
+original models, use an experiment with at least three independent groups.
 
 Prepare the environment
 -----------------------
 
 Install the Cellpose extra in the environment that runs CytotoxicVision.
-For the desktop interface, install both extras together.
+For the desktop interface, install both extras from the project root.
 
 .. code-block:: bash
 
-   python -m pip install "cytotoxicvision[desktop,cellpose]==2.1.0"
+   python -m pip install ".[desktop,cellpose]"
 
 Pretrained weights may download on first use. Only open local weights from
 a trusted source. The training and validation images and their flow fields

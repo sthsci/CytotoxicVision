@@ -1,21 +1,44 @@
-Segment and review HeLa nuclei
-==============================
+Review target cells in NK-cell movies
+=====================================
 
 .. raw:: html
 
    <link rel="stylesheet" href="_static/demo.css">
    <script defer src="_static/demo.js"></script>
    <div id="cv-guide">
-     <div class="cv-kicker">CytotoxicVision 2.1 &nbsp; / &nbsp; Cell Tracking Challenge</div>
-     <strong>From eight frames to an editable mask stack</strong>
-     <p>Fluo-N2DL-HeLa &nbsp; · &nbsp; H2B–GFP &nbsp; · &nbsp; 30 min per frame</p>
+     <div class="cv-kicker">CytotoxicVision 2.1.1 &nbsp; / &nbsp; NK-cell tutorial</div>
+     <strong>When does one target become several masks?</strong>
+     <p>CHP134 and K562 &nbsp; · &nbsp; Calcein-labelled targets &nbsp; · &nbsp; CC BY 4.0</p>
      <div class="cv-meter" hidden><progress max="5" value="0" aria-label="Tutorial progress"></progress><output aria-live="polite"></output></div>
    </div>
 
-Can you recover a faint nucleus without turning background noise into
-extra objects? Open the first recording in CytotoxicVision and keep this
-page beside the app. You will compare six thresholds, correct outlines
-and export integer labels. This exercise runs on a CPU without model weights.
+Natural killer (NK) cells interact with green, calcein-labelled targets
+in these movies. One target can break into several fluorescent fragments.
+A segmentation algorithm may count each fragment as a separate object.
+In this exercise you will compare six thresholds, review touching targets
+and export eight frames of masks. You only need a CPU.
+
+**Watch the originals.** Open a player and press Play to stream a movie
+from PLOS. You can also download each MP4 directly. The players show
+the published colour movies. Studio uses two :ref:`derived channels <nk-source>`.
+
+.. raw:: html
+
+   <div class="cv-trouble" id="cv-movies">
+     <strong>Somanchi et al. (2015) · PLOS ONE · <a href="#nk-source">Credits and licence</a></strong>
+     <details>
+       <summary>Movie S1 · CHP134 targets</summary>
+       <p>Look for the diagonal band of touching green cells. Watch how some targets lose their green signal.</p>
+       <video controls playsinline preload="none" width="578" style="max-width:100%;height:auto" aria-label="Movie S1, NK cells interacting with CHP134 targets"></video>
+       <p><a href="https://journals.plos.org/plosone/article/file?type=supplementary&amp;id=10.1371/journal.pone.0141074.s001" rel="noreferrer">Download Movie S1 from PLOS (MP4)</a></p>
+     </details>
+     <details>
+       <summary>Movie S2 · K562 targets</summary>
+       <p>Watch the cluster at the lower left. The smaller pieces can stay bright after a target breaks apart.</p>
+       <video controls playsinline preload="none" width="484" style="max-width:100%;height:auto" aria-label="Movie S2, NK cells interacting with K562 targets"></video>
+       <p><a href="https://journals.plos.org/plosone/article/file?type=supplementary&amp;id=10.1371/journal.pone.0141074.s002" rel="noreferrer">Download Movie S2 from PLOS (MP4)</a></p>
+     </details>
+   </div>
 
 .. _demo-launch:
 
@@ -28,41 +51,42 @@ straight to :ref:`demo-inspect`.
 * **Mac app.** Double-click ``CytotoxicVision.app`` in ``local-data`` and
   choose **Try demo**. For the first installation, follow :doc:`docker`.
 * **Docker Compose.** Extract the
-  `release ZIP <https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.0.zip>`_.
+  `source ZIP <https://github.com/sthsci/CytotoxicVision/archive/refs/heads/main.zip>`_.
   Run ``docker compose up --build`` in the folder containing ``compose.yaml``
   without setting ``CV_DATA``. Open the private link printed in the terminal.
-* **Python desktop.** In an environment with Python 3.11 or newer, use the
-  following commands in a private working directory. Choose a new name
-  if you already have a folder named ``raw``.
+* **Python desktop.** From the source checkout, run the commands below
+  using Python 3.11 or newer. Choose a dedicated demo directory. The
+  processing extra supplies FFmpeg for video decoding.
 
 .. code-block:: console
 
-   python -m pip install "cytotoxicvision[desktop,processing]==2.1.0"
-   cytotoxicvision studio --demo raw
+   python -m pip install ".[desktop,processing]"
+   cytotoxicvision studio --demo nk-demo
 
-Read the :ref:`dataset conditions <ctc-source>`. In **Experiment**, open
-**Data source and conditions of use**, then click **Download movies · 182 MB**.
-Allow 1 GB of free space plus room for your runs. The app downloads the
-archive from the Cell Tracking Challenge and stacks the original 16-bit
-frames locally. The challenge reference annotations are omitted.
+In **Experiment**, open **Movie credits and licence**, then click
+**Download movies · 1.5 MB**. The app checks each MP4 against its expected
+SHA-256 digest and converts the frames into OME-TIFF files locally.
+To import original MP4s you already have, see :doc:`workflow`.
 
-**Check your catalogue.** You should see ``01.ome.tif`` and ``02.ome.tif``.
-Each contains 92 frames and one fluorescence channel. Reopening the same
-demo reuses these files.
+**Check your catalogue.** Under ``NK-cell``, look for ``CHP134.ome.tif``
+(30 frames, 578 × 422 pixels) and ``K562.ome.tif`` (31 frames, 484 × 362
+pixels). Each movie has a **Green excess** channel for segmentation and
+a **Red** channel for context. You can reuse the same demo directory.
 
 .. _demo-inspect:
 
 2. Choose eight frames
 ----------------------
 
-#. Click the **filename** ``01.ome.tif``. The checkbox selects a movie
+#. Click the **filename** ``CHP134.ome.tif``. The checkbox selects a movie
    for batch processing. The filename changes the movie you see.
-#. Press **Play**. Drag the timeline back to frame 0. Find a faint nucleus
-   near the upper left, two close neighbours on the right and a dark patch
-   of background. Keep these three regions in mind when comparing outlines.
-#. Click **Try nuclear segmentation**. In **Process & segment**, check
-   that the layer is **Nuclei**, the channel is **H2B-GFP** and **Batch
-   frames** reads ``0:8``. The app previews frame 0 with Otsu thresholding.
+#. Press **Play**. Return to frame 0 and find two touching targets in
+   the green band running from bottom left to top right. Pick an isolated
+   target and a dark patch of background for comparison.
+#. Click **Try target segmentation**. In **Process & segment**, check
+   that the layer is **Targets**, the channel is **Green excess** and
+   **Batch frames** reads ``0:8``. The app previews frame 0 with Otsu
+   thresholding.
 
 .. raw:: html
 
@@ -75,8 +99,8 @@ demo reuses these files.
    </div>
 
 The stop index is excluded. The range ``0:8`` includes frames 0 through 7.
-Seven 30-minute intervals separate the first and last images, so the elapsed
-time is 3 hours 30 minutes. The practice slider on the website illustrates the range.
+Use frame indices throughout this exercise. Video playback speed cannot
+tell you the acquisition interval. The slider illustrates the selection.
 Change **Batch frames** in the app to change the actual run.
 
 .. _demo-compare:
@@ -85,15 +109,15 @@ Change **Batch frames** in the app to change the actual run.
 -----------------------
 
 The preset maps the 1st and 99.8th intensity percentiles to 0 and 1 for
-each frame. This makes the nuclei easier to see. Use the original channel
-to measure fluorescence, since the display scale can change over time.
+each frame. This helps reveal faint outlines, but the display scale can
+change as targets lose fluorescence.
 
 #. Click **Compare thresholds**. Otsu, Yen, Li, ISODATA, Triangle and Mean
    use the same processed pixels and cleanup settings. Click a thumbnail
    for a larger preview. Use **Zoom** and drag to compare matching regions.
-#. Look for one orange outline per visible nucleus. Hold the preprocessing
-   settings fixed as you switch methods. An increase in object count can
-   mean that dim nuclei reappeared or that noise crossed the threshold.
+#. Look for one orange outline per intact target. Hold preprocessing
+   fixed as you switch methods. Check whether a higher count comes from
+   separating neighbours or labelling more fragments.
 #. Under **Threshold rule**, try **Manual cutoff**. With **Live preview**
    on, raise **Intensity cutoff** in small steps. Observe which outlines
    shrink first. The value refers to the processed image. The separate
@@ -103,16 +127,16 @@ to measure fluorescence, since the display scale can change over time.
 
 .. raw:: html
 
-   <div class="cv-trouble">
+   <div class="cv-trouble" id="cv-troubleshooting">
      <strong>What do you see?</strong>
-     <details><summary>A faint nucleus has no outline</summary>
-       <p>Compare Li with Otsu on the same frame. With Manual cutoff, lower the cutoff slightly. Look at the background again before accepting the extra outlines.</p></details>
-     <details><summary>Two nuclei share one outline</summary>
-       <p>Try Watershed and reduce Peak distance in small steps. Check whether single nuclei now split in two. For an isolated error, use Split · pencil in the editor.</p></details>
+     <details><summary>A faint target has no outline</summary>
+       <p>Compare Li with Otsu on the same frame. With Manual cutoff, lower the cutoff slightly. Check the background before accepting extra outlines.</p></details>
+     <details><summary>Two touching targets share one outline</summary>
+       <p>Try Watershed and reduce Peak distance in small steps. Check whether isolated targets now split in two. For a single error, use Split · pencil in the editor.</p></details>
      <details><summary>The background fills with specks</summary>
-       <p>Raise Minimum area and check the smallest visible nucleus. For uneven illumination, try the <a href="#demo-local">local threshold exercise</a> below.</p></details>
-     <details><summary>One side of the field is dimmer</summary>
-       <p>Save your preset first. Even illumination replaces the preprocessing steps. Choose a field width larger than a nucleus, then inspect both sides. Reduce Max gain if dark areas become noisy.</p></details>
+       <p>Raise Minimum area and check the smallest intact target. For uneven illumination, try the <a href="#demo-local">local threshold exercise</a> below.</p></details>
+     <details><summary>One target becomes several bright objects</summary>
+       <p>Check adjacent frames in the original movie. K562 fragments can retain calcein. If you cannot tell what to label, leave the frame flagged for review.</p></details>
    </div>
 
 For neural segmentation, turn off **Live preview** first. Open **Models**
@@ -125,9 +149,9 @@ weights. See :doc:`processing` for the differences between the predictors.
 ------------------
 
 Click **Segment & edit masks** once. The app creates a new run and opens
-the original mask editor. If you already have a saved run, use **Mask
-editor → Edit masks** instead. Hold **Option** on Mac or **Alt** elsewhere
-to inspect the fluorescence without the overlay.
+the mask editor. If you already have a saved run, use **Mask editor →
+Edit masks** instead. Hold **Option** on Mac or **Alt** elsewhere
+to inspect the image without the overlay.
 
 .. list-table::
    :header-rows: 1
@@ -136,23 +160,22 @@ to inspect the fluorescence without the overlay.
 
    * - Visible error
      - Action in the editor
-   * - Two nuclei share one label
+   * - Two targets share one label
      - Press :kbd:`1`, select the joined mask, then press :kbd:`7` for
        **Split · pencil**. Drag across the join from background to
        background. Release and check that you can select each half separately.
-   * - A nucleus is missing
+   * - A target is missing
      - Press :kbd:`5` for **Draw contour**. Click around the boundary
        and press :kbd:`Enter`, or drag a closed outline and release.
-   * - One nucleus has two labels
-     - Press :kbd:`8` for **Merge**, click both fragments and press
+   * - An intact target has two labels
+     - Press :kbd:`8` for **Merge**, click both labels and press
        :kbd:`Enter`. Click the background to clear the selection.
 
 Toggle **Show starting masks** to compare your edits with the initial
 prediction. Switch it off to continue editing. Enter **Your name**, then
 choose **Looks correct** for an unchanged prediction you have checked,
 **Corrected** for a completed edit or **Needs correction** if work remains.
-Use **Save changes** before moving to another frame. A good prediction
-can be approved without drawing anything.
+Use **Save changes** before moving to another frame.
 
 .. _demo-export:
 
@@ -163,73 +186,74 @@ can be approved without drawing anything.
    ``masks_corrected.tif``, ``manifest.json``, ``edit_history.json`` and the
    correction log together. The TIFF contains all eight frames, including
    any you have yet to review. Zero is background. Positive integers label
-   nuclei within a frame. Their values do not track cells across time.
+   objects within a frame. Their values do not track cells across time.
 #. Choose **Review runs**. If you approved one frame in the single layer
    and left no unresolved flags, the run shows **1 / 8** approved. Reopen
    it with **Edit masks** and check your saved frame.
 #. To resume later, use **Try demo** or repeat the launch command with the
    same folder. Open **Mask editor**, match the field and creation time,
    then choose **Edit masks**. Starting another segmentation creates a
-   separate run. In Python, results are in the sibling ``raw-analysis``
+   separate run. The Python example uses the sibling ``nk-demo-analysis``
    directory. On the Mac launcher, use **Show output**.
 
-To practise :doc:`training <learning>`, repeat the review on ``02.ome.tif``
-and group by ``file``. One movie can supply training images and the other
-validation images. An independent test needs another group.
+Repeat on ``K562.ome.tif``. Watch the lower-left cluster break up in
+the full movie. **Mask counts cannot establish how many cells were
+killed.** Calcein can remain in several fragments of a single target.
+For a practice split by movie, follow the :doc:`training guide <learning>`.
 
 .. _demo-local:
 
 Practise local thresholding
 ---------------------------
 
-Return to the first movie and choose **Try nuclear segmentation** for
-a fresh preview. Keep percentile normalisation as the only step. For this
-exercise, leave **Live preview** off until you have set the window and
-area. No new run is needed.
+Return to the first movie and choose **Try target segmentation** for
+a fresh preview. Keep percentile normalisation as the only step. Leave
+**Live preview** off until you have set the window and area.
 
-#. Choose **Local · Gaussian** under **Threshold rule**. Set **Window
-   width** to 81 pixels and **Minimum area** to 100 square pixels.
+#. Choose **Local · Gaussian** under **Threshold rule**. Try a **Window
+   width** of 81 pixels and a **Minimum area** of 100 square pixels.
    With **Local offset** set to zero, click **Test segmentation**. Inspect
-   a dark patch. Local fluctuations can produce many small outlines
-   because the cutoff follows the background.
+   a dark patch for small outlines caused by local fluctuations.
 #. Set **Local offset** to ``-0.03`` and repeat. The software subtracts
    the offset from the weighted mean, so this negative value raises the
    cutoff by 0.03 on the normalised scale. Compare the background and
-   the faint nuclei on the same patch. For raw 16-bit images, choose
-   an offset in raw intensity units instead.
-#. Enable **Live preview**. Try ``-0.05`` and check for nuclei whose
-   outlines now fall inside the fluorescent boundary. Repeat on frame 7.
-   If a small nucleus disappears entirely, reduce **Minimum area**
-   while keeping the offset fixed. This distinguishes area filtering
-   from a change in the intensity cutoff.
+   the faint targets on the same patch.
+#. Enable **Live preview**. Try ``-0.05`` and check for outlines that now
+   fall inside the fluorescent boundary. Repeat on frame 7. If a small
+   target disappears entirely, reduce **Minimum area** while keeping
+   the offset fixed to isolate the effect of area filtering.
 
-Compare the same regions on the second movie before saving a preset.
+Compare the same settings on the second movie before saving a preset.
 To return to your edits, open **Mask editor** and select the saved run.
 
 Continue in Python
 ------------------
 
 The `example notebook <https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/experiment.ipynb>`_
-plots all six threshold overlays from the original movie on your computer.
-Set ``root`` to the directory containing ``Fluo-N2DL-HeLa``. If you use the
-Docker demo, set ``workspace`` to a new Python analysis directory so the
-two sessions keep separate paths. See :doc:`api` for the same steps in a script.
+plots all six threshold overlays. Set ``root`` to the directory containing
+``NK-cell``. If you use the Docker demo, set ``workspace`` to a new Python
+analysis directory to keep the sessions separate. See :doc:`api` for the
+same steps in a script.
 
-.. _ctc-source:
+.. _nk-source:
 
-About the movies
-----------------
+Movie credits and licence
+-------------------------
 
-The MitoCheck Consortium recorded two sequences of HeLa cells expressing
-H2B–GFP. The fluorescence marks nuclei. Each pixel spans 0.645 µm and
-consecutive frames are 30 minutes apart. Both recordings come from the
-**Fluo-N2DL-HeLa** training set in the
-`Cell Tracking Challenge (CTC) catalogue <https://celltrackingchallenge.net/2d-datasets/>`_.
+© 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL and Lee DA.
+`A Novel Method for Assessment of Natural Killer Cell Cytotoxicity Using Image Cytometry <https://doi.org/10.1371/journal.pone.0141074>`_,
+*PLOS ONE* 10, e0141074.
+`Movie S1 (CHP134) <https://doi.org/10.1371/journal.pone.0141074.s001>`_
+and `Movie S2 (K562) <https://doi.org/10.1371/journal.pone.0141074.s002>`_
+are available under
+`Creative Commons Attribution 4.0 International <https://creativecommons.org/licenses/by/4.0/>`_.
+When sharing the movies or adapted images, credit the authors, link
+to the source and licence, and describe your changes.
 
-Read the `CTC conditions of use <https://celltrackingchallenge.net/datasets/>`_
-before downloading. The images and annotations have their own terms. Do
-not redistribute them or subsets of them. For public scientific use outside
-the challenge, obtain permission from the organisers. Commercial use also
-requires permission from the data providers. Publications should acknowledge
-the Cell Tracking Challenge and cite
-`Maška et al., Nature Methods (2023) <https://doi.org/10.1038/s41592-023-01879-y>`_.
+CytotoxicVision decodes the published RGB composites into two 8-bit
+OME-TIFF channels. **Green excess** is ``max(G - max(R, B), 0)``, the
+amount by which green exceeds both red and blue. **Red** is the red
+component of the same composite. These values depend on the authors'
+rendering and video compression. Use them to practise annotation.
+Quantitative fluorescence measurements require the original acquisition
+data. The demo assigns no physical pixel size or acquisition timestamps.

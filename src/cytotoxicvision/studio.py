@@ -84,8 +84,8 @@ def _verified_model(dataset, name):
 
 
 class _Studio:
-    def __init__(self, experiment, *, ctc_demo=False):
-        self.ctc_demo = ctc_demo
+    def __init__(self, experiment, *, nk_demo=False):
+        self.nk_demo = nk_demo
         self.exp = experiment
         self.workspace = experiment.workspace
         self.projects = _child(self.workspace, "segmentations")
@@ -114,7 +114,7 @@ class _Studio:
             reports = [d.name for d in _entries(p / "evaluation", "comparison.json")]
             datasets.append(dict(name=p.name, counts=read_json(p / "manifest.json")["counts"],
                                  models=models, reports=reports))
-        return dict(ctc_demo=self.ctc_demo, root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
+        return dict(nk_demo=self.nk_demo, root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
                     operations=OPERATIONS, operation_groups=OPERATION_GROUPS,
                     methods=SEGMENTERS, backends=backend_info(), verified=sorted(self.verified),
                     runs=sorted(runs, key=lambda r: r["created"], reverse=True), datasets=datasets,
@@ -138,11 +138,11 @@ class _Studio:
             if "train_loss" in event:
                 self.job["history"] = [*self.job["history"], event]
 
-        if action == "ctc":
-            if not self.ctc_demo:
-                raise ValueError("Open the Cell Tracking Challenge demo first.")
-            from .ctc import create_ctc_demo
-            create_ctc_demo(self.exp.root, progress=progress)
+        if action == "nk":
+            if not self.nk_demo:
+                raise ValueError("Open the NK-cell demo first.")
+            from .nk import create_nk_demo
+            create_nk_demo(self.exp.root, progress=progress)
             self.exp.rescan()
             return
         if action == "check_model":
@@ -224,7 +224,7 @@ class _Studio:
                 return {}
             if self.job.get("busy"):
                 raise ValueError("Wait for the current job to finish")
-            if action in ("run", "preview", "thresholds", "curate", "train", "evaluate", "check_model", "adopt", "ctc"):
+            if action in ("run", "preview", "thresholds", "curate", "train", "evaluate", "check_model", "adopt", "nk"):
                 self.cancel.clear()
                 self.job = dict(busy=True, history=[], action=action)
                 self.worker = threading.Thread(target=self._worker, args=(action, data), daemon=False)
@@ -235,7 +235,15 @@ class _Studio:
             if action == "duplicates":
                 return self.exp.duplicates()
             if action == "thumbnail":
-                return _plane(self.exp.read(data["id"], frame=data.get("frame", 0))[0], size=384 if "frame" in data else 140)
+                frame = self.exp.read(data["id"], frame=data.get("frame", 0))
+                size = 384 if "frame" in data else 140
+                if self.nk_demo and self.record(data["id"])["channels"] == ["Green excess", "Red"]:
+                    step = max(1, (max(frame.shape[1:]) + size - 1) // size)
+                    excess, red = frame[:, ::step, ::step]
+                    green = np.minimum(red.astype(np.uint16) + excess, 255)
+                    pixels = np.stack((red, green, red, np.full_like(red, 255)), axis=-1)
+                    return dict(data=encoded(pixels, "u1"), width=red.shape[1], height=red.shape[0], rgba=True)
+                return _plane(frame[0], size=size)
             if action == "rescan":
                 self.exp.rescan(**data)
             elif action == "groups":
@@ -297,8 +305,8 @@ class _Studio:
 class StudioSession:
     """Running local workspace. Use as a context manager or call close()."""
 
-    def __init__(self, experiment, port, *, password=None, ctc_demo=False):
-        studio = self.studio = _Studio(experiment, ctc_demo=ctc_demo)
+    def __init__(self, experiment, port, *, password=None, nk_demo=False):
+        studio = self.studio = _Studio(experiment, nk_demo=nk_demo)
         token = secrets.token_urlsafe(32)
 
         class Handler(_ReviewHandler):
@@ -369,17 +377,17 @@ class StudioSession:
         self.close()
 
 
-def launch_studio(root, *, workspace=None, port=0, open_browser=True, ctc_demo=False):
+def launch_studio(root, *, workspace=None, port=0, open_browser=True, nk_demo=False):
     """Start a local experiment manager on a loopback port and return its session.
 
     Supply a raw folder or an open Experiment. Use workspace to keep analysis
     outside a read-only source tree. In a notebook keep the session alive.
-    Use ctc_demo=True only with a dedicated tutorial folder and a separate
-    workspace. It enables the Cell Tracking Challenge download control.
+    Use nk_demo=True only with a dedicated tutorial folder and a separate
+    workspace. It enables the NK-cell download control.
     """
     exp = root if hasattr(root, "records") else open_experiment(
-        root, workspace=workspace, folder_levels=["dataset"] if ctc_demo else None)
-    session = StudioSession(exp, port, ctc_demo=ctc_demo)
+        root, workspace=workspace, folder_levels=["dataset"] if nk_demo else None)
+    session = StudioSession(exp, port, nk_demo=nk_demo)
     if open_browser:
         webbrowser.open(session.url)
     return session

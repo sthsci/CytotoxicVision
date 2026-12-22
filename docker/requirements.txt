@@ -7,6 +7,7 @@ pylibCZIrw==6.1.0
 Pillow==12.1.1
 scikit-image==0.26.0
 PyWavelets==1.9.0
+imageio-ffmpeg==0.6.0
 matplotlib==3.10.8
 numba==0.64.0
 cellpose==4.3

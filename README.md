@@ -12,7 +12,7 @@
 
 <p align="center">
   <strong><a href="#quick-start">Quick start</a></strong> &nbsp;·&nbsp;
-  <strong><a href="https://sthsci.github.io/CytotoxicVision/demo.html">HeLa demo</a></strong> &nbsp;·&nbsp;
+  <strong><a href="https://sthsci.github.io/CytotoxicVision/demo.html">NK-cell demo</a></strong> &nbsp;·&nbsp;
   <a href="https://sthsci.github.io/CytotoxicVision/studio.html">User guide</a> &nbsp;·&nbsp;
   <a href="https://sthsci.github.io/CytotoxicVision/api.html">Python API</a> &nbsp;·&nbsp;
   <a href="https://github.com/sthsci/CytotoxicVision/releases">Releases</a> &nbsp;·&nbsp;
@@ -26,9 +26,9 @@ examples to fine-tune Cellpose and inspect both models on the same held-out imag
 
 ## Quick start
 
-**Start with the [interactive HeLa tutorial](https://sthsci.github.io/CytotoxicVision/demo.html).** Compare six thresholds, correct a merged nucleus and export an eight-frame mask TIFF. You can use a CPU without downloading model weights.
+**Start with the [interactive NK-cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html).** Compare six thresholds, separate touching targets and export an eight-frame mask TIFF. You can use a CPU without downloading model weights.
 
-For the Mac launcher or Docker, [download and extract the 2.1.0 source](https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.0.zip). For the Python desktop app, skip to [native installation](#native-python-installation).
+For the Mac launcher or Docker, [download and extract the 2.1.1 source](https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.1.zip). For the Python desktop app, skip to [native installation](#native-python-installation).
 
 **On a Mac**, start Docker Desktop. If you have Apple's command line developer tools, run `bash macos/build.sh` once from the repository root. Double-click `local-data/CytotoxicVision.app` in Finder. Choose **Try demo**, **Open experiment** or **Open mask project**. The workspace opens inside the app. Use **Show output** to find your results and **Project chooser** to return to the launcher. **Resume workspace** reopens the running session.
 
@@ -40,16 +40,16 @@ docker compose up --build
 
 The first build downloads the software. The tutorial asks separately before downloading images. See [Docker setup and model checks](https://sthsci.github.io/CytotoxicVision/docker.html) for storage locations and how to open your own acquisitions.
 
-### Segment nuclei in a time-lapse movie
+### Segment targets in NK-cell time-lapse movies
 
-The MitoCheck Consortium's **Fluo-N2DL-HeLa** recordings show H2B–GFP-labelled nuclei at 30-minute intervals. Read the [Cell Tracking Challenge conditions of use](https://celltrackingchallenge.net/datasets/) before downloading the [training data](https://celltrackingchallenge.net/2d-datasets/). The images and annotations are subject to separate terms. Do not redistribute them. Check permission requirements for public scientific work outside the challenge and for commercial use. Publications should acknowledge the Cell Tracking Challenge and cite [Maška et al. (2023)](https://doi.org/10.1038/s41592-023-01879-y).
+In [Movie S1](https://doi.org/10.1371/journal.pone.0141074.s001), look for the band of green CHP134 cells that touch each other. In [Movie S2](https://doi.org/10.1371/journal.pone.0141074.s002), watch a K562 target break into bright fragments. How many outlines would you draw? Calcein marks the targets. One target can yield several masks, so counting masks cannot tell you how many cells the NK cells killed.
 
-1. Choose **Download movies · 182 MB**. Select **01.ome.tif** in the catalogue and press **Play**. Drag the timeline to find dim or touching nuclei.
-2. Choose **Try nuclear segmentation**. Studio sets up percentile normalisation and Otsu thresholding for frames `0:8` (indices 0–7).
-3. Use **Compare thresholds** to inspect Otsu, Yen, Li, ISODATA, Triangle and Mean on one frame. Select a result and check its outlines again on frame 7.
-4. Click **Segment & edit masks**. Split merged nuclei, draw missing contours and enter a reviewer name. Set the frame status, then **Save changes**. **Review runs** returns to the run list.
+1. Choose **Download movies · 1.5 MB**. Select **CHP134.ome.tif** and press **Play**.
+2. Choose **Try target segmentation**. Studio normalises the **Green excess** channel and applies Otsu thresholding to frames `0:8` (indices 0–7).
+3. Use **Compare thresholds** to inspect Otsu, Yen, Li, ISODATA, Triangle and Mean. Check your preferred outlines again on frame 7.
+4. Click **Segment & edit masks**. Split joined targets, draw missing contours and save each reviewed frame.
 
-See the [step-by-step tutorial](https://sthsci.github.io/CytotoxicVision/demo.html). For training practice, review both recordings and group by `file`. Two recordings allow a training and validation split. A [comparison on an independent test set](https://sthsci.github.io/CytotoxicVision/learning.html) needs at least three groups.
+© 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL and Lee DA, [PLOS ONE](https://doi.org/10.1371/journal.pone.0141074). Both movies are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). CytotoxicVision converts the rendered MP4s to 8-bit OME-TIFF stacks, retaining red for context and deriving green excess as `max(G - max(R, B), 0)`. Use the demo for annotation practice. Quantitative fluorescence measurements require the original acquisitions. [Credits and conversion details](https://sthsci.github.io/CytotoxicVision/demo.html#nk-source).
 
 ### Native Python installation
 
@@ -76,15 +76,15 @@ py -3.11 -m venv .venv
 
 </details>
 
-### Start with raw images
+### Start the tutorial or open your own images
 
 ```bash
-python -m pip install "cytotoxicvision[desktop,processing]==2.1.0"
-cytotoxicvision studio --demo raw
+python -m pip install "cytotoxicvision[desktop,processing]==2.1.1"
+cytotoxicvision studio --demo nk-demo
 ```
 
-The native tutorial uses a dedicated `raw` folder for the movies and creates
-`raw-analysis` beside it. Run the tutorial from a private working directory.
+The native tutorial uses a dedicated `nk-demo` folder for the movies and creates
+`nk-demo-analysis` beside it. Run the tutorial from a private working directory.
 Keep movies, analysis results and notebook outputs out of public repositories.
 Repeat the command to continue. Add `--browser` to
 use the local web interface. Run `cytotoxicvision studio` without a path
@@ -93,39 +93,38 @@ to choose an experiment folder in the desktop app.
 | Optional extra | Function |
 | --- | --- |
 | `io` | Nikon ND2, Zeiss CZI, PNG, JPEG and compressed TIFF codecs |
-| `processing` | scikit-image preprocessing, thresholding, watershed and object measurements |
+| `processing` | FFmpeg movie decoding, scikit-image preprocessing, thresholding, watershed and object measurements |
 | `cellpose` | Cellpose 4 inference, training and model evaluation |
 | `stardist` | StarDist 2D inference with TensorFlow |
 | `all` | Desktop, readers and both segmentation engines on compatible platforms |
 
-For example, run `python -m pip install "cytotoxicvision[desktop,io,cellpose]==2.1.0"`.
+For example, run `python -m pip install "cytotoxicvision[desktop,io,cellpose]==2.1.1"`.
 Pretrained models may download weights on first use. For a read-only source folder
 use `cytotoxicvision studio images --workspace analysis`. The studio supports 2D
 and time series, with explicit selection or projection of Z stacks.
 
 ### Python example
 
-After reviewing the [data conditions](https://celltrackingchallenge.net/datasets/),
-use `create_ctc_demo` to download the training ZIP or reuse a verified local
-import. If you already have the original ZIP, pass
-`archive="Fluo-N2DL-HeLa.zip"` to import it offline.
+Use `create_nk_demo` to fetch both PLOS movies or reuse a verified import.
+For offline use, pass `source_dir="originals"` with the two publisher files
+`pone.0141074.s001.mp4` and `pone.0141074.s002.mp4` in that directory.
 
 ```python
 import cytotoxicvision as cv
 
-root = cv.create_ctc_demo("raw")
-experiment = cv.open_experiment(root, workspace="raw-analysis", folder_levels=["dataset"])
+root = cv.create_nk_demo("nk-demo")
+experiment = cv.open_experiment(root, workspace="nk-demo-analysis", folder_levels=["dataset"])
 if not experiment.records:
     experiment.rescan()
-first, = experiment.select(path="Fluo-N2DL-HeLa/01.ome.tif", error=None)
-layer = dict(name="Nuclei", channel="H2B-GFP", steps=cv.Pipeline().normalize().steps,
+first, = experiment.select(path="NK-cell/CHP134.ome.tif", error=None)
+layer = dict(name="Targets", channel="Green excess", steps=cv.Pipeline().normalize().steps,
              method="threshold", params={"algorithm": "otsu"})
 raw, processed, masks = cv.preview(experiment, first, layer, frame=0)
 print(cv.quality(masks))
 project, = cv.run_batch(experiment, [first], [layer], frames=range(8))
 ```
 
-The [tutorial notebook](https://github.com/sthsci/CytotoxicVision/blob/v2.1.0/notebooks/experiment.ipynb) compares six thresholds
+The [tutorial notebook](https://github.com/sthsci/CytotoxicVision/blob/v2.1.1/notebooks/experiment.ipynb) compares six thresholds
 and opens a review project. The [Python API](https://sthsci.github.io/CytotoxicVision/api.html) covers
 folder selection, preprocessing, segmentation and training.
 
@@ -291,7 +290,7 @@ listed in `requirements.txt`; the editor installs its own dependencies through p
 
 See the [roadmap](https://github.com/sthsci/CytotoxicVision/blob/main/docs/roadmap.md) for planned tracking, cell-interaction,
 fluorescence and cytotoxicity analyses. The [release guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md)
-covers version `2.1.0`, PyPI installation and Zenodo archiving.
+covers version `2.1.1`, PyPI installation and Zenodo archiving.
 
 For help or bug reports, [open an issue](https://github.com/sthsci/CytotoxicVision/issues)
 with your package version, operating system and steps to reproduce the problem.
@@ -321,16 +320,17 @@ what has been checked and what still needs evaluation.
 
 ## License and citation
 
-CytotoxicVision is licensed under the [MIT License](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE).
+CytotoxicVision software uses the [MIT License](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE). The tutorial movies are separately licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-For analyses carried out with version 2.1.0, cite the following release.
+For analyses carried out with version 2.1.1, cite the following release.
 
 > Sung, E., Hosty, C., O'Hanlon, D., & Perez-Carrasco, R. (2026).
-> *CytotoxicVision: microscopy experiments and segmentation* (Version 2.1.0) [Computer software]. Zenodo.
-> [10.5281/zenodo.25530910](https://doi.org/10.5281/zenodo.25530910).
+> *CytotoxicVision: microscopy experiments and segmentation* (Version 2.1.1) [Computer software]. Zenodo.
+> [CytotoxicVision releases](https://doi.org/10.5281/zenodo.17011640).
 
 If you used an earlier version, cite the corresponding record in the
 [Zenodo version history](https://doi.org/10.5281/zenodo.17011640), including
+[version 2.1.0](https://doi.org/10.5281/zenodo.25530910),
 [version 2.0.0](https://doi.org/10.5281/zenodo.25527218), the
 [standalone editor 1.0.1](https://doi.org/10.5281/zenodo.25522798) and the
 [original 2025 pipeline](https://doi.org/10.5281/zenodo.17011641).

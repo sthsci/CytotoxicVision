@@ -70,7 +70,7 @@ function check(set, value, change) {
 }
 const algorithms={
   manual:["Manual cutoff","Choose an intensity in the processed image. Bright objects must exceed it. Dark objects must fall below it.","value"],
-  otsu:["Otsu","Minimises variation within two classes. Start here for bright nuclei on a dark background."],
+  otsu:["Otsu","Minimises variation within two classes. Start here for bright objects on a dark background."],
   mean:["Mean","Uses the average intensity. A few very bright objects can raise the cutoff across the field."],
   yen:["Yen","Separates classes using histogram entropy. Compare faint objects against Otsu."],
   li:["Li","Iteratively minimises cross-entropy. Inspect faint foreground and uneven backgrounds."],
@@ -78,8 +78,8 @@ const algorithms={
   triangle:["Triangle","Uses the tail of a skewed histogram. Try this when the background occupies most pixels."],
   minimum:["Minimum","Looks for a valley between two smoothed histogram peaks. A single broad peak may give no solution."],
   multiotsu:["Multi-Otsu","Separates several brightness classes. Keep the brightest classes, or the darkest for dark foreground.","classes","foreground_classes"],
-  local_gaussian:["Local · Gaussian","Nearby pixels contribute most to the cutoff. Use a window wider than one nucleus.","block_size","offset"],
-  local_mean:["Local · mean","Uses the mean in a moving window. Small windows can exclude the centres of large nuclei.","block_size","offset"],
+  local_gaussian:["Local · Gaussian","Nearby pixels contribute most to the cutoff. Use a window wider than one object.","block_size","offset"],
+  local_mean:["Local · mean","Uses the mean in a moving window. Small windows can exclude the centres of large objects.","block_size","offset"],
   local_median:["Local · median","The neighbourhood median resists isolated bright spots. Large windows take longer.","block_size","offset"],
   niblack:["Niblack","Subtracts k times the local standard deviation from the local mean.","block_size","k"],
   sauvola:["Sauvola","Scales the local mean according to local contrast. Compare noisy and dim regions together.","block_size","k","r"],
@@ -248,7 +248,7 @@ async function movieFrame(){
   const image=await post("thumbnail",{id:focus,frame:n});
   if(request!==movieRequest)return;
   draw($("movie"),image);
-  txt("movieTime",n+" · "+(n/2)+" h");
+  txt("movieIndex","Frame "+n+" / "+$("movieFrame").max);
   if(playing){
     if(n>=Number($("movieFrame").max))return stopMovie();
     movieTimer=setTimeout(safe(async()=>{$("movieFrame").value=n+1;await movieFrame();}),250);
@@ -256,22 +256,22 @@ async function movieFrame(){
 }
 function demoPanel(record){
   stopMovie();
-  $("tutorial").hidden=!state.ctc_demo;
-  const ready=state.ctc_demo && record && !record.error;
-  $("demoHint").hidden=!state.ctc_demo;
-  $("movieDemo").hidden=$("tryCTC").hidden=!ready;
-  $("getCTC").hidden=!!ready;
-  $("ctcTerms").open=!ready;
-  $("fieldPanels").hidden=state.ctc_demo && !state.records.length;
+  $("tutorial").hidden=!state.nk_demo;
+  const ready=state.nk_demo && record && !record.error;
+  $("demoHint").hidden=!state.nk_demo;
+  $("movieDemo").hidden=$("tryNK").hidden=!ready;
+  $("getNK").hidden=!!ready;
+  $("fieldPanels").hidden=state.nk_demo && !state.records.length;
   $("fieldHeading").hidden=$("fieldPanels").hidden;
   if(!ready)return;
+  txt("movieTitle",record.path.split("/").at(-1)+" · "+record.shape[0]+" frames");
   $("movieFrame").max=record.shape[0]-1;$("movieFrame").value=0;
   safe(movieFrame)();
 }
-$("getCTC").onclick=safe(async()=>{
-  await job("ctc");await refresh();
+$("getNK").onclick=safe(async()=>{
+  await job("nk");await refresh();
   if(!state.records.length||state.records.some(r=>r.error))throw Error("Check the imported movies in the catalogue.");
-  message("Movies ready · Choose a sequence or try nuclear segmentation.");
+  message("Movies ready · Choose a sequence or try target segmentation.");
 });
 $("playMovie").onclick=safe(async()=>{
   if(playing)return stopMovie();
@@ -279,12 +279,14 @@ $("playMovie").onclick=safe(async()=>{
   playing=true;txt("playMovie","Pause");await movieFrame();
 });
 $("movieFrame").oninput=safe(async()=>{stopMovie();await movieFrame();});
-$("tryCTC").onclick=safe(async()=>{
+$("tryNK").onclick=safe(async()=>{
   if(layers.length && !confirm("Set up the tutorial layer? Saved runs and presets will stay unchanged."))return;
   layers=[];activeLayer=0;
   openField(state.records.find(r=>r.id===focus),"threshold");
   $("frames").value="0:"+Math.min(field().shape[0],8);$("frame").value=0;
-  layer().name="Nuclei";
+  layer().name="Targets";
+  layer().channel=0;
+  layer().params.algorithm="otsu";
   layer().steps=[{name:"normalize",params:structuredClone(state.operations.normalize)}];
   fieldChanged();
   await preview(true);
@@ -329,7 +331,7 @@ async function job(action, payload) {
   const bar=document.querySelector("progress");
   bar.hidden=$("cancel").hidden=false; bar.removeAttribute("value");
   message(({check_model:"Testing the model on a synthetic image. First use can download weights…",
-    ctc:"Contacting the Cell Tracking Challenge archive…", thresholds:"Testing six thresholds on this frame…",
+    nk:"Preparing NK cell movies…", thresholds:"Testing six thresholds on this frame…",
     adopt:"Checking the model and training dataset…",run:"Preparing segmentation…", preview:"Preparing preview…"})[action] || "Starting "+action+"…");
   try {
     await post(action,payload);
@@ -343,10 +345,11 @@ async function job(action, payload) {
         historyPlots(s.history); bar.max=payload.options.epochs; bar.value=p.epoch;
       } else if(p.stage==="download"){
         if(p.total){bar.max=p.total;bar.value=p.completed;}
-        message("Downloading HeLa movies · "+(p.completed/1048576).toFixed(1)+" MiB received");
+        message("Downloading NK cell movies · "+(p.completed/1e6).toFixed(1)+" MB received");
       } else if(p.total) {
         bar.max=p.total; bar.value=p.completed;
-        message((p.stage || p.model || action)+" · "+p.completed+" / "+p.total);
+        const stage=p.stage==="convert"?"Converting movie frames":p.stage || p.model || action;
+        message(stage+" · "+p.completed+" / "+p.total);
       }
       await new Promise(done=>setTimeout(done,350));
     }
@@ -571,7 +574,7 @@ function methodEditor(){
   txt("predict",m==="import"?"Preview masks":m==="manual"?"Preview layer":"Test segmentation");
   txt("runEdit",m==="manual"?"Create & edit masks →":m==="import"?"Import & edit masks →":"Segment & edit masks →");
   txt("advice",missing?methods[missing.method]+" unavailable. Open Models for details.":m==="import"?"Select one acquisition at a time.":!info?"Creates empty masks for manual annotation.":!info.available?
-    "Install cytotoxicvision["+info.extra+"] in this Python environment.":m==="watershed"?"Enter otsu or an intensity value. Nearby peaks can split touching cells.":m==="threshold"?"Each connected region becomes one object. Use Watershed when adjacent nuclei merge.":"Use a built-in model or a trusted weights path.");
+    "Install cytotoxicvision["+info.extra+"] in this Python environment.":m==="watershed"?"Enter otsu or an intensity value. Nearby peaks can split touching cells.":m==="threshold"?"Each connected region becomes one object. Use Watershed when adjacent cells merge.":"Use a built-in model or a trusted weights path.");
 }
 function layerEditor(){
   invalidate();
@@ -661,6 +664,11 @@ function draw(canvas,image,mask,errors=false,fill=false,outline=true) {
   const {width:w,height:h}=image;
   canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext("2d"),data=ctx.createImageData(w,h),pixels=decode(image.data);
+  if(image.rgba){
+    data.data.set(pixels);
+    ctx.putImageData(data,0,0);
+    return;
+  }
   const marks=mask&&new Uint32Array(decode(mask).buffer);
   for(let i=0;i<pixels.length;i++){
     const v=pixels[i],id=marks?.[i],j=i*4;
@@ -934,7 +942,7 @@ async function refresh(){
   filterOperations();
   options($("method"),Object.entries(methods).map(([key,name])=>[key,name+(state.backends[key]?.available===false?" · unavailable":"")]));
   modelStatus();variableFilters();
-  if(state.ctc_demo && $("groupBy").value==="donor")$("groupBy").value="file";
+  if(state.nk_demo && $("groupBy").value==="donor")$("groupBy").value="file";
   $("thumbs").classList.toggle("active",thumbnails);
   options($("preset"),state.recipes.length?state.recipes:[["","No saved presets"]]);
   options($("dataset"),state.datasets.map(d=>d.name));options($("evalData"),state.datasets.map(d=>d.name));

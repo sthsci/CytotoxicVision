@@ -8,19 +8,18 @@ channels and one or more editable mask layers.
 Open a session
 --------------
 
-.. autofunction:: cytotoxicvision.ctc.create_ctc_demo
+.. autofunction:: cytotoxicvision.nk.create_nk_demo
 
-Use a dedicated directory for the two movies. Keep the catalogue, analysis
-outputs and any local ZIP outside it. The importer checks the two movie
-checksums against ``Fluo-N2DL-HeLa/provenance.json`` on reuse. An incomplete
-import, modified movie or unrelated file can raise ``FileExistsError``.
-Preserve your existing files and choose an empty destination if necessary.
+Use a dedicated directory for the movies and a separate analysis
+workspace. The importer checks the original MP4 files against their
+expected SHA-256 digests and uses FFmpeg to convert the RGB
+frames. See :ref:`movie credits and conversion details <nk-source>`.
 
-After reading the :ref:`CTC conditions <ctc-source>`, you can use the
-original training ZIP offline. This example assumes the ZIP is already in
-the current directory. To download it from the organisers instead, omit
-``archive``. A download failure raises ``OSError``. An invalid archive or
-an incompatible frame raises ``ValueError``.
+The example downloads both movies from PLOS. To work offline, pass
+``source_dir="originals"`` to ``cv.create_nk_demo`` with both original
+files in that directory, named ``pone.0141074.s001.mp4`` and
+``pone.0141074.s002.mp4``. The progress callback reports bytes during
+``download`` and frames during ``convert``.
 
 .. code-block:: python
 
@@ -30,15 +29,15 @@ an incompatible frame raises ``ValueError``.
        if event["completed"] == event["total"] and event["total"]:
            print(event["stage"], event["completed"])
 
-   root = cv.create_ctc_demo("raw", archive="Fluo-N2DL-HeLa.zip", progress=report)
-   experiment = cv.open_experiment(root, workspace="raw-analysis", folder_levels=["dataset"])
+   root = cv.create_nk_demo("nk-demo", progress=report)
+   experiment = cv.open_experiment(root, workspace="nk-demo-analysis", folder_levels=["dataset"])
    if not experiment.records:
        experiment.rescan()
    print(experiment.summary())
-   session = cv.launch_studio(experiment, ctc_demo=True)
+   session = cv.launch_studio(experiment, nk_demo=True)
 
 If Studio previously created an empty catalogue while waiting for a
-download, call ``experiment.rescan()`` after importing the archive from
+download, call ``experiment.rescan()`` after importing the movies from
 Python. The **Download movies** button performs this rescan automatically.
 
 .. autofunction:: cytotoxicvision.studio.launch_studio
@@ -87,15 +86,15 @@ Compare thresholds on one image
 The following example uses the first movie from :doc:`api`. It applies
 percentile normalisation once and tests the same six algorithms as the
 **Compare thresholds** button. The number of objects can increase when a
-single nucleus breaks into fragments. Inspect the outlines at both ends
+single target breaks into fluorescent fragments. Inspect the outlines at both ends
 of the selected interval before committing to a method.
 
 .. code-block:: python
 
    import cytotoxicvision as cv
 
-   experiment = cv.load_experiment("raw-analysis")
-   first, = experiment.select(path="Fluo-N2DL-HeLa/01.ome.tif", error=None)
+   experiment = cv.load_experiment("nk-demo-analysis")
+   first, = experiment.select(path="NK-cell/CHP134.ome.tif", error=None)
    recipe = cv.Pipeline().normalize()
    for t in (0, 7):
        image = recipe.apply(experiment.read(first["id"], frame=t)[0])
@@ -104,18 +103,17 @@ of the selected interval before committing to a method.
            print(t, algorithm, cv.quality(labels)["count"])
 
 Use one layer per prediction method to review alternatives in a single
-project. This example needs the Cellpose and StarDist extras. Both models
-can download weights on first use. Open **Models** and choose **Test model**
-to check that a backend can make a prediction. Assess accuracy separately
-on reviewed examples.
+project. Here both methods use the same green signal. Watershed can
+separate touching cells, but it can also split one irregular target.
+Inspect the two layers against the same frame.
 
 .. code-block:: python
 
    layers = [
-       dict(name="StarDist nuclei", channel="H2B-GFP", method="stardist",
-            params={"model": "2D_versatile_fluo", "prob_thresh": 0.5}),
-       dict(name="Cellpose nuclei", channel="H2B-GFP", method="cellpose",
-            params={"device": "auto", "model": "cpsam"}),
+       dict(name="Otsu", channel="Green excess", steps=recipe.steps,
+            method="threshold", params={"algorithm": "otsu"}),
+       dict(name="Watershed", channel="Green excess", steps=recipe.steps,
+            method="watershed", params={"min_distance": 6}),
    ]
    runs = cv.run_batch(experiment, [first], layers, frames=range(8))
 
@@ -170,10 +168,10 @@ illumination estimate still changes from frame to frame.
 
    import cytotoxicvision as cv
 
-   experiment = cv.load_experiment("raw-analysis")
-   movies = experiment.select(dataset="Fluo-N2DL-HeLa", error=None)
+   experiment = cv.load_experiment("nk-demo-analysis")
+   movies = experiment.select(dataset="NK-cell", error=None)
    recipe = cv.Pipeline().illumination_correction(sigma=40, max_gain=2).normalize()
-   layer = dict(name="Nuclei", channel="H2B-GFP", steps=recipe.steps,
+   layer = dict(name="Targets", channel="Green excess", steps=recipe.steps,
                 scope="series", method="watershed", params={"min_distance": 6})
    frames = [0, 2]
    raw, processed, labels = cv.preview(experiment, movies[0], layer,
@@ -257,8 +255,8 @@ Compare models on matched fields
 --------------------------------
 
 A comparison needs approved examples from at least three independent
-groups. The two CTC recordings provide training and validation groups
-only. In a study with several wells per donor, group by donor to evaluate
+groups. The two NK-cell movies allow a practice split by file for
+training and validation only. In a study with several wells per donor, group by donor to evaluate
 transfer to other donors. Use the validation split for
 model selection and reserve the test split for the final comparison.
 The :doc:`learning` guide describes how to create the dataset and

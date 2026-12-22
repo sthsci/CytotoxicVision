@@ -166,6 +166,8 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
                           model=", ".join(s[2] for s in specs), versions=versions,
                           layers=layers, fitted_steps=[p.steps for _, p, _, _ in specs],
                           created_utc=now(), source_sha256=experiment.checksum(r["id"]))
+        if credit := r.get("metadata", {}).get("attribution"):
+            provenance["attribution"] = credit
         for spec in layers:
             if spec.get("method") == "import":
                 src = experiment.record(spec["params"]["source"])

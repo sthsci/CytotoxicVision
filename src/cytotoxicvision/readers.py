@@ -63,10 +63,14 @@ def _ome(image):
                 times[t] = time
         if 'ExposureTime' in plane.attrib:
             exposure.setdefault(str(c), _quantity(plane, 'ExposureTime', seconds))
+    metadata = {'name': image.get('Name'), 'date': image.findtext('{*}AcquisitionDate'),
+                'channel_info': [c.attrib for c in channels], 'first_exposure_s': exposure}
+    description = image.findtext('{*}Description') or ''
+    if description.startswith('CytotoxicVision tutorial. '):
+        metadata['attribution'] = description
     return dict(names=[c.get('Name') or c.get('Fluor') for c in channels],
                 spacing=[_quantity(pixels, 'PhysicalSize' + a, lengths) for a in 'XYZ'], times=times,
-                metadata={'name': image.get('Name'), 'date': image.findtext('{*}AcquisitionDate'),
-                          'channel_info': [c.attrib for c in channels], 'first_exposure_s': exposure})
+                metadata=metadata)
 
 
 def _imagej(series, info):

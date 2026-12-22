@@ -1,7 +1,10 @@
-What we tested in version 2.1
-=======================================
+Validation record
+=================
 
-The `release commit <https://github.com/sthsci/CytotoxicVision/commit/cd414d34c3f1aefeeb6b770df2ae7d08e07d6a3a>`_
+The following results describe version 2.1.0. They predate the
+:doc:`NK-cell tutorial <demo>` in 2.1.1.
+
+The `2.1.0 release commit <https://github.com/sthsci/CytotoxicVision/commit/cd414d34c3f1aefeeb6b770df2ae7d08e07d6a3a>`_
 passed the `editor, tutorial and desktop checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51082291557>`_
 and the `Docker CPU checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51082291607>`_
 on both x86-64 and ARM64.
@@ -46,9 +49,7 @@ from its own instruments and specimens.
        script. Both models scored equally at the two IoU thresholds. This
        gives no estimate of the benefit of fine-tuning on experimental data.
    * - Installation
-     - The Mac app played the two :ref:`HeLa sequences <ctc-source>`
-       in Docker. We compared thresholds and reopened an eight-frame
-       run in the mask editor. The model checks ran inference with
+     - The Mac app ran in Docker. The model checks ran inference with
        Cellpose-SAM and StarDist on a test image.
        Tests exercise container sign-in, read-only input, saving a review,
        restarting, and reopening a standalone mask project.
@@ -65,10 +66,12 @@ Chromium installation instead.
 
 .. code-block:: console
 
-   python -m pip install -e ".[test]"
+   python -m pip install -e ".[test,docs]"
    python -m pytest -q
    npm ci
    npm test
+   python -m sphinx -W -b html docs/source build/site
+   node tests/check_tutorial.cjs build/site/demo.html
    python tests/run_browser_checks.py
    python tests/run_studio_checks.py
 

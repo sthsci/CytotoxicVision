@@ -1,7 +1,7 @@
 Work with your own experiment
 =============================
 
-For a guided first run, follow the :doc:`HeLa time-lapse tutorial <demo>`.
+For a guided first run, follow the :doc:`NK-cell time-lapse tutorial <demo>`.
 The same controls work with your own acquisitions. See :doc:`docker` for the
 Mac launcher and Docker setup.
 
@@ -24,7 +24,7 @@ formats. Choose extras to match your data and analysis.
    * - io
      - ND2, CZI, PNG, JPEG and additional compressed TIFF codecs. See :doc:`import` for restrictions.
    * - processing
-     - scikit-image, thresholding, watershed, object measurements and wavelet denoising.
+     - scikit-image, thresholding, watershed, object measurements, wavelet denoising and FFmpeg for the NK-cell demo.
    * - cellpose
      - Cellpose 4, processing, training and loss plots. PyTorch determines accelerator support.
    * - stardist
@@ -35,7 +35,7 @@ formats. Choose extras to match your data and analysis.
      - Jupyter tools and the optional napari launcher, respectively.
 
 To add both neural segmentation engines to the Python app, run
-``python -m pip install "cytotoxicvision[desktop,cellpose,stardist]==2.1.0"``.
+``python -m pip install ".[desktop,cellpose,stardist]"`` from the project root.
 Open **Models** and select **Test model**. An installed package may still need
 to download weights on first use. Only load checkpoints from trusted sources.
 For GPU installation consult the

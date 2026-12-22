@@ -63,7 +63,7 @@ class EditorWindow(QMainWindow):
             self.page.triggerAction(QWebEnginePage.WebAction.RequestClose)
 
 
-def run(project, *, studio=False, workspace=None, ctc_demo=False):
+def run(project, *, studio=False, workspace=None, nk_demo=False):
     app = QApplication(sys.argv[:1])
     app.setApplicationName('CytotoxicVision')
     # The application-wide icon also identifies this process in the macOS Dock.
@@ -82,7 +82,7 @@ def run(project, *, studio=False, workspace=None, ctc_demo=False):
             if (folder / 'experiment.json').is_file():
                 from .experiment import load_experiment
                 project = load_experiment(folder)
-            session = launch_studio(project, workspace=workspace, open_browser=False, ctc_demo=ctc_demo)
+            session = launch_studio(project, workspace=workspace, open_browser=False, nk_demo=nk_demo)
     else:
         session = launch(project, open_browser=False)
     with session:

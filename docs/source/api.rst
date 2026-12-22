@@ -28,7 +28,7 @@ Choose a starting point
        :func:`~cytotoxicvision.experiment.load_experiment`,
        :class:`~cytotoxicvision.experiment.Experiment`
    * - Try the graphical workflow
-     - :func:`~cytotoxicvision.ctc.create_ctc_demo`,
+     - :func:`~cytotoxicvision.nk.create_nk_demo`,
        :func:`~cytotoxicvision.demo.create_demo_experiment`,
        :func:`~cytotoxicvision.studio.launch_studio`
    * - Transform a channel
@@ -68,27 +68,27 @@ Choose a starting point
 A first analysis
 ----------------
 
-This example repeats the :doc:`HeLa tutorial <demo>` from Python.
-Install ``cytotoxicvision[processing]==2.1.0``. Read the
-:ref:`data conditions <ctc-source>` before running the download.
-The first call fetches the 182 MB training archive unless an intact
-import already exists. To use a local ZIP, see :doc:`workflow`.
+This example repeats the :doc:`NK-cell tutorial <demo>` from Python.
+Run ``python -m pip install ".[processing]"`` in the project root.
+The first call downloads two :ref:`CC BY 4.0 movies <nk-source>` from
+PLOS (about 1.5 MB) and converts them into OME-TIFF stacks. To use
+local MP4 files instead, see :doc:`workflow`.
 
 .. code-block:: python
 
    import cytotoxicvision as cv
 
-   root = cv.create_ctc_demo("raw")
-   experiment = cv.open_experiment(root, workspace="raw-analysis", folder_levels=["dataset"])
+   root = cv.create_nk_demo("nk-demo")
+   experiment = cv.open_experiment(root, workspace="nk-demo-analysis", folder_levels=["dataset"])
    if not experiment.records:
        experiment.rescan()
-   first, = experiment.select(path="Fluo-N2DL-HeLa/01.ome.tif", error=None)
+   first, = experiment.select(path="NK-cell/CHP134.ome.tif", error=None)
    print(first["shape"], first["channels"])
-   nuclei = dict(name="Nuclei", channel="H2B-GFP", steps=cv.Pipeline().normalize().steps,
-                 method="threshold", params={"algorithm": "otsu"})
-   raw, processed, labels = cv.preview(experiment, first, nuclei, frame=0)
+   targets = dict(name="Targets", channel="Green excess", steps=cv.Pipeline().normalize().steps,
+                  method="threshold", params={"algorithm": "otsu"})
+   raw, processed, labels = cv.preview(experiment, first, targets, frame=0)
    print(cv.quality(labels))
-   project, = cv.run_batch(experiment, [first], [nuclei], frames=range(8))
+   project, = cv.run_batch(experiment, [first], [targets], frames=range(8))
    editor = cv.launch(project)
 
 Call ``editor.close()`` after saving corrections. A script must stay

@@ -17,9 +17,10 @@ struct LocalOrigin {
             && target.user == nil && target.password == nil
     }
 
-    static func permitsTerms(_ target: URL, clicked: Bool) -> Bool {
-        clicked && ["https://celltrackingchallenge.net/datasets/",
-                    "https://celltrackingchallenge.net/2d-datasets/"].contains(target.absoluteString)
+    static func permitsCredit(_ target: URL, clicked: Bool) -> Bool {
+        clicked && ["https://doi.org/10.1371/journal.pone.0141074.s001",
+                    "https://doi.org/10.1371/journal.pone.0141074.s002",
+                    "https://creativecommons.org/licenses/by/4.0/"].contains(target.absoluteString)
     }
 }
 
@@ -183,7 +184,7 @@ final class Workspace: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigati
         guard origin.allows(action.request.url) else {
             decisionHandler(.cancel)
             let clicked = action.navigationType == .linkActivated && action.sourceFrame.isMainFrame
-            if let target = action.request.url, LocalOrigin.permitsTerms(target, clicked: clicked) {
+            if let target = action.request.url, LocalOrigin.permitsCredit(target, clicked: clicked) {
                 NSWorkspace.shared.open(target)
             }
             return

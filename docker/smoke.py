@@ -39,14 +39,15 @@ def smoke(phase):
         catalogue = post('catalogue')
         fields = catalogue['records']
         if phase == 'tutorial':
-            assert not fields and catalogue['ctc_demo'] and catalogue['root'] == '/workspace/ctc'
-            assert 'FLUO-N2DL-HELA' in html
+            assert not fields and catalogue['nk_demo'] and catalogue['root'] == '/workspace/nk-demo'
+            assert catalogue['workspace'] == '/workspace/nk-demo-analysis'
+            assert 'Try target segmentation' in html and 'CC BY 4.0' in html
             return
         assert len(fields) == 6 and all(not field['error'] for field in fields)
         if phase == 'raw':
             assert catalogue['root'] == '/data'
             return
-        assert catalogue['root'] == '/data' and not catalogue['ctc_demo']
+        assert catalogue['root'] == '/data' and not catalogue['nk_demo']
         if phase == 'first':
             post('run', ids=[fields[0]['id']], frames=[0], z=0,
                  layers=[{'name': 'Cells', 'method': 'threshold', 'channel': 0}])

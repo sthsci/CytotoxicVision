@@ -52,6 +52,7 @@ def export_training(project, destination, *, mask_layer=0, frames=None):
                                 'status': json.loads(row['details'])['status'] if row else 'unreviewed',
                                 'image_sha256': sha256(stage / image_name), 'mask_sha256': sha256(stage / mask_name)})
         atomic_json(stage / 'manifest.json', {'dataset_id': dataset.identity, 'created_utc': now(),
+                    'attribution': dataset.metadata['provenance'].get('attribution'),
                     'mask_layer': mask_layer, 'image_channel': dataset.metadata['image_channels'][mask_layer],
                     'mask_name': dataset.channels[mask_layer], 'frames': records,
                     'semantics': 'Instance labels are local to each frame. Unreviewed masks are not validated ground truth.'})

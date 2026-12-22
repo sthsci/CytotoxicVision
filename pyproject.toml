@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cytotoxicvision"
-version = "2.1.0"
+version = "2.1.1"
 description = "Local microscopy experiments, segmentation, mask review and Cellpose fine-tuning"
 classifiers = ["Framework :: napari"]
 readme = "README.md"
@@ -16,7 +16,7 @@ dependencies = ["numpy>=1.26", "tifffile>=2024.8.30"]
 
 [project.optional-dependencies]
 io = ["nd2>=0.10", "pylibCZIrw>=4.1", "Pillow>=10", "imagecodecs>=2024.6"]
-processing = ["scikit-image>=0.25,<1", "PyWavelets>=1.6"]
+processing = ["scikit-image>=0.25,<1", "PyWavelets>=1.6", "imageio-ffmpeg>=0.6,<1"]
 cellpose = ["cytotoxicvision[processing]", "cellpose>=4.0.9,<5", "matplotlib>=3.8"]
 stardist = ["cytotoxicvision[processing]", "stardist>=0.9.1,<1", "tensorflow>=2.15"]
 all = ["cytotoxicvision[desktop,io,processing,cellpose,stardist]"]

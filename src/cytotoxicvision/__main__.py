@@ -28,7 +28,7 @@ def main():
     studio.add_argument('root', nargs='?', help='Image folder. Omit for a desktop folder picker.')
     studio.add_argument('--workspace', help='Analysis directory outside the raw data, if desired')
     studio.add_argument('--browser', action='store_true', help='Use the default browser instead of Qt')
-    studio.add_argument('--demo', action='store_true', help='Open the Cell Tracking Challenge tutorial and local movie cache')
+    studio.add_argument('--demo', action='store_true', help='Open the NK-cell tutorial and local movie cache')
     demo = sub.add_parser('demo', help='Create synthetic data without opening the editor')
     demo.add_argument('project')
     demo.add_argument('--scratch', action='store_true')
@@ -73,20 +73,23 @@ def main():
         if args.demo:
             root = Path(args.root).expanduser().absolute()
             root.mkdir(exist_ok=True, parents=True)
-            if any(p.name not in ('Fluo-N2DL-HeLa', '.DS_Store') for p in root.iterdir()):
-                parser.error('Choose a new tutorial folder. Existing data were left unchanged.')
+            from .nk import check_demo_folder
+            try:
+                check_demo_folder(root)
+            except FileExistsError as exc:
+                parser.error(str(exc))
             args.root = root
             args.workspace = args.workspace or root.with_name(root.name + '-analysis')
         if password:
             from .experiment import open_experiment
             from .studio import StudioSession
             exp = open_experiment(args.root, workspace=args.workspace, folder_levels=['dataset'] if args.demo else None)
-            return _serve(StudioSession(exp, args.port, password=password, ctc_demo=args.demo), 'Experiment', password)
+            return _serve(StudioSession(exp, args.port, password=password, nk_demo=args.demo), 'Experiment', password)
         if not (args.browser or args.no_browser):
             from .desktop import run
-            return run(args.root, studio=True, workspace=args.workspace, ctc_demo=args.demo)
+            return run(args.root, studio=True, workspace=args.workspace, nk_demo=args.demo)
         _serve(launch_studio(args.root, workspace=args.workspace, port=args.port, open_browser=not args.no_browser,
-                             ctc_demo=args.demo), 'Experiment')
+                             nk_demo=args.demo), 'Experiment')
     elif args.command == 'demo':
         print(create_demo(args.project, scratch=args.scratch))
     elif args.command == 'create':

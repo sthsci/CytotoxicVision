@@ -146,11 +146,12 @@ button.primary{position:relative;overflow:hidden}
 .tutorialIntro button{padding:10px 18px}
 #tutorial h1{margin:5px 0}
 #movieDemo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;margin-top:18px;align-items:center}
-#movieDemo p,#ctcTerms p{margin:8px 0}
+#movieDemo p,#movieCredits p{margin:8px 0}
 #movie{height:clamp(185px,27vh,345px)}
-#movieTime,#frameValue{font-variant-numeric:tabular-nums;color:var(--blue)}
-#ctcTerms{margin:12px 0 0}
-#ctcTerms a{color:var(--blue)}
+#movieIndex,#frameValue{font-variant-numeric:tabular-nums;color:var(--blue)}
+#movieTitle{overflow-wrap:anywhere}
+#movieCredits{margin:12px 0 0}
+#movieCredits a{color:var(--blue)}
 .settingsPanel{background:#fbfcfe}
 #demoHint{padding:9px 11px;background:#edf4fe;border:1px solid #c3d6ed;color:#234f7e;border-radius:8px;font-size:12px}
 #process .preview{position:sticky;top:46px}

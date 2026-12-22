@@ -21,4 +21,8 @@ local-data/
 /raw-analysis/
 /notebooks/raw/
 /notebooks/raw-analysis/
-Fluo-N2DL-HeLa.zip
+*.zip
+*.mp4
+*.ome.tif
+nk-demo/
+nk-demo-analysis/

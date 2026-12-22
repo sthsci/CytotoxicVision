@@ -1,5 +1,13 @@
 "use strict";
 
+for (const player of document.querySelectorAll("#cv-movies details")) {
+  const video = player.querySelector("video");
+  player.addEventListener("toggle", () => {
+    if (!player.open) video.pause();
+    else if (!video.src) video.src = player.querySelector("a").href;
+  });
+}
+
 const guide = document.querySelector("#cv-guide");
 const steps = [...document.querySelectorAll('span[id^="demo-"]')]
   .filter(anchor => anchor.id !== "demo-local")
@@ -33,14 +41,12 @@ for (let i = 0; i < Number(range.max); i++) {
 }
 function showRange() {
   const stop = Number(range.value);
-  const minutes = (stop - 1) * 30;
   document.querySelector("#cv-selection").textContent = "0:" + stop;
   for (const [i, frame] of [...frames.children].entries()) {
     frame.classList.toggle("included", i < stop);
   }
   document.querySelector("#cv-elapsed").textContent =
-    stop + (stop === 1 ? " frame" : " frames") + " · Last frame " + (stop - 1)
-    + " · Elapsed " + Math.floor(minutes / 60) + " h " + minutes % 60 + " min";
+    stop + (stop === 1 ? " frame" : " frames") + " · Last frame " + (stop - 1);
 }
 range.addEventListener("input", showRange);
 showRange();

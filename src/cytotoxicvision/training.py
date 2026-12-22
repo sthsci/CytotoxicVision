@@ -135,6 +135,8 @@ def _snapshot(dataset, stage, records, mask_layer, processed, group_by):
                         groups=groups, dataset_id=dataset.identity, revision=row['id'],
                         status=details['status'], channel=channel, processed=processed,
                         mask_name=meta['mask_names'][mask_layer], empty=not bool(mask.any()))
+            if credit := provenance.get('attribution'):
+                pair['attribution'] = credit
             for key, array, filename in [('image', image, stem + '.tif'), ('mask', mask, stem + '_masks.tif')]:
                 tifffile.imwrite(stage / filename, array, photometric='minisblack', metadata={'axes': 'YX'})
                 pair[key] = filename

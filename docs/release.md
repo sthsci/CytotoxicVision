@@ -1,13 +1,9 @@
-# Publishing CytotoxicVision 2.1.0
+# Publishing CytotoxicVision 2.1.1
 
-On 22 December 2026, [GitHub release v2.1.0](https://github.com/sthsci/CytotoxicVision/releases/tag/v2.1.0)
-published the [source and wheel on PyPI](https://pypi.org/project/cytotoxicvision/2.1.0/)
-through [the trusted publishing workflow](https://github.com/sthsci/CytotoxicVision/actions/runs/51083431145).
-Zenodo archived the tagged source at [10.5281/zenodo.25530910](https://doi.org/10.5281/zenodo.25530910).
-
-The [release notes](release-notes-2.1.0.md) link to the [HeLa tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
+The [release notes](release-notes-2.1.1.md) link to the [NK-cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
 [installation guide](source/docker.rst) and [Python API](https://sthsci.github.io/CytotoxicVision/api.html).
 The [Zenodo concept DOI](https://doi.org/10.5281/zenodo.17011640) groups all versions.
+The [2.1.0 archive](https://doi.org/10.5281/zenodo.25530910) remains available.
 The [2.0.0 archive](https://doi.org/10.5281/zenodo.25527218) remains available.
 
 ## Build and review
@@ -23,8 +19,8 @@ npm ci
 npm test
 python tests/run_browser_checks.py
 python tests/run_studio_checks.py
-python -m build --outdir dist/2.1.0
-python -m twine check dist/2.1.0/*
+python -m build --outdir dist/2.1.1
+python -m twine check dist/2.1.1/*
 ```
 
 Install the built wheel in a fresh environment outside the checkout. Confirm
@@ -39,8 +35,8 @@ describes wheel and source-distribution builds.
 
 Before publishing, confirm that Zenodo's GitHub integration is enabled for
 `sthsci/CytotoxicVision` and connected to the intended version history. Publish
-GitHub release `v2.1.0` from the reviewed commit. Attach the wheel and source
-distribution, and use `release-notes-2.1.0.md` for its description.
+GitHub release `v2.1.1` from the reviewed commit. Attach the wheel and source
+distribution, and use `release-notes-2.1.1.md` for its description.
 
 An enabled Zenodo integration archives published GitHub releases. The
 `.zenodo.json` file supplies metadata but does not enable this integration.
@@ -80,22 +76,22 @@ For a TestPyPI rehearsal, configure the same fields on TestPyPI with environment
 
 ## Publish the tagged package
 
-Publication of the stable GitHub release v2.1.0 triggers the configured workflow.
+Publication of the stable GitHub release v2.1.1 triggers the configured workflow.
 Check the run and uploaded assets before any manual retry. For a manual dispatch, run **Actions → Publish Python package → Run
-workflow**. Choose tag `v2.1.0` and target `pypi`, or `testpypi` for a rehearsal.
+workflow**. Choose tag `v2.1.1` and target `pypi`, or `testpypi` for a rehearsal.
 With the GitHub CLI:
 
 ```bash
 gh workflow run publish.yml --repo sthsci/CytotoxicVision \
-  --ref main -f tag=v2.1.0 -f target=pypi
+  --ref main -f tag=v2.1.1 -f target=pypi
 ```
 
 Check that the build and upload jobs finish successfully. Verify the project
 page and install the exact published version in a fresh environment:
 
 ```bash
-python -m pip install "cytotoxicvision[desktop,processing]==2.1.0"
-cytotoxicvision studio --demo raw
+python -m pip install "cytotoxicvision[desktop,processing]==2.1.1"
+cytotoxicvision studio --demo nk-demo
 ```
 
 Use `[napari]` for the plugin environment, `[desktop,notebook]` for notebooks, or
@@ -104,5 +100,5 @@ be replaced with different files. If a published package needs a fix, prepare
 a new patch version instead of overwriting an existing release.
 
 For a manual upload from a configured environment, Twine remains supported:
-`python -m twine upload dist/2.1.0/*`. See the [Twine documentation](https://twine.readthedocs.io/en/stable/).
+`python -m twine upload dist/2.1.1/*`. See the [Twine documentation](https://twine.readthedocs.io/en/stable/).
 GitHub and Zenodo publication do not themselves upload a package to PyPI.

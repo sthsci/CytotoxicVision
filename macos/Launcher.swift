@@ -58,7 +58,7 @@ struct Session {
     }
 
     var output: URL {
-        editor || raw != nil ? workspace : workspace.appendingPathComponent("ctc-analysis")
+        editor || raw != nil ? workspace : workspace.appendingPathComponent("nk-demo-analysis")
     }
 
     @MainActor func reveal() {
@@ -278,7 +278,7 @@ struct Home: View {
                     Button("Open mask project…") { launcher.choose(editor: true) }
                     Button("Try demo") { launcher.start(.demo) }
                 }.controlSize(.large)
-                Label("Try demo opens the Cell Tracking Challenge tutorial.", systemImage: "graduationcap")
+                Label("Try demo opens the NK cell tutorial.", systemImage: "graduationcap")
                     .font(.callout)
                 Text("Experiment images open read-only. Analysis is saved separately. For existing mask projects, the editor saves your corrections in that project.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -333,7 +333,8 @@ enum Entry {
                 let example = root.appendingPathComponent("examples/Raw images")
                 let experiment = try Session(.experiment(example), root: root)
                 let repeatRun = try Session(.experiment(example), root: root)
-                let terms = URL(string: "https://celltrackingchallenge.net/datasets/")!
+                let licence = URL(string: "https://creativecommons.org/licenses/by/4.0/")!
+                let movies = ["s001", "s002"].map { URL(string: "https://doi.org/10.1371/journal.pone.0141074.\($0)")! }
                 if CommandLine.arguments.count == 3 {
                     let folder = URL(fileURLWithPath: CommandLine.arguments[2]).resolvingSymlinksInPath()
                     let editor = try Session(.editor(folder), root: root)
@@ -343,10 +344,10 @@ enum Entry {
                     }
                 }
                 guard let origin = LocalOrigin(address), origin.allows(demo.login),
-                      demo.output.lastPathComponent == "ctc-analysis",
-                      LocalOrigin.permitsTerms(terms, clicked: true),
-                      !LocalOrigin.permitsTerms(terms, clicked: false),
-                      !LocalOrigin.permitsTerms(terms.appendingPathComponent("other"), clicked: true),
+                      demo.output.lastPathComponent == "nk-demo-analysis",
+                      (movies + [licence]).allSatisfy({ LocalOrigin.permitsCredit($0, clicked: true) }),
+                      !LocalOrigin.permitsCredit(licence, clicked: false),
+                      !LocalOrigin.permitsCredit(licence.appendingPathComponent("other"), clicked: true),
                       origin.allows(address.appendingPathComponent("editor/demo")),
                       !origin.allows(URL(string: "http://127.0.0.1:8766/")),
                       !origin.allows(URL(string: "http://127.0.0.1:8767@elsewhere.invalid/")),

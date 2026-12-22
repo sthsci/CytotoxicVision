@@ -1,7 +1,7 @@
 Run the complete application locally
 ====================================
 
-CytotoxicVision 2.1 packages the experiment catalogue, preprocessing,
+CytotoxicVision 2.1.1 packages the experiment catalogue, preprocessing,
 prediction, mask editor, training and evaluation in one Docker image. The
 Mac app displays the workspace in its own WebKit window. Starting Compose
 from a terminal gives you a private link for a local browser. Processing
@@ -11,7 +11,7 @@ access and several gigabytes of free disk space. Each pretrained model can
 also download weights the first time it runs.
 
 Download and extract the
-`2.1.0 source archive <https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.0.zip>`_.
+`current source archive <https://github.com/sthsci/CytotoxicVision/archive/refs/heads/main.zip>`_.
 Keep the folder containing ``compose.yaml`` and the ``macos`` directory together.
 For a Python desktop installation without Docker, follow :doc:`demo`.
 
@@ -25,11 +25,11 @@ For a fresh checkout with Apple's command line developer tools installed,
 run ``bash macos/build.sh`` once from the repository root. This generates a
 local app for that Mac. The project does not distribute a notarised installer.
 
-* **Try demo** opens :doc:`the HeLa tutorial <demo>`. Review the
-  :ref:`data source and terms <ctc-source>` before choosing **Download
-  movies · 182 MB**. The app stores the recordings in
-  ``local-data/docker-demo/ctc`` and saves runs in
-  ``local-data/docker-demo/ctc-analysis``. Reopen the demo to reuse them.
+* **Try demo** opens :doc:`the NK-cell tutorial <demo>`. Review the
+  :ref:`movie credits and licence <nk-source>` before choosing **Download
+  movies · 1.5 MB**. The app stores the recordings in
+  ``local-data/docker-demo/nk-demo`` and saves runs in
+  ``local-data/docker-demo/nk-demo-analysis``. Reopen the demo to reuse them.
 * **Open experiment** accepts a folder of raw acquisitions. The launcher
   mounts it read-only and creates a separate analysis folder under
   ``local-data/experiments``. A stable identifier distinguishes source folders
@@ -86,9 +86,9 @@ Compose. Use a new terminal when returning to the demo.
 
 The browser displays the container paths ``/data`` and ``/workspace``.
 They refer to those two folders on your computer. Without these variables
-the terminal demo opens the :doc:`CTC tutorial <demo>`. After you
-choose **Download movies · 182 MB**, it stores the recordings in
-``local-data/docker/ctc`` and analysis in ``local-data/docker/ctc-analysis``.
+the terminal demo opens the :doc:`NK-cell tutorial <demo>`. After you
+choose **Download movies · 1.5 MB**, it stores the recordings in
+``local-data/docker/nk-demo`` and analysis in ``local-data/docker/nk-demo-analysis``.
 To open a standalone editor
 project, set ``CV_MODE=editor`` and ``CV_WORKSPACE`` to its directory, leaving
 ``CV_DATA`` unset. The terminal and Mac demo have separate project directories.

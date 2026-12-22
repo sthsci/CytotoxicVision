@@ -3,7 +3,7 @@
 <meta name="token" content="__STUDIO_TOKEN__"><title>CytotoxicVision · Experiments</title>
 <link rel="icon" href="/icon.png"><link rel="stylesheet" href="/studio.css"><script src="/operationHelp.js" defer></script><script src="/studio.js" defer></script></head>
 <body>
-<header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">2.1.0</span>
+<header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">2.1.1</span>
 <nav id="nav" aria-label="Workflow">
 <button data-page="fields">Experiment</button><button data-page="process">Process &amp; segment</button>
 <button data-page="review">Mask editor <span id="reviewCount"></span></button>
@@ -13,19 +13,22 @@
 <main>
 <section id="fields">
 <article id="tutorial" hidden>
-<div class="tutorialIntro"><div><small>CELL TRACKING CHALLENGE &nbsp; / &nbsp; FLUO-N2DL-HELA</small>
-<h1>Follow HeLa nuclei over time</h1><p>Two H2B–GFP movies from the MitoCheck Consortium. Each frame is 30 minutes apart. One pixel spans 0.645 µm.</p></div>
-<button id="getCTC" class="primary">Download movies · 182 MB</button>
-<button id="tryCTC" class="primary" hidden>Try nuclear segmentation →</button></div>
-<div id="movieDemo" hidden><div><canvas id="movie" aria-label="HeLa time-lapse preview"></canvas>
-<div class="row"><button id="playMovie">Play</button><input type="range" id="movieFrame" value="0" min="0" aria-label="Movie frame"><output id="movieTime"></output></div></div>
-<div><h2>Inspect the two recordings</h2>
-<p>Choose a file in the catalogue below. Play the sequence or drag the timeline. Look for faint nuclei and pairs that touch.</p>
-<p><strong>Try nuclear segmentation</strong> sets up the first eight frames of this movie with percentile normalisation and Otsu thresholding. Compare the contours before saving a run.</p>
-<p>After segmentation, open the mask editor. Use Split for joined nuclei and Contour to add missed ones. Save each reviewed frame.</p></div></div>
-<details id="ctcTerms" open><summary>Data source and conditions of use</summary>
-<p>The app downloads the <a href="https://celltrackingchallenge.net/2d-datasets/" target="_blank" rel="noreferrer">official training archive</a> once and prepares the two image sequences locally. The app omits reference annotations. Allow 1 GB of free space plus analysis storage.</p>
-<p>Read the <a href="https://celltrackingchallenge.net/datasets/" target="_blank" rel="noreferrer">conditions of use</a> before downloading. Do not redistribute the images. Public scientific use outside the challenge and commercial use require permission. Acknowledge the Cell Tracking Challenge and cite Maška et al., Nature Methods (2023), doi 10.1038/s41592-023-01879-y.</p></details></article>
+<div class="tutorialIntro"><div><small>NK CELL MOVIES &nbsp; / &nbsp; PLOS ONE</small>
+<h1>Find the green target cells</h1><p>Watch natural killer (NK) cells interact with CHP134 and K562 cells. Calcein marks the targets in green.</p></div>
+<button id="getNK" class="primary">Download movies · 1.5 MB</button>
+<button id="tryNK" class="primary" hidden>Try target segmentation</button></div>
+<div id="movieDemo" hidden><div><canvas id="movie" aria-label="NK cells and calcein-labelled targets"></canvas>
+<div class="row"><button id="playMovie">Play</button><input type="range" id="movieFrame" value="0" min="0" aria-label="Movie frame"><output id="movieIndex" for="movieFrame"></output></div></div>
+<div><h2 id="movieTitle"></h2>
+<p>Click a filename in the catalogue to switch movies. In <strong>CHP134</strong>, look for touching green cells in the diagonal cluster. In <strong>K562</strong>, watch a target break into bright fragments.</p>
+<p><strong>Try target segmentation</strong> applies percentile normalisation and Otsu thresholding to the Green excess channel for frames 0–7. Compare the outlines and split joined targets in the mask editor.</p>
+<p>Playback shows frame order only. A single target can produce several fragments, so the number of masks cannot tell you how many cells were killed.</p></div></div>
+<details id="movieCredits" open><summary>Movie credits and licence</summary>
+<p>© 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL, Lee DA. <i>PLOS ONE</i> 10:e0141074.
+<a href="https://doi.org/10.1371/journal.pone.0141074.s001" target="_blank" rel="noreferrer">S1 Movie · CHP134</a> and
+<a href="https://doi.org/10.1371/journal.pone.0141074.s002" target="_blank" rel="noreferrer">S2 Movie · K562</a> are licensed under
+<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.</p>
+<p>CytotoxicVision converts the rendered MP4 overlays into two 8-bit OME-TIFF channels. Green excess uses <code>max(G − max(R, B), 0)</code> to isolate the target signal. Red provides visual context. These derived values are unsuitable for measuring raw fluorescence.</p></details></article>
 <div id="fieldHeading" class="heading"><div><h1>Experiment</h1><p id="folder"></p></div>
 <button id="duplicates">Check duplicates</button><button id="settings">Import settings</button><button class="primary" id="toProcess">Process selection →</button></div>
 <div class="split" id="fieldPanels">
@@ -59,9 +62,9 @@
 <small class="guidance">Each frame gets its own limits. For a time series, use one normalisation step and Selected series to keep the same scale across frames.</small>
 <details><summary>Installed models</summary><div id="backends"></div></details></aside>
 <article class="preview">
-<div id="demoHint" hidden>Check the orange outlines at frames 0 and 7. Try <strong>Compare thresholds</strong>. If nuclei touch, try Watershed or StarDist before editing.
-<details><summary>Practise removing background specks</summary>
-<p>Start with percentile normalisation on the first movie. Choose Local · Gaussian, a window of 81 px and a minimum area of 100 px². Test with an offset of 0 and then −0.03. The negative offset raises the cutoff. Check whether the faint nuclei near the upper left still have outlines.</p></details></div>
+<div id="demoHint" hidden>Use <strong>Compare thresholds</strong> on frames 0 and 7. Look for one orange outline per intact green target. Try Watershed if touching targets share an outline.
+<details><summary>Which small regions should I keep?</summary>
+<p>Inspect the movie before changing Minimum area. A small green region may be a fragment of a larger target. Decide whether to include fragments and apply the same rule to every frame.</p></details></div>
 <div class="row"><button id="preview">Preview images</button><button id="predict" class="primary">Test segmentation</button>
 <label class="inline"><input id="contours" type="checkbox" checked> Contours</label><label class="inline"><input id="fill" type="checkbox"> Fill</label><label class="inline"><input type="checkbox" id="live"> Live preview</label></div>
 <div class="images" id="images"></div>
