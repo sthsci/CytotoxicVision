@@ -7,7 +7,7 @@
   <a href="#quick-start"><img src="https://img.shields.io/badge/python-%3E%3D3.11-3776AB" alt="Python 3.11 or newer"></a>
   <a href="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml"><img src="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml/badge.svg?branch=main" alt="Editor checks"></a>
   <a href="https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-4B6B88" alt="MIT license"></a>
-  <a href="https://doi.org/10.5281/zenodo.17011640"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.17011640.svg" alt="Zenodo DOI"></a>
+  <a href="https://doi.org/10.5281/zenodo.17011640"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.17011640-285E9C" alt="Zenodo DOI"></a>
 </p>
 
 <p align="center">
