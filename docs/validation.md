@@ -10,11 +10,11 @@ on synthetic examples, not annotation accuracy or biological validity.
 | JavaScript engine and interaction suite | 52 tests passed on Node.js 26 |
 | Real browser, imported masks | 8 checks passed in Chrome: editing, save, reload, history, navigation and export |
 | Real browser, scratch masks | 1-layer and 5-layer projects created, saved and reopened without altering the next frame |
-| Original browser notebook | All 4 original code cells executed in a local Python 3.14 kernel; the revised desktop example is checked separately |
+| Jupyter desktop example | All 3 example code cells executed in a local Python 3.14 kernel; an additional assertion verified that the desktop process loaded its image frame |
 | Optional napari companion | Real napari 0.10.1 / Qt window opened and rendered on Python 3.13; 3 image layers and 2 non-editable saved-mask layers verified |
 | Desktop window | 2 GUI checks passed on macOS / Python 3.13: save/reopen, TIFF download, cancelled download, unsaved-close cancellation and input preservation |
-| Napari plugin | Installed manifest validated with npe2; the Segmentation correction panel was created by napari 0.10.1 |
-| Distribution | Source archive and wheel built; wheel installed into a clean environment and run outside the checkout |
+| Napari plugin | Installed manifest validated with npe2; the napari 0.10.1 panel launched the full editor in a separate desktop window |
+| Distribution | Source archive and wheel pass Twine checks; a clean wheel installation passes both desktop tests and manifest/import validation outside the checkout |
 | Packaged browser assets | All 6 served assets returned successfully from the clean wheel |
 | Input preservation | Import, save and export tests leave source pixels and imported baseline files unchanged |
 | Research source protection | All 1,656 recorded source-file and Git metadata fingerprints matched the pre-copy baseline |
