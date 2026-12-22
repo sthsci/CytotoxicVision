@@ -81,3 +81,5 @@ figcaption{font-size:12px;font-weight:600;color:#55697d;margin:6px 0}
 @media(max-width:1120px){.layout{grid-template-columns:220px minmax(0,1fr) 245px;gap:9px}aside,article{padding:11px}.images{grid-template-columns:1fr}#source{display:none}}
 @media(max-width:860px){.layout,.split{grid-template-columns:minmax(0,1fr)}.images{grid-template-columns:1fr 1fr}nav{order:5;width:100%}main{padding:0 10px 20px}.heading{margin:12px 0}#total{text-align:left}}
 @media(max-width:490px){.images{grid-template-columns:1fr}nav button{padding:6px;font-size:12px}}
+
+#legend:not(:empty){padding:10px;background:#112940;border-radius:7px}#legend p{color:white}#legend b{display:inline-block}

@@ -38,8 +38,8 @@ Curate the reference masks
    flags before saving. A genuinely empty frame is a useful negative example.
    Never approve an empty mask when cells are visible.
 #. Select the runs in **Review** and choose **Use selected runs**. In **Train**,
-   enter a dataset name and the zero-based mask layer index. Check that the
-   index describes the same population in every run. Choose only one reviewed
+   enter a dataset name and select a common mask layer. Check that it
+   describes the same population in every run. Choose only one reviewed
    version of each source frame.
 #. Select the grouping variable and choose **Create dataset**. Check the three
    counts and expand **Dataset membership** before training. Save a new dataset
@@ -79,8 +79,9 @@ Choose the independent unit
 
 The donor and experiment options require matching group names in the run's
 provenance. Group values refer to the acquisition metadata recorded at the time
-of segmentation. Use unique identifiers across sessions. Duplicating a movie
-under a new path can defeat source-ID checks.
+of segmentation. Use unique identifiers across sessions. The batch workflow checks
+source hashes and series numbers to identify exact copies. Re-encoding a
+movie can change its hash. Verify the acquisition identities before splitting.
 
 The **Split seed** controls group assignment. It does not guarantee identical
 weights across hardware, library versions or repeat training runs. With three
@@ -210,8 +211,9 @@ Large fields can dominate pooled results. Check donor-level results as well
 when the aim is to generalise across donors.
 
 Error overlays use the first IoU threshold. A potential split or merge is
-flagged whenever a label touches multiple labels in the other mask. Small
+flagged whenever a label overlaps pixels in multiple labels in the other mask. Small
 boundary contacts can trigger these flags. Inspect the outlines before acting.
+Verify the name under **Tuned model** against the saved report.
 If the trained model is suitable, choose **Use tuned model in Process** and
 test it on one new field before applying it to the remaining acquisitions.
 

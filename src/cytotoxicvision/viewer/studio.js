@@ -64,6 +64,9 @@ function check(set, value, change) {
   input.onchange=()=> { if(input.checked) set.add(value); else set.delete(value); change(); };
   return input;
 }
+const ranges={gamma:[.1,4,.05],clip_limit:[.001,1,.001],sigma:[0,10,.05],radius:[1,100,1],
+  flow_threshold:[0,1,.01],cellprob_threshold:[-6,6,.1],prob_thresh:[0,1,.01],nms_thresh:[0,1,.01],
+  min_size:[1,500,1],min_distance:[1,50,1]};
 function parameters(parent, params) {
   parent.replaceChildren();
   for (const [key,value] of Object.entries(params)) {
@@ -87,7 +90,16 @@ function parameters(parent, params) {
       params[key]=input.type==="checkbox"?input.checked:input.type==="number" || (key==="threshold" && val!=="otsu")?input.valueAsNumber || Number(val):val;
       if (parent.id!=="trainParams") invalidate();
     };
-    field.append(input); parent.append(field);
+    field.append(input);
+    if (key in ranges && input.type==="number") {
+      const slider=elt("input");
+      slider.type="range";slider.setAttribute("aria-label",label(key)+" slider");
+      [slider.min,slider.max,slider.step]=ranges[key];slider.value=value;
+      slider.oninput=()=>{input.value=slider.value;input.oninput();};
+      input.addEventListener("input",()=>{slider.value=input.value;});
+      field.append(slider);
+    }
+    parent.append(field);
   }
 }
 
@@ -152,6 +164,7 @@ function catalogue() {
   count();
   const groups=[...new Set(state.records.flatMap(r=>Object.keys(r.groups)))];
   const rows=visible();
+  observe.disconnect();
   const heading=key=>button(label(key)+(sort===key?(direction===1?" ↑":" ↓"):""),()=>{
     direction=sort===key?-direction:1;sort=key;catalogue();
   });
@@ -470,6 +483,7 @@ const reportId=()=>({dataset:$("evalData").value,report:$("reports").value});
 async function getReport(){
   report=await post("report",reportId());
   grid($("metrics"),report.summary);
+  $("metrics").append(elt("p","Reference · "+report.models.original+"  /  Tuned · "+report.models.tuned));
   grid($("byGroup"),report.factors);
   options($("example"),report.frames.flatMap((r,i)=>r.model==="original"?[[i,r.group+" · "+r.source_id+" · T"+r.frame]]:[]));
   await example();
@@ -503,6 +517,7 @@ $("evaluateButton").onclick=safe(async()=>{
 });
 $("adopt").onclick=safe(async()=>{
   const data=await post("history",{dataset:$("evalData").value,model:$("evalModel").value});
+  if(report && report.models.tuned!==data.weights)throw Error("Choose the model shown in this comparison or clear the report.");
   show("process");$("method").value="cellpose";$("method").onchange();layer().params.model=data.weights;
   layer().params.normalize=data.normalize;methodEditor();message("Tuned weights selected. Check the input channel and recipe before running.");
 });

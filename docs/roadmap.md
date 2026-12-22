@@ -1,37 +1,17 @@
 # Development roadmap
 
-The prototype established the full workflow. Development now focuses on usable,
-testable steps, beginning with annotation. The research project remains an
-independent consumer; its data, environments, scripts and publication results
-are not changed by this migration.
+Version 2.0 connects acquisition import, preprocessing, instance segmentation,
+review, model fine-tuning and comparison. The [studio guide](source/studio.rst)
+describes the current workflow. The [1.x editor](editor.md) remains available
+for self-contained image and mask projects.
 
-## Step 1.1: segmentation editor, version 1.0.0
+Priorities for further validation include representative CZI files from
+different instruments, joint installations of TensorFlow and PyTorch,
+and performance measurements on large acquisitions and accelerators.
+Volumetric annotation, native napari editing and Fiji integration remain
+separate design questions.
 
-Keep the current browser interface and editing engine. Package its reusable
-review and export functions, accept arbitrary mask-layer names, and support
-empty masks. Provide Python/Jupyter launch, a synthetic example, a desktop window, a napari launcher and viewing
-companion, and a documented project format.
-
-Before a public release, review the interface with representative data, run
-cross-platform checks, and confirm source attribution and release metadata. The
-goal is an easier annotation workflow. Comparative claims about Fiji or other
-editors require a user evaluation; none are made for this release.
-
-## Step 1.2: interoperability
-
-The [napari launcher plugin](napari-plugin.md) opens the current correction
-editor in a separate desktop window. Native editing and live synchronization
-are separate additions to evaluate after the 1.0.0 release.
-
-Fiji integration is deferred. Decide its scope after the editor workflow has
-been evaluated. A narrow bridge that exchanges images and integer label masks
-may be sufficient; a separate Java editing engine is not assumed.
-
-Evaluate whether napari needs journal-backed editing, synchronization or just
-viewing. The current companion opens saved snapshots. Any editing integration
-must preserve source immutability, label IDs, review metadata and conflicts.
-
-## Step 2: tracking and scientific analysis
+## Tracking and scientific analysis
 
 Add tracking as a separate stage that consumes reviewed masks. Frame-local IDs
 must become explicit track identities with documented handling of missing frames,

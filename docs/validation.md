@@ -1,3 +1,24 @@
+# Validation of the experiment studio
+
+The 2.0 workflow tests use generated acquisitions. They exercise layered masks,
+Z projections, shared calibration, channel mapping, source immutability,
+approval rules, grouped splitting, model comparisons and exports.
+A Chromium test follows three synthetic donors from folder import through
+watershed, manual approval and creation of a training, validation and test split.
+The [checks](https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml)
+run Python and desktop tests on Linux, macOS and Windows.
+
+A local check on one Nikon ND2 acquisition compared three time points against
+the nd2 reader. A simulated CZI reader covers multiple scenes. Real CZI files
+and additional instrument configurations still need validation.
+Local CPU tests exercised Cellpose 4.0.9 and StarDist 0.9.1 with cached
+weights. A two-epoch synthetic Cellpose test saved and reloaded weights and
+generated comparison outputs. Both models missed the held-out synthetic
+object. This test provides no evidence of improved accuracy. Validate every
+new model against independent annotations from the intended acquisition setting.
+
+## Historical editor checks
+
 # Validation record
 
 Local checks completed on 22 December 2026 on macOS (Apple Silicon).

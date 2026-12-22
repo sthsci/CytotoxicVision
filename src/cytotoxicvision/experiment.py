@@ -117,6 +117,11 @@ class Experiment:
         """Experimental variables mapped onto nested folders, outermost first."""
         return self._data['folder_levels']
 
+    @property
+    def import_settings(self):
+        """Folder names, TIFF axes overrides and sequence grouping used on the last scan."""
+        return dict(levels=self.folder_levels, axes=self._data.get("axes"), sequences=self._data.get("sequences", False))
+
     def _save(self, **changes):
         path = self.workspace / 'experiment.json'
         data = dict(self._data, **changes, updated_utc=now(), revision=uuid4().hex)

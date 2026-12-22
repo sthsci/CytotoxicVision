@@ -1,6 +1,6 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/src/cytotoxicvision/icon.png" width="56" height="56" align="middle" hspace="8" alt="CytotoxicVision logo">CytotoxicVision</h1>
 
-<p align="center"><strong>Segmentation correction and annotation for microscopy</strong></p>
+<p align="center"><strong>Microscopy experiments, segmentation and human review</strong></p>
 
 <p align="center">
   <a href="https://pypi.org/project/cytotoxicvision/"><img src="https://img.shields.io/pypi/v/cytotoxicvision?color=285E9C" alt="PyPI version"></a>
@@ -12,15 +12,16 @@
 
 <p align="center">
   <strong><a href="#quick-start">Quick start</a></strong> &nbsp;·&nbsp;
-  <a href="https://github.com/sthsci/CytotoxicVision/blob/main/docs/editor.md">User guide</a> &nbsp;·&nbsp;
+  <a href="https://sthsci.github.io/CytotoxicVision/studio.html">User guide</a> &nbsp;·&nbsp;
+  <a href="https://sthsci.github.io/CytotoxicVision/api.html">Python API</a> &nbsp;·&nbsp;
   <a href="https://github.com/sthsci/CytotoxicVision/releases">Releases</a> &nbsp;·&nbsp;
   <a href="#license-and-citation">Cite</a>
 </p>
 
-Import microscopy images with masks from Cellpose, StarDist or any tool that
-exports integer label images. Correct boundaries, draw masks from scratch,
-record review decisions and export the results. Use the same editor in a
-separate desktop window, from Python/Jupyter or napari, or in a local browser.
+Open a local experiment, preview a segmentation and correct the masks you want to keep.
+CytotoxicVision groups acquisitions by donor, treatment or your own folder labels.
+Each run retains its original predictions and correction history. You can use approved
+examples to fine-tune Cellpose and inspect both models on the same held-out images.
 
 ![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/docs/images/editor.png)
 
@@ -28,7 +29,7 @@ separate desktop window, from Python/Jupyter or napari, or in a local browser.
 
 ## Quick start
 
-Use Python 3.11 or newer; Python 3.13 is recommended for desktop and napari use.
+Use Python 3.11 or newer. Python 3.11 is a good starting point for optional microscopy and neural-network packages.
 Desktop checks run on macOS, Windows and Linux. See the
 [validation record](https://github.com/sthsci/CytotoxicVision/blob/main/docs/validation.md) for coverage and limits.
 
@@ -45,13 +46,59 @@ source .venv/bin/activate
 On Windows, in PowerShell:
 
 ```powershell
-py -3.13 -m venv .venv
+py -3.11 -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
 </details>
 
-Install the desktop package and open the included demo:
+### Start with raw images
+
+```bash
+python -m pip install "cytotoxicvision[desktop,processing]"
+cytotoxicvision studio --demo microscopy-demo
+```
+
+The demo creates a new folder with six synthetic OME-TIFF movies. Select **Control** fields,
+choose **Process selection**, add **Normalize** and **Gaussian**, then **Test segmentation**.
+Choose **Run selection** and open **Edit masks** under **Review**. To reopen the example,
+run `cytotoxicvision studio microscopy-demo`. Run `cytotoxicvision studio` to choose another
+folder, or `cytotoxicvision studio microscopy-demo --browser` for the local web interface.
+
+| Optional extra | Function |
+| --- | --- |
+| `io` | Nikon ND2, Zeiss CZI, PNG, JPEG and compressed TIFF codecs |
+| `processing` | scikit-image preprocessing, watershed and object measurements |
+| `cellpose` | Cellpose 4 inference, training and model evaluation |
+| `stardist` | StarDist 2D inference with TensorFlow |
+| `all` | Desktop, readers and both segmentation engines on compatible platforms |
+
+For example, run `python -m pip install "cytotoxicvision[desktop,io,cellpose]"`.
+Pretrained models may download weights on first use. For a read-only source folder
+use `cytotoxicvision studio images --workspace analysis`. The studio supports 2D
+and time series, with explicit selection or projection of Z stacks.
+
+### Python example
+
+```python
+import cytotoxicvision as cv
+
+experiment = cv.open_experiment("microscopy-demo")
+fields = experiment.select(condition="Control")
+recipe = cv.Pipeline().normalize().gaussian(sigma=1)
+layer = dict(name="Cells", channel="Blue", steps=recipe.steps, method="watershed")
+raw, processed, masks = cv.preview(experiment, fields[0], layer)
+print(cv.quality(masks))
+projects = cv.run_batch(experiment, fields, [layer], frames=[0, 1])
+```
+
+See the [example notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/experiment.ipynb),
+[API reference](https://sthsci.github.io/CytotoxicVision/api.html) and
+[training guide](https://sthsci.github.io/CytotoxicVision/learning.html).
+
+### Start with existing masks
+
+Install the desktop editor and open its annotation demo.
 
 ```bash
 python -m pip install "cytotoxicvision[desktop]"
@@ -70,7 +117,7 @@ then run `cytotoxicvision edit demo-project`. Stop the browser server with Ctrl+
 The [desktop guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/desktop.md)
 covers notebook launch, downloads and window lifetime.
 
-## Features
+## Correction editor features
 
 | Workflow | What you can do |
 | --- | --- |
@@ -196,8 +243,7 @@ cv.export_training(
 Training export writes one mapped image channel and one mask layer as TIFF pairs.
 The `frames` argument selects the frames to include. If omitted, all frames are
 exported, including unreviewed frames. The manifest records their review status.
-Review annotations before using them as training data, and configure training
-settings in the chosen segmentation tool.
+Use `cv.training_dataset` for a snapshot restricted to approved annotations with a grouped split.
 
 Read the [editing guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/editor.md) for shortcuts, save behavior and recovery.
 
@@ -218,14 +264,13 @@ separate from the current mask editor. The [prototype README](https://github.com
 contains the original instructions and citation. Running the original tutorial
 requires the corresponding inputs and local configuration. Its dependencies are
 listed in `requirements.txt`; the editor installs its own dependencies through pip.
-Development now refines the workflow one stage at a time, starting with
-segmentation correction.
+
 
 ## Development and next steps
 
 See the [roadmap](https://github.com/sthsci/CytotoxicVision/blob/main/docs/roadmap.md) for planned tracking, cell-interaction,
 fluorescence and cytotoxicity analyses. The [release guide](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md)
-covers version `1.0.1`, PyPI installation and Zenodo archiving.
+covers version `2.0.0`, PyPI installation and Zenodo archiving.
 
 For help or bug reports, [open an issue](https://github.com/sthsci/CytotoxicVision/issues)
 with your package version, operating system and steps to reproduce the problem.
@@ -246,6 +291,7 @@ python -m pytest -q
 npm ci
 npm test
 python tests/run_browser_checks.py
+python tests/run_studio_checks.py
 ```
 
 The browser checks use generated projects and Google Chrome. Runtime use of the
@@ -261,14 +307,11 @@ If you use the original pipeline, cite:
 > Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
-For the segmentation editor, cite the version you used. The current release is:
+For 2.0, cite the version you used from the [Zenodo version history](https://doi.org/10.5281/zenodo.17011640). The earlier standalone editor is archived as follows.
 
 > Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2026).
 > *CytotoxicVision: image and mask review* (Version 1.0.1). Zenodo.
 > [doi:10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798).
-
-Other releases are listed in the
-[Zenodo version history](https://doi.org/10.5281/zenodo.17011640).
 
 Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
 with source attribution in [`THIRD_PARTY_NOTICES.md`](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md).

@@ -90,6 +90,7 @@ def _snapshot(dataset, stage, records, mask_layer, processed, group_by):
                 raise ValueError(f'Non-finite training pixels in {source}, frame {frame}')
             stem = f'pair_{len(records):06d}'
             pair = dict(source_id=source, source_path=source_path, frame=frame,
+                        source_sha256=provenance.get("source_sha256"), series=provenance.get("series"),
                         project_frame=index, group=str(group).strip(),
                         groups=groups, dataset_id=dataset.identity, revision=row['id'],
                         status=details['status'], channel=channel, processed=processed,
@@ -106,13 +107,14 @@ def _check_splits(records, group_by):
     for record in records:
         group, split = record['group'], record['split']
         source = record['source_id']
-        key = (source, record['frame'])
+        acquisition = (record.get('source_sha256') or source, record.get('series'))
+        key = (acquisition, record['frame'])
         if key in seen:
             raise ValueError('Duplicate source frame. Select one reviewed version per field.')
         seen.add(key)
         if groups.setdefault(group, split) != split:
             raise ValueError('A group cannot appear in multiple splits')
-        if group_by != 'frame' and sources.setdefault(source, group) != group:
+        if group_by != 'frame' and sources.setdefault(acquisition, group) != group:
             raise ValueError('The same field cannot belong to different groups')
     splits = set(groups.values())
     if not {'train', 'validation'} <= splits <= {'train', 'validation', 'test'}:

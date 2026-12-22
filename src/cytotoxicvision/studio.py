@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import atexit
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -54,7 +55,7 @@ def _approved(project):
     db = project / "review" / "corrections.sqlite3"
     if not db.exists():
         return 0
-    with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
         rows = conn.execute("SELECT details FROM revisions WHERE id IN "
                             "(SELECT max(id) FROM revisions GROUP BY video,frame,channel)")
         return sum(d["status"] in ("correct", "corrected") and
@@ -100,7 +101,7 @@ class _Studio:
             reports = [d.name for d in _entries(p / "evaluation", "comparison.json")]
             datasets.append(dict(name=p.name, counts=read_json(p / "manifest.json")["counts"],
                                  models=models, reports=reports))
-        return dict(root=str(self.exp.root), levels=self.exp.folder_levels, axes=self.exp._data.get("axes"), sequences=self.exp._data.get("sequences", False), workspace=str(self.workspace), records=self.exp.records,
+        return dict(root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
                     operations=OPERATIONS, methods=SEGMENTERS, backends=backend_info(),
                     runs=sorted(runs, key=lambda r: r["created"], reverse=True), datasets=datasets,
                     recipes=[p.stem for p in self.recipes.glob("*.json")])

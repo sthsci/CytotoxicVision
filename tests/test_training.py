@@ -198,3 +198,14 @@ def test_evaluation_requires_independent_data(tmp_path, projects):
     with pytest.raises(ValueError, match='test set'):
         evaluate(dataset, {'original': 'cpsam'}, tmp_path / 'eval')
     assert not (tmp_path / 'eval').exists()
+
+
+def test_reencoded_path_does_not_hide_a_duplicate_source():
+    from cytotoxicvision.training import _check_splits
+
+    rows = [dict(source_id=s, source_sha256='same', frame=0, series=0, group=s, split=split)
+            for s, split in [('A', 'train'), ('B', 'validation')]]
+    with pytest.raises(ValueError, match='Duplicate'):
+        _check_splits(rows, 'donor')
+    rows[1]['series'] = 1
+    _check_splits(rows, 'donor')

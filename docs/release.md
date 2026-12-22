@@ -1,26 +1,10 @@
-# Publishing CytotoxicVision
+# Publishing CytotoxicVision 2.0.0
 
-Version **1.0.1** adds the official peach logo to the README and desktop
-application. It follows 1.0.0, which introduced the packaged segmentation editor,
-Python/Jupyter launch and napari launcher plugin. The original pipeline remains
-available as a prototype.
-
-| Service | What it provides | Identifier for this release |
-| --- | --- | --- |
-| GitHub | Source, release notes and downloadable Python distributions | [v1.0.1](https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.1) |
-| PyPI | Installation through pip | [cytotoxicvision 1.0.1](https://pypi.org/project/cytotoxicvision/1.0.1/) |
-| Zenodo | Archived source and a citable record | [10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798) |
-
-Version 1.0.1 was published on GitHub, PyPI and Zenodo on 22 December 2026.
-The [Trusted Publishing run](https://github.com/sthsci/CytotoxicVision/actions/runs/51034480477)
-built the reviewed `v1.0.1` tag. GitHub and PyPI provide identical wheel and
-source-distribution files. Install the desktop package with
-`python -m pip install --upgrade "cytotoxicvision[desktop]==1.0.1"`.
-
-The release belongs to the existing
-[Zenodo version series](https://doi.org/10.5281/zenodo.17011640).
-Version 1.0.0 remains available on GitHub, PyPI and
-[Zenodo](https://doi.org/10.5281/zenodo.25519709).
+See the [release notes](release-notes-2.0.0.md), [installation guide](source/studio.rst)
+and [Python API](https://sthsci.github.io/CytotoxicVision/api.html). The
+[Zenodo concept DOI](https://doi.org/10.5281/zenodo.17011640) groups software
+versions. The earlier 1.0.1 release is archived at
+[10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798).
 
 ## Build and review
 
@@ -34,8 +18,9 @@ python -m pytest -q
 npm ci
 npm test
 python tests/run_browser_checks.py
-python -m build --outdir dist/1.0.1
-python -m twine check dist/1.0.1/*
+python tests/run_studio_checks.py
+python -m build --outdir dist/2.0.0
+python -m twine check dist/2.0.0/*
 ```
 
 Install the built wheel in a fresh environment outside the checkout. Confirm
@@ -50,8 +35,8 @@ describes wheel and source-distribution builds.
 
 Before publishing, confirm that Zenodo's GitHub integration is enabled for
 `sthsci/CytotoxicVision` and connected to the intended version history. Publish
-GitHub release `v1.0.1` from the reviewed commit. Attach the wheel and source
-distribution, and use `release-notes-1.0.1.md` for its description.
+GitHub release `v2.0.0` from the reviewed commit. Attach the wheel and source
+distribution, and use `release-notes-2.0.0.md` for its description.
 
 An enabled Zenodo integration archives published GitHub releases. The
 `.zenodo.json` file supplies metadata but does not enable this integration.
@@ -91,20 +76,21 @@ For a TestPyPI rehearsal, configure the same fields on TestPyPI with environment
 
 ## Publish the tagged package
 
-After configuring the publisher, run **Actions → Publish Python package → Run
-workflow**. Choose tag `v1.0.1` and target `pypi`, or `testpypi` for a rehearsal.
+Publication of the stable GitHub release v2.0.0 triggers the configured workflow.
+Check the run and uploaded assets before any manual retry. For a manual dispatch, run **Actions → Publish Python package → Run
+workflow**. Choose tag `v2.0.0` and target `pypi`, or `testpypi` for a rehearsal.
 With the GitHub CLI:
 
 ```bash
 gh workflow run publish.yml --repo sthsci/CytotoxicVision \
-  --ref main -f tag=v1.0.1 -f target=pypi
+  --ref main -f tag=v2.0.0 -f target=pypi
 ```
 
 Check that the build and upload jobs finish successfully. Verify the project
 page and install the exact published version in a fresh environment:
 
 ```bash
-python -m pip install "cytotoxicvision[desktop]==1.0.1"
+python -m pip install "cytotoxicvision[desktop]==2.0.0"
 cytotoxicvision demo demo-project
 cytotoxicvision desktop demo-project
 ```
@@ -115,5 +101,5 @@ be replaced with different files. If a published package needs a fix, prepare
 a new patch version instead of overwriting an existing release.
 
 For a manual upload from a configured environment, Twine remains supported:
-`python -m twine upload dist/1.0.1/*`. See the [Twine documentation](https://twine.readthedocs.io/en/stable/).
+`python -m twine upload dist/2.0.0/*`. See the [Twine documentation](https://twine.readthedocs.io/en/stable/).
 GitHub and Zenodo publication do not themselves upload a package to PyPI.

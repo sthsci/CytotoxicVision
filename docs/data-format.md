@@ -1,4 +1,6 @@
-# Data formats and import
+# Editor project format and direct import
+
+This page covers `create_project` and the single-field editor. For folder import, automatic acquisition metadata, multiple positions, Z selection and preprocessing, see the [experiment guide](https://sthsci.github.io/CytotoxicVision/import.html).
 
 The editor currently works with 2D images, optionally repeated over time and
 channels. A project contains one image sequence and one or more editable mask
@@ -41,7 +43,7 @@ the same underlying image channel.
 `timestamps_s` accepts one finite, non-decreasing timestamp per frame.
 `pixel_size_um` accepts a positive scalar for square pixels. Unknown values stay
 unknown; the interface does not invent acquisition times. Physical metadata is
-not automatically extracted from OME-TIFF in this version. Keep the source file
+not automatically extracted from OME-TIFF by direct editor import. Keep the source file
 and supply metadata explicitly when it is needed downstream.
 
 Pass `processed=` with matching arrays or TIFFs to compare original and processed
