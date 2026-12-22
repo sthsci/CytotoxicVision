@@ -1,24 +1,22 @@
 # CytotoxicVision
 
-CytotoxicVision is being developed into a set of tools for time-lapse image analysis.
-The original repository is the **prototype of the full pipeline**: image import,
-preprocessing, segmentation, tracking, and analysis of cell interactions and fluorescence.
-We are now refining that workflow one step at a time.
+CytotoxicVision is a local editor for microscopy images and segmentation masks.
+Open images with existing masks, correct object boundaries, review annotations,
+or draw masks from scratch. Masks can come from any segmentation method that
+exports integer label images, including Cellpose and StarDist.
 
-**The first step is the mask editor.** Open images with existing instance masks,
-correct their boundaries, review individual objects, or draw masks from scratch.
-The editor accepts masks independently of the segmentation method that produced
-them, provided they are supplied as integer label images. Cellpose or StarDist
-outputs can therefore be used after exporting their label arrays or TIFF files.
+The original time-lapse analysis pipeline remains available as a prototype.
+It covers image import, preprocessing, segmentation, tracking, cell interactions,
+and fluorescence analysis. The current development preview focuses on mask editing.
 
-This branch is a development preview (`0.2.0.dev0`). It is not a published PyPI
-release or a new Zenodo deposit. See the [release checklist](docs/release.md).
+**Version `0.2.0.dev0` is an unreleased development preview.** Install it from
+this repository using the instructions below.
 
 ![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](docs/images/editor.png)
 
-The screenshot uses generated images. No research images or annotations are bundled.
+The screenshot shows synthetic images with two mask layers and one reference channel.
 
-## What works in this step
+## Features
 
 | Task | Current behavior |
 | --- | --- |
@@ -51,16 +49,15 @@ flowchart LR
 
 ## Install and try the demo
 
-Use a separate environment with Python 3.11 or newer. Python 3.13 is a suitable
-starting point if you also want the optional napari companion. The old
-`requirements.txt` belongs to the prototype pipeline; it is not needed for the editor.
+Use a separate environment with Python 3.11 or newer. The optional napari
+companion was tested with Python 3.13. The editor dependencies are installed
+with the package; `requirements.txt` is for the original pipeline.
 
-From a checkout of this development branch:
+Clone the editor development branch and create an environment:
 
 ```bash
 git clone https://github.com/sthsci/CytotoxicVision.git
 cd CytotoxicVision
-# Check out the editor development branch when reviewing its pull request.
 git switch codex/editor-launch
 python3 -m venv .venv
 source .venv/bin/activate
@@ -112,9 +109,9 @@ editor = cv.launch(project)
 # Keep the process running while editing. Call editor.close() when finished.
 ```
 
-The reference channel remains available for viewing. Channel names do not imply a
-cell type or analysis method. See [data formats and import](docs/data-format.md)
-for array axes, preprocessing comparisons, metadata, and practical limits.
+Image channels without a mask layer remain available as references. See
+[data formats and import](docs/data-format.md) for axes, channel mappings,
+processed-image comparisons, metadata, and size limits.
 
 ## Python, Jupyter and napari
 
@@ -128,8 +125,8 @@ editor = cv.launch("my-project", open_browser=False)
 editor  # Jupyter displays a link to the same browser editor.
 ```
 
-Keep the kernel alive while editing. Use `editor.close()` to stop the server.
-The editor opens in its own tab; it is not an embedded notebook widget.
+The editor opens in a separate browser tab. Keep the kernel running while
+editing, then use `editor.close()` to stop the server.
 
 For the optional native viewing companion, install
 `python -m pip install -e ".[napari]"`. In a notebook:
@@ -139,10 +136,10 @@ For the optional native viewing companion, install
 viewer = cv.open_napari("my-project")
 ```
 
-Or run `cytotoxicvision napari my-project` in a terminal. The companion shows
-original images and saved mask snapshots. Reopen it after saving new corrections.
-It does not currently save edits or mirror the browser's editing tools. Its window
-opens on the machine running the kernel; this is intended for local notebooks.
+Or run `cytotoxicvision napari my-project` in a terminal. The companion displays
+original images and read-only snapshots of saved masks. Use the browser to edit
+masks, then reopen napari to refresh the view. The native window opens on the
+machine running the kernel.
 The `%gui qt` command follows [napari's event-loop guidance](https://napari.org/stable/guides/event_loop.html).
 
 ## Save, export and continue analysis
@@ -163,10 +160,10 @@ cv.export_training(
 ```
 
 Training export writes one mapped image channel and one mask layer as TIFF pairs.
-Frame selection is explicit in this example. If omitted, all frames are exported,
-including unreviewed frames; review status is recorded in the manifest. These files
-do not become validated ground truth merely by being exported. Model-specific
-training settings remain the responsibility of the training workflow.
+The `frames` argument selects the frames to include. If omitted, all frames are
+exported, including unreviewed frames. The manifest records their review status.
+Review annotations before using them as training data, and configure training
+settings in the chosen segmentation tool.
 
 Read the [editing guide](docs/editor.md) for shortcuts, save behavior and recovery.
 
@@ -182,17 +179,16 @@ fluorescence/contact analyses. Population summaries remain demonstrations.
 
 ![Original example of tumour-cell fluorescence and migration over time](Figures/animation_Tu_12.gif)
 
-These figures describe the prototype. They do not imply that all those analyses
-are exposed in the new editor. The [archived prototype README](docs/prototype-readme.md)
-retains the original instructions and citation. The old tutorial may require
-local paths, inputs, and configuration that are not distributed here.
+These figures illustrate the prototype workflow. Its downstream analyses are
+separate from the current mask editor. The [prototype README](docs/prototype-readme.md)
+contains the original instructions and citation. Running the original tutorial
+requires the corresponding inputs and local configuration.
 
 ## Development and next steps
 
-The [roadmap](docs/roadmap.md) separates the current editor from proposed work:
-tracking, conjugation analysis, fluorescence dynamics, death-event annotation,
-and the number of targets killed per NK cell. Fiji is deferred to step 1.2.
-An optional local language-model assistant is a later feasibility study.
+See the [roadmap](docs/roadmap.md) for planned tracking, cell-interaction,
+fluorescence and cytotoxicity analyses, and the [release checklist](docs/release.md)
+for preparation of a versioned release.
 
 To run the checks:
 
@@ -210,19 +206,13 @@ what has been checked and what still needs evaluation.
 
 ## License and citation
 
-The project retains its [MIT license](LICENSE). MIT permits broad reuse,
-including commercial and proprietary use. This supports the goal of an open
-scientific tool, but does not prevent closed-source reuse. A named-organization
-exclusion such as MIT + NO CLAUDE would make the project source-available rather
-than OSI open source. The [license decision](docs/license.md) explains the options.
+CytotoxicVision is licensed under the [MIT License](LICENSE).
 
-For work based on the original pipeline, retain its citation:
+If you use the original pipeline, cite:
 
 > Elephes Sung, Cathal Hosty, Daniel O'Halon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
-For this unreleased editor, record the repository commit used. The old DOI does
-not archive the new code. A release DOI will be added after a reviewed GitHub
-release is deposited in Zenodo. Machine-readable metadata is in
-[`CITATION.cff`](CITATION.cff); copied-code attribution is in
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+For the editor preview, cite the repository commit used. The 2025 DOI identifies
+the original pipeline. Citation metadata is provided in [`CITATION.cff`](CITATION.cff),
+with source attribution in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
