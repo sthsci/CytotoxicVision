@@ -326,7 +326,7 @@ For analyses carried out with version 2.1.1, cite the following release.
 
 > Sung, E., Hosty, C., O'Hanlon, D., & Perez-Carrasco, R. (2026).
 > *CytotoxicVision: microscopy experiments and segmentation* (Version 2.1.1) [Computer software]. Zenodo.
-> [CytotoxicVision releases](https://doi.org/10.5281/zenodo.17011640).
+> [https://doi.org/10.5281/zenodo.25532747](https://doi.org/10.5281/zenodo.25532747).
 
 If you used an earlier version, cite the corresponding record in the
 [Zenodo version history](https://doi.org/10.5281/zenodo.17011640), including

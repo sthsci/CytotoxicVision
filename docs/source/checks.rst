@@ -4,9 +4,16 @@ Validation record
 Version 2.1.1
 -------------
 
+The `2.1.1 release commit <https://github.com/sthsci/CytotoxicVision/commit/0b3ba5794b87c2ceb3fa344b67f2afb3402cd6db>`_
+passed the `editor and desktop checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51093000260>`_
+and `Docker checks on x86-64 and ARM64 <https://github.com/sthsci/CytotoxicVision/actions/runs/51093000353>`_.
+The browser test downloaded both movies from PLOS, played the first,
+switched to the second, compared six thresholds and opened the mask editor.
+
 The :doc:`NK-cell tutorial <demo>` uses two published MP4s. Both passed
-the source checksum checks and decoded into 30 and 31 frames. We ran
-Otsu segmentation on frames 0 and 7 of both movies. The regression suite
+the source checksum checks and decoded into 30 and 31 frames. We exported
+eight-frame mask stacks from both movies using the installed wheel.
+The regression suite
 uses generated videos to check channel conversion, cancellation, offline
 reuse, attribution and mask export. These checks do not measure accuracy.
 

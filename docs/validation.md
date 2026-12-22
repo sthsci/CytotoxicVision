@@ -1,10 +1,9 @@
 # Validation of the experiment studio
 
-See the [2.1 validation record](source/checks.rst) for the Mac app, Docker,
-thresholding and model checks. Those results predate the 2.1.1
-[NK-cell tutorial](source/demo.rst), which demonstrates reviewing target
-cell masks on two published movies. Mask counts cannot establish how
-many target cells were killed.
+See the [validation record](source/checks.rst) for the Mac app, Docker,
+thresholding and model checks. The [2.1.1 browser test](https://github.com/sthsci/CytotoxicVision/actions/runs/51093000260)
+exercises the [NK-cell tutorial](source/demo.rst) with both published movies.
+Mask counts cannot establish how many target cells were killed.
 
 ## Version 2.0
 

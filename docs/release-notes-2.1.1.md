@@ -2,6 +2,8 @@
 
 [Interactive NK-cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html) · [Mac and Docker setup](https://sthsci.github.io/CytotoxicVision/docker.html) · [Notebook](https://github.com/sthsci/CytotoxicVision/blob/v2.1.1/notebooks/experiment.ipynb)
 
+[PyPI 2.1.1](https://pypi.org/project/cytotoxicvision/2.1.1/) · [Zenodo 10.5281/zenodo.25532747](https://doi.org/10.5281/zenodo.25532747)
+
 Watch NK cells interact with CHP134 and K562 targets. Compare six thresholds, split touching targets and export an eight-frame stack of corrected masks.
 
 ```bash

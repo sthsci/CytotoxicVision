@@ -30,4 +30,5 @@ frames or infer biological events.
 
 * `Source and issue tracker <https://github.com/sthsci/CytotoxicVision>`_
 * `Release notes <https://github.com/sthsci/CytotoxicVision/releases>`_
-* `Cite CytotoxicVision (all versions) <https://doi.org/10.5281/zenodo.17011640>`_
+* `Cite CytotoxicVision 2.1.1 <https://doi.org/10.5281/zenodo.25532747>`_
+  · `All versions <https://doi.org/10.5281/zenodo.17011640>`_

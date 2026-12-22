@@ -4,7 +4,7 @@ Review target cells in NK-cell movies
 .. raw:: html
 
    <link rel="stylesheet" href="_static/demo.css">
-   <script defer src="_static/demo.js"></script>
+   <script defer src="_static/nk-demo.js"></script>
    <div id="cv-guide">
      <div class="cv-kicker">CytotoxicVision 2.1.1 &nbsp; / &nbsp; NK-cell tutorial</div>
      <strong>When does one target become several masks?</strong>
