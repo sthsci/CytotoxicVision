@@ -18,6 +18,26 @@ A segmentation algorithm may count each fragment as a separate object.
 In this exercise you will compare six thresholds, review touching targets
 and export eight frames of masks. You only need a CPU.
 
+.. _screen-recording:
+
+Watch a mask correction
+-----------------------
+
+.. raw:: html
+
+   <video controls playsinline preload="metadata" width="1600" height="900" style="display:block;width:100%;height:auto;background:#102944;border-radius:8px" aria-label="Screen recording of a mask correction in CytotoxicVision, with captions" src="https://sthsci.github.io/CytotoxicVision/_static/CytotoxicVision.mp4"></video>
+
+`Download the captioned MP4 <https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision.mp4>`_
+
+In frame 3, one outline encloses several touching CHP134 cells. Select
+that mask, choose **Split** and draw across the narrow join. The cell
+on the right now has its own mask. Save the correction and export all
+eight frames. Only frame 3 changes.
+
+This screen recording uses an excerpt of :ref:`Movie S1 <nk-source>`
+by Somanchi et al. (2015), CC BY 4.0. It shows the derived image channels
+and the mask outlines in CytotoxicVision.
+
 **Watch the originals.** Open a player and press Play to stream a movie
 from PLOS. You can also download each MP4 directly. The players show
 the published colour movies. Studio uses two :ref:`derived channels <nk-source>`.

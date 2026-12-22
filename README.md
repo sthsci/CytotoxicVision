@@ -26,6 +26,10 @@ examples to fine-tune Cellpose and inspect both models on the same held-out imag
 
 ## Quick start
 
+[Watch the screen recording](https://sthsci.github.io/CytotoxicVision/demo.html#screen-recording) · [Download the MP4](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision.mp4)
+
+In frame 3, one outline encloses several touching CHP134 targets. The recording shows how to split that mask, save the correction and export all eight frames.
+
 **Start with the [interactive NK cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html).** Compare six thresholds, separate touching targets and export the masks for eight frames as a TIFF. You can use a CPU without downloading model weights.
 
 For the Mac launcher or Docker, [download and extract the 2.1.1 source](https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.1.zip). For the Python desktop app, skip to [native installation](#native-python-installation).

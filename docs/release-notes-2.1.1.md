@@ -4,6 +4,8 @@
 
 [PyPI 2.1.1](https://pypi.org/project/cytotoxicvision/2.1.1/) · [Zenodo 10.5281/zenodo.25532747](https://doi.org/10.5281/zenodo.25532747)
 
+[Watch the screen recording](https://sthsci.github.io/CytotoxicVision/demo.html#screen-recording) · [Download the MP4](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision.mp4)
+
 Watch NK cells interact with CHP134 and K562 targets. Compare six thresholds, split touching targets and export corrected masks for eight frames.
 
 ```bash
