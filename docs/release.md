@@ -8,8 +8,15 @@ release:
 | Service | What it provides | Identifier for this release |
 | --- | --- | --- |
 | GitHub | Source, release notes and downloadable Python distributions | `v1.0.0` |
-| PyPI | Installation through pip | `cytotoxicvision==1.0.0` |
-| Zenodo | Archived source and a citable record | DOI assigned to the deposited version |
+| PyPI | Installation through pip | `cytotoxicvision==1.0.0` — publication pending |
+| Zenodo | Archived source and a citable record | [10.5281/zenodo.25519709](https://doi.org/10.5281/zenodo.25519709) |
+
+GitHub and Zenodo publication completed on 22 December 2026. The
+[PyPI upload](https://github.com/sthsci/CytotoxicVision/actions/runs/51015845636)
+passed its build checks but returned `invalid-publisher`: PyPI has no publisher
+matching this repository, workflow and environment. Configure the publisher
+below, then rerun the upload. The wheel attached to the GitHub release can be
+installed while PyPI setup is pending.
 
 ## Build and review
 

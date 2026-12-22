@@ -1,8 +1,8 @@
 # Validation record
 
 Local checks completed on 22 December 2026 on macOS (Apple Silicon).
-These checks cover the 1.0.0 editor. These checks establish software behavior
-on synthetic examples, not annotation accuracy or biological validity.
+They establish the behavior of the 1.0.0 editor on synthetic examples.
+Annotation accuracy and biological validity require separate evaluation.
 
 | Check | Result |
 | --- | --- |
@@ -21,9 +21,10 @@ on synthetic examples, not annotation accuracy or biological validity.
 
 The browser checks use temporary generated projects and exercise actual pointer
 and keyboard handlers. No research images or annotation databases are used.
-The repository includes CI for Python 3.11/3.13 on macOS, Linux and Windows, plus
-an Ubuntu Chromium check. Desktop CI covers Python 3.13 on all three operating systems. Consult the pull request for the current CI results;
-configuration alone is not evidence that an operating system passed.
+For the released implementation, CI passed on Python 3.11/3.13 across macOS,
+Linux and Windows. Desktop checks on Python 3.13 passed on all three operating
+systems, and the Chromium check passed on Ubuntu. Results are linked from
+[pull request 2](https://github.com/sthsci/CytotoxicVision/pull/2).
 
 The Qt offscreen backend failed to create an OpenGL context on this Mac.
 The subsequent native-window check passed, including a rendered screenshot.

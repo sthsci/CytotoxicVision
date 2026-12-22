@@ -12,7 +12,8 @@ correction and annotation.
 
 **Version `1.0.0` introduces the packaged segmentation editor.** Use it in a
 separate desktop window or a local browser. Python, Jupyter and napari can launch
-the same editor. Installation from source is described below.
+the same editor. [Download the 1.0.0 release](https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.0)
+for an installable wheel, or follow the source installation below.
 
 ![CytotoxicVision editor showing synthetic images, two editable mask layers, and one reference image](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/docs/images/editor.png)
 
@@ -227,6 +228,11 @@ If you use the original pipeline, cite:
 > Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
-For the editor, cite the version-specific record linked from its GitHub release,
-or the repository commit used. The 2025 DOI identifies the original pipeline. Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
+For the segmentation editor, cite:
+
+> Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2026).
+> *CytotoxicVision: image and mask review* (Version 1.0.0). Zenodo.
+> [doi:10.5281/zenodo.25519709](https://doi.org/10.5281/zenodo.25519709).
+
+Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
 with source attribution in [`THIRD_PARTY_NOTICES.md`](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md).

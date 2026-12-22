@@ -50,5 +50,8 @@ formats, large-image performance and generalized downstream analyses remain
 outside its validated scope. The napari viewing companion shows saved snapshots;
 native napari mask editing and live synchronization are not included.
 
-The 2025 DOI, `10.5281/zenodo.17011641`, refers to the original pipeline. The
-new editor archive is verified separately after Zenodo processes this release.
+The source archive for this release is available on
+[Zenodo, DOI 10.5281/zenodo.25519709](https://doi.org/10.5281/zenodo.25519709).
+It belongs to the existing CytotoxicVision version series,
+[DOI 10.5281/zenodo.17011640](https://doi.org/10.5281/zenodo.17011640).
+The 2025 DOI, `10.5281/zenodo.17011641`, identifies the original pipeline.
