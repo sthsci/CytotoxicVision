@@ -1,8 +1,17 @@
 Validation record
 =================
 
-The following results describe version 2.1.0. They predate the
-:doc:`NK-cell tutorial <demo>` in 2.1.1.
+Version 2.1.1
+-------------
+
+The :doc:`NK-cell tutorial <demo>` uses two published MP4s. Both passed
+the source checksum checks and decoded into 30 and 31 frames. We ran
+Otsu segmentation on frames 0 and 7 of both movies. The regression suite
+uses generated videos to check channel conversion, cancellation, offline
+reuse, attribution and mask export. These checks do not measure accuracy.
+
+Version 2.1.0
+-------------
 
 The `2.1.0 release commit <https://github.com/sthsci/CytotoxicVision/commit/cd414d34c3f1aefeeb6b770df2ae7d08e07d6a3a>`_
 passed the `editor, tutorial and desktop checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51082291557>`_
@@ -74,6 +83,10 @@ Chromium installation instead.
    node tests/check_tutorial.cjs build/site/demo.html
    python tests/run_browser_checks.py
    python tests/run_studio_checks.py
+
+Pass ``--nk-demo`` to ``tests/run_studio_checks.py`` to also test the
+download and review workflow with the two PLOS movies. This option needs
+internet access and stores the demo only in a temporary directory.
 
 For a separate, resource-intensive check, install the Cellpose extra and
 run the following command. The test can download the original SAM weights

@@ -37,7 +37,7 @@ as `max(G - max(R, B), 0)` and retains the red component for context.
 The Studio preview combines them into a green overlay on a grey background.
 These conversions have no physical calibration. Keep the authors, source,
 licence link and description of changes with any copies or adaptations.
-The authors and PLOS have not endorsed this software.
+No endorsement by the authors or PLOS is implied.
 
 The processing extra uses imageio-ffmpeg. Its Python wrapper and the FFmpeg
 executable it supplies retain their respective licences.

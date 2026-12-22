@@ -1,4 +1,5 @@
 """Run the browser workflow against three synthetic microscopy acquisitions."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -30,6 +31,9 @@ def acquisitions(root):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--nk-demo", action="store_true", help="Also download and review the CC BY 4.0 PLOS movies")
+    args = parser.parse_args()
     artifacts = ROOT / 'test-artifacts'
     artifacts.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix='cytotoxicvision-studio-') as tmp:
@@ -44,6 +48,13 @@ def main():
         assert {r['group'] for r in manifest['records']} == {'D01', 'D02', 'D03'}
         assert all(r['frame'] == 0 and r['status'] == 'correct' for r in manifest['records'])
         assert len(list(source.rglob('*tif'))) == 3
+        if args.nk_demo:
+            demo = Path(tmp) / "nk-demo"
+            demo.mkdir()
+            with launch_studio(demo, workspace=Path(tmp) / "nk-demo-analysis",
+                               open_browser=False, nk_demo=True) as studio:
+                subprocess.run(["node", str(ROOT / "tests/check_nk_browser.cjs"), studio.url],
+                               check=True, cwd=ROOT)
 
 
 if __name__ == '__main__':

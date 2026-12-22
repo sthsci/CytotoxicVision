@@ -40,7 +40,8 @@ jobs:
       - run: python tests/run_browser_checks.py
         env:
           CV_BROWSER_CHANNEL: chromium
-      - run: python tests/run_studio_checks.py
+      - name: Exercise Studio and the release branch's live movie download
+        run: python tests/run_studio_checks.py ${{ github.ref == 'refs/heads/test/2.1-studio' && '--nk-demo' || '' }}
         env:
           CV_BROWSER_CHANNEL: chromium
       - uses: actions/upload-artifact@v4

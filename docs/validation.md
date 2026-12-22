@@ -1,6 +1,6 @@
 # Validation of the experiment studio
 
-See the [2.1.0 validation record](source/checks.rst) for the Mac app, Docker,
+See the [2.1 validation record](source/checks.rst) for the Mac app, Docker,
 thresholding and model checks. Those results predate the 2.1.1
 [NK-cell tutorial](source/demo.rst), which demonstrates reviewing target
 cell masks on two published movies. Mask counts cannot establish how

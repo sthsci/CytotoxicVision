@@ -54,13 +54,13 @@ straight to :ref:`demo-inspect`.
   `source ZIP <https://github.com/sthsci/CytotoxicVision/archive/refs/heads/main.zip>`_.
   Run ``docker compose up --build`` in the folder containing ``compose.yaml``
   without setting ``CV_DATA``. Open the private link printed in the terminal.
-* **Python desktop.** From the source checkout, run the commands below
+* **Python desktop.** Run the commands below
   using Python 3.11 or newer. Choose a dedicated demo directory. The
   processing extra supplies FFmpeg for video decoding.
 
 .. code-block:: console
 
-   python -m pip install ".[desktop,processing]"
+   python -m pip install "cytotoxicvision[desktop,processing]==2.1.1"
    cytotoxicvision studio --demo nk-demo
 
 In **Experiment**, open **Movie credits and licence**, then click

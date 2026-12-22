@@ -85,7 +85,7 @@ def _ffmpeg():
 
 def _convert(movie, source, output, progress, completed, total):
     command = [_ffmpeg(), "-nostdin", "-v", "error", "-i", str(source), "-an",
-               "-vsync", "0", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
+               "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
     try:
         raw = subprocess.run(command, check=True, capture_output=True, timeout=60).stdout
     except (OSError, subprocess.SubprocessError) as exc:
