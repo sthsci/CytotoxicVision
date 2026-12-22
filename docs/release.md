@@ -5,7 +5,7 @@ is archived at [Zenodo](https://doi.org/10.5281/zenodo.25532747).
 The [publishing workflow](https://github.com/sthsci/CytotoxicVision/actions/runs/51094034250)
 uploaded the same distributions to GitHub and [PyPI](https://pypi.org/project/cytotoxicvision/2.1.1/).
 
-The [release notes](release-notes-2.1.1.md) link to the [NK-cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
+The [release notes](release-notes-2.1.1.md) link to the [NK cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
 [installation guide](source/docker.rst) and [Python API](https://sthsci.github.io/CytotoxicVision/api.html).
 The [Zenodo concept DOI](https://doi.org/10.5281/zenodo.17011640) groups all versions.
 The [2.1.0 archive](https://doi.org/10.5281/zenodo.25530910) remains available.

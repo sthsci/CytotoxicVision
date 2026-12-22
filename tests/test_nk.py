@@ -52,13 +52,13 @@ def test_originals_and_credits(tmp_path, originals):
     events = []
     assert cv.create_nk_demo(root, source_dir=originals, progress=events.append) == root
     assert events == [dict(stage="convert", completed=i, total=17) for i in range(18)]
-    folder = root / "NK-cell"
+    folder = root / "NK cell"
     info = json.loads((folder / "provenance.json").read_text())
     assert info["licence"] == "https://creativecommons.org/licenses/by/4.0/"
     assert "Somanchi" in info["credit"]
     exp = cv.open_experiment(root, workspace=tmp_path / "analysis", folder_levels=["dataset"])
     for record, movie in zip(exp.records, nk._MOVIES, strict=True):
-        assert record["path"] == f"NK-cell/{movie.target}.ome.tif"
+        assert record["path"] == f"NK cell/{movie.target}.ome.tif"
         assert record["shape"] == [movie.frames, 2, 1, 32, 48]
         assert record["dtype"] == "uint8" and record["channels"] == ["Green excess", "Red"]
         assert record["pixel_size_um"] is None and record["timestamps_s"] is None
@@ -69,6 +69,8 @@ def test_originals_and_credits(tmp_path, originals):
             assert green[0, 0] == 0 and red[0, 0] == 25
             assert green[5, 2+t] == 180 and green[5, 1+t] == 0 and green[20, 30] == 70
     (folder / ".DS_Store").touch()
+    assert cv.create_nk_demo(root) == root
+    folder = folder.rename(root / folder.name.replace(" ", "-"))
     assert cv.create_nk_demo(root) == root
     movie = folder / "CHP134.ome.tif"
     movie.write_bytes(b"modified")
@@ -93,7 +95,7 @@ def test_studio_from_download_to_export(tmp_path, monkeypatch, originals):
     studio = _Studio(exp, nk_demo=True)
     studio._task("nk", {})
     first, second = studio.catalogue()["records"]
-    assert first["groups"] == second["groups"] == {"dataset": "NK-cell"}
+    assert first["groups"] == second["groups"] == {"dataset": "NK cell"}
     thumb = studio.request("thumbnail", dict(id=first["id"], frame=0))
     assert thumb["rgba"] and len(base64.b64decode(thumb["data"])) == 32 * 48 * 4
     layer = dict(name="Targets", method="threshold", channel="Green excess",

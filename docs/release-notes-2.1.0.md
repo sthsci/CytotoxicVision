@@ -4,7 +4,7 @@
 
 This version introduced the desktop studio and threshold comparison.
 Its original tutorial has been retired. No microscopy movies were bundled.
-For the [current NK-cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
+For the [current NK cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html),
 use CytotoxicVision 2.1.1 or later.
 
 ## What changed

@@ -1,4 +1,4 @@
-"""Two CC BY 4.0 NK-cell movies from Somanchi et al., PLOS ONE (2015)."""
+"""Two CC BY 4.0 NK cell movies from Somanchi et al., PLOS ONE (2015)."""
 from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
@@ -13,7 +13,7 @@ import tifffile
 from .common import atomic_json, now, read_json, sha256
 
 
-_DATASET = "NK-cell"
+_DATASET = "NK cell"
 _CREDIT = "© 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL, Lee DA. PLOS ONE 10, e0141074."
 _LICENCE = "https://creativecommons.org/licenses/by/4.0/"
 _CONVERSION = ("Rendered MP4 converted to 8-bit OME-TIFF in video order. "
@@ -134,13 +134,14 @@ def check_demo_folder(root):
     entries = [p for p in root.iterdir() if p.name != ".DS_Store"]
     if not entries:
         return False
-    if entries == [root / _DATASET] and _complete(root / _DATASET):
+    # Preserve paths in existing reviews from the 2.1.1 release.
+    if len(entries) == 1 and entries[0].name.replace("-", " ") == _DATASET and _complete(entries[0]):
         return True
-    raise FileExistsError("Choose an empty NK tutorial folder. Existing files were left unchanged.")
+    raise FileExistsError("Choose an empty NK cell tutorial folder. Existing files were left unchanged.")
 
 
 def create_nk_demo(path, *, source_dir=None, progress=lambda event: None) -> Path:
-    """Prepare the two NK-cell movies in a new or empty folder.
+    """Prepare the two NK cell movies in a new or empty folder.
 
     Download the original PLOS supplements or pass a directory containing
     both original MP4s, pone.0141074.s001.mp4 and pone.0141074.s002.mp4.
@@ -151,7 +152,7 @@ def create_nk_demo(path, *, source_dir=None, progress=lambda event: None) -> Pat
     video. Keep the CC BY 4.0 credit in provenance.json with any copies.
     The callback receives stage, completed and total for download (bytes)
     and convert (frames). Raise InterruptedError to cancel the import.
-    Returns the absolute experiment root containing the NK-cell directory.
+    Returns the absolute experiment root containing the NK cell directory.
     """
     root = Path(path).expanduser().absolute()
     root.mkdir(parents=True, exist_ok=True)

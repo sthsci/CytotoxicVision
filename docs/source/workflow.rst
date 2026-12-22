@@ -94,7 +94,7 @@ of the selected interval before committing to a method.
    import cytotoxicvision as cv
 
    experiment = cv.load_experiment("nk-demo-analysis")
-   first, = experiment.select(path="NK-cell/CHP134.ome.tif", error=None)
+   first, second = experiment.select(error=None)
    recipe = cv.Pipeline().normalize()
    for t in (0, 7):
        image = recipe.apply(experiment.read(first["id"], frame=t)[0])
@@ -169,7 +169,7 @@ illumination estimate still changes from frame to frame.
    import cytotoxicvision as cv
 
    experiment = cv.load_experiment("nk-demo-analysis")
-   movies = experiment.select(dataset="NK-cell", error=None)
+   movies = experiment.select(error=None)
    recipe = cv.Pipeline().illumination_correction(sigma=40, max_gain=2).normalize()
    layer = dict(name="Targets", channel="Green excess", steps=recipe.steps,
                 scope="series", method="watershed", params={"min_distance": 6})
@@ -255,9 +255,9 @@ Compare models on matched fields
 --------------------------------
 
 A comparison needs approved examples from at least three independent
-groups. The two NK-cell movies allow a practice split by file for
-training and validation only. In a study with several wells per donor, group by donor to evaluate
-transfer to other donors. Use the validation split for
+groups. With the two NK cell movies, you can practise training on one file
+and validating on the other. In a study with several wells per donor,
+group by donor to assess performance on new donors. Use the validation split for
 model selection and reserve the test split for the final comparison.
 The :doc:`learning` guide describes how to create the dataset and
 fine-tune a model.

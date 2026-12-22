@@ -28,7 +28,7 @@ def main():
     studio.add_argument('root', nargs='?', help='Image folder. Omit for a desktop folder picker.')
     studio.add_argument('--workspace', help='Analysis directory outside the raw data, if desired')
     studio.add_argument('--browser', action='store_true', help='Use the default browser instead of Qt')
-    studio.add_argument('--demo', action='store_true', help='Open the NK-cell tutorial and local movie cache')
+    studio.add_argument('--demo', action='store_true', help='Open the NK cell tutorial and local movie cache')
     demo = sub.add_parser('demo', help='Create synthetic data without opening the editor')
     demo.add_argument('project')
     demo.add_argument('--scratch', action='store_true')

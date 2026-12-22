@@ -47,7 +47,7 @@ async function main() {
       assert.ok(await el(selector).evaluate(node => node.scrollWidth <= node.clientWidth));
     }
     assert.deepEqual(errors, []);
-    console.log("Verified NK-cell movie links, on-demand loading, checklist, frame ranges, troubleshooting and mobile layout.");
+    console.log("Verified NK cell movie links, on-demand loading, checklist, frame ranges, troubleshooting and mobile layout.");
   } finally {
     await browser.close();
   }

@@ -12,7 +12,7 @@
 
 <p align="center">
   <strong><a href="#quick-start">Quick start</a></strong> &nbsp;·&nbsp;
-  <strong><a href="https://sthsci.github.io/CytotoxicVision/demo.html">NK-cell demo</a></strong> &nbsp;·&nbsp;
+  <strong><a href="https://sthsci.github.io/CytotoxicVision/demo.html">NK cell demo</a></strong> &nbsp;·&nbsp;
   <a href="https://sthsci.github.io/CytotoxicVision/studio.html">User guide</a> &nbsp;·&nbsp;
   <a href="https://sthsci.github.io/CytotoxicVision/api.html">Python API</a> &nbsp;·&nbsp;
   <a href="https://github.com/sthsci/CytotoxicVision/releases">Releases</a> &nbsp;·&nbsp;
@@ -26,7 +26,7 @@ examples to fine-tune Cellpose and inspect both models on the same held-out imag
 
 ## Quick start
 
-**Start with the [interactive NK-cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html).** Compare six thresholds, separate touching targets and export an eight-frame mask TIFF. You can use a CPU without downloading model weights.
+**Start with the [interactive NK cell tutorial](https://sthsci.github.io/CytotoxicVision/demo.html).** Compare six thresholds, separate touching targets and export the masks for eight frames as a TIFF. You can use a CPU without downloading model weights.
 
 For the Mac launcher or Docker, [download and extract the 2.1.1 source](https://github.com/sthsci/CytotoxicVision/archive/refs/tags/v2.1.1.zip). For the Python desktop app, skip to [native installation](#native-python-installation).
 
@@ -40,12 +40,12 @@ docker compose up --build
 
 The first build downloads the software. The tutorial asks separately before downloading images. See [Docker setup and model checks](https://sthsci.github.io/CytotoxicVision/docker.html) for storage locations and how to open your own acquisitions.
 
-### Segment targets in NK-cell time-lapse movies
+### Segment targets in NK cell movies
 
-In [Movie S1](https://doi.org/10.1371/journal.pone.0141074.s001), look for the band of green CHP134 cells that touch each other. In [Movie S2](https://doi.org/10.1371/journal.pone.0141074.s002), watch a K562 target break into bright fragments. How many outlines would you draw? Calcein marks the targets. One target can yield several masks, so counting masks cannot tell you how many cells the NK cells killed.
+In [Movie S1](https://doi.org/10.1371/journal.pone.0141074.s001), look for the band of green CHP134 cells that touch each other. In [Movie S2](https://doi.org/10.1371/journal.pone.0141074.s002), watch a K562 target break into bright fragments. Calcein marks the targets in green. A single target can produce several masks, so the mask count alone cannot tell you how many targets the NK cells killed.
 
 1. Choose **Download movies · 1.5 MB**. Select **CHP134.ome.tif** and press **Play**.
-2. Choose **Try target segmentation**. Studio normalises the **Green excess** channel and applies Otsu thresholding to frames `0:8` (indices 0–7).
+2. Choose **Try target segmentation**. Studio normalises the **Green excess** channel and applies Otsu thresholding to frames `0:8` (frames 0 to 7).
 3. Use **Compare thresholds** to inspect Otsu, Yen, Li, ISODATA, Triangle and Mean. Check your preferred outlines again on frame 7.
 4. Click **Segment & edit masks**. Split joined targets, draw missing contours and save each reviewed frame.
 
@@ -116,7 +116,7 @@ root = cv.create_nk_demo("nk-demo")
 experiment = cv.open_experiment(root, workspace="nk-demo-analysis", folder_levels=["dataset"])
 if not experiment.records:
     experiment.rescan()
-first, = experiment.select(path="NK-cell/CHP134.ome.tif", error=None)
+first, second = experiment.select(error=None)
 layer = dict(name="Targets", channel="Green excess", steps=cv.Pipeline().normalize().steps,
              method="threshold", params={"algorithm": "otsu"})
 raw, processed, masks = cv.preview(experiment, first, layer, frame=0)

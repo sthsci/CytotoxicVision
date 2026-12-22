@@ -1,4 +1,4 @@
-Review target cells in NK-cell movies
+Review target cells in NK cell movies
 =====================================
 
 .. raw:: html
@@ -6,7 +6,7 @@ Review target cells in NK-cell movies
    <link rel="stylesheet" href="_static/demo.css">
    <script defer src="_static/nk-demo.js"></script>
    <div id="cv-guide">
-     <div class="cv-kicker">CytotoxicVision 2.1.1 &nbsp; / &nbsp; NK-cell tutorial</div>
+     <div class="cv-kicker">CytotoxicVision 2.1.1 &nbsp; / &nbsp; NK cell tutorial</div>
      <strong>When does one target become several masks?</strong>
      <p>CHP134 and K562 &nbsp; · &nbsp; Calcein-labelled targets &nbsp; · &nbsp; CC BY 4.0</p>
      <div class="cv-meter" hidden><progress max="5" value="0" aria-label="Tutorial progress"></progress><output aria-live="polite"></output></div>
@@ -68,7 +68,7 @@ In **Experiment**, open **Movie credits and licence**, then click
 SHA-256 digest and converts the frames into OME-TIFF files locally.
 To import original MP4s you already have, see :doc:`workflow`.
 
-**Check your catalogue.** Under ``NK-cell``, look for ``CHP134.ome.tif``
+**Check your catalogue.** Look for ``CHP134.ome.tif``
 (30 frames, 578 × 422 pixels) and ``K562.ome.tif`` (31 frames, 484 × 362
 pixels). Each movie has a **Green excess** channel for segmentation and
 a **Red** channel for context. You can reuse the same demo directory.
@@ -230,8 +230,8 @@ Continue in Python
 ------------------
 
 The `example notebook <https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/experiment.ipynb>`_
-plots all six threshold overlays. Set ``root`` to the directory containing
-``NK-cell``. If you use the Docker demo, set ``workspace`` to a new Python
+plots all six threshold overlays. Set ``root`` to your ``nk-demo`` directory.
+If you use the Docker demo, set ``workspace`` to a new Python
 analysis directory to keep the sessions separate. See :doc:`api` for the
 same steps in a script.
 

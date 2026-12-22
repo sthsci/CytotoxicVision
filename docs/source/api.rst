@@ -68,7 +68,7 @@ Choose a starting point
 A first analysis
 ----------------
 
-This example repeats the :doc:`NK-cell tutorial <demo>` from Python.
+This example repeats the :doc:`NK cell tutorial <demo>` from Python.
 Run ``python -m pip install ".[processing]"`` in the project root.
 The first call downloads two :ref:`CC BY 4.0 movies <nk-source>` from
 PLOS (about 1.5 MB) and converts them into OME-TIFF stacks. To use
@@ -82,7 +82,7 @@ local MP4 files instead, see :doc:`workflow`.
    experiment = cv.open_experiment(root, workspace="nk-demo-analysis", folder_levels=["dataset"])
    if not experiment.records:
        experiment.rescan()
-   first, = experiment.select(path="NK-cell/CHP134.ome.tif", error=None)
+   first, second = experiment.select(error=None)
    print(first["shape"], first["channels"])
    targets = dict(name="Targets", channel="Green excess", steps=cv.Pipeline().normalize().steps,
                   method="threshold", params={"algorithm": "otsu"})

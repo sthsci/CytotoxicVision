@@ -16,7 +16,7 @@ interaction and display ideas. The copied source history is recorded in
 application or their datasets. NumPy, tifffile, and optional napari/Qt components
 retain their own licenses. Installing these dependencies does not relicense them.
 
-## NK-cell tutorial movies
+## NK cell tutorial movies
 
 The application can download two supplementary movies from PLOS ONE.
 The package contains no copies of the movies. Their licence is

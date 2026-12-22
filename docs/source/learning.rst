@@ -11,11 +11,11 @@ is a two-dimensional image paired with an integer instance mask. The workflow
 accepts corrected predictions from any segmentation method. Fine-tuning
 and paired model comparison use Cellpose 4.
 
-To practise with the :doc:`NK-cell tutorial <demo>`, approve examples from
+To practise with the :doc:`NK cell tutorial <demo>`, approve examples from
 both movies and enter ``file`` in **Group by**. One movie shows CHP134
-targets and the other shows K562 targets. This split can demonstrate the
-workflow, but it confounds cell line and recording, provides no donor
-labels and leaves no independent test group. To compare the tuned and
+targets and the other shows K562 targets. Each cell line appears in only one recording,
+so the effects of cell line and recording cannot be separated. These
+movies lack donor labels and leave no independent test group. To compare the tuned and
 original models, use an experiment with at least three independent groups.
 
 Prepare the environment

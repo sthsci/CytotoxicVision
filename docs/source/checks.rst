@@ -10,11 +10,10 @@ and `Docker checks on x86-64 and ARM64 <https://github.com/sthsci/CytotoxicVisio
 The browser test downloaded both movies from PLOS, played the first,
 switched to the second, compared six thresholds and opened the mask editor.
 
-The :doc:`NK-cell tutorial <demo>` uses two published MP4s. Both passed
+The :doc:`NK cell tutorial <demo>` uses two published MP4s. Both passed
 the source checksum checks and decoded into 30 and 31 frames. We exported
-eight-frame mask stacks from both movies using the installed wheel.
-The regression suite
-uses generated videos to check channel conversion, cancellation, offline
+masks for eight frames from each movie using the installed wheel.
+The regression suite uses generated videos to check channel conversion, cancellation, offline
 reuse, attribution and mask export. These checks do not measure accuracy.
 
 Version 2.1.0

@@ -25,7 +25,7 @@ For a fresh checkout with Apple's command line developer tools installed,
 run ``bash macos/build.sh`` once from the repository root. This generates a
 local app for that Mac. The project does not distribute a notarised installer.
 
-* **Try demo** opens :doc:`the NK-cell tutorial <demo>`. Review the
+* **Try demo** opens :doc:`the NK cell tutorial <demo>`. Review the
   :ref:`movie credits and licence <nk-source>` before choosing **Download
   movies · 1.5 MB**. The app stores the recordings in
   ``local-data/docker-demo/nk-demo`` and saves runs in
@@ -86,7 +86,7 @@ Compose. Use a new terminal when returning to the demo.
 
 The browser displays the container paths ``/data`` and ``/workspace``.
 They refer to those two folders on your computer. Without these variables
-the terminal demo opens the :doc:`NK-cell tutorial <demo>`. After you
+the terminal demo opens the :doc:`NK cell tutorial <demo>`. After you
 choose **Download movies · 1.5 MB**, it stores the recordings in
 ``local-data/docker/nk-demo`` and analysis in ``local-data/docker/nk-demo-analysis``.
 To open a standalone editor

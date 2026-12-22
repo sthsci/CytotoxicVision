@@ -140,7 +140,7 @@ class _Studio:
 
         if action == "nk":
             if not self.nk_demo:
-                raise ValueError("Open the NK-cell demo first.")
+                raise ValueError("Open the NK cell demo first.")
             from .nk import create_nk_demo
             create_nk_demo(self.exp.root, progress=progress)
             self.exp.rescan()
@@ -383,7 +383,7 @@ def launch_studio(root, *, workspace=None, port=0, open_browser=True, nk_demo=Fa
     Supply a raw folder or an open Experiment. Use workspace to keep analysis
     outside a read-only source tree. In a notebook keep the session alive.
     Use nk_demo=True only with a dedicated tutorial folder and a separate
-    workspace. It enables the NK-cell download control.
+    workspace. It enables the NK cell download control.
     """
     exp = root if hasattr(root, "records") else open_experiment(
         root, workspace=workspace, folder_levels=["dataset"] if nk_demo else None)
