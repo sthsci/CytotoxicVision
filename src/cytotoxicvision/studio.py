@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import atexit
 from contextlib import closing
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import secrets
@@ -16,9 +15,9 @@ import tifffile
 
 from .common import atomic_json, read_json, sha256, digest
 from .experiment import open_experiment
-from .launch import launch
+from .project import Dataset
 from .preprocessing import OPERATIONS
-from .review import encoded
+from .review import ReviewRuns, ReviewStore, _local_server, _ReviewHandler, encoded
 from .segmentation import SEGMENTERS, backend_info, objects, quality
 from .workflow import preview, run_batch
 
@@ -81,6 +80,7 @@ class _Studio:
         self.exp = experiment
         self.workspace = experiment.workspace
         self.projects = _child(self.workspace, "segmentations")
+        self.standalone = _child(self.workspace, "projects")
         self.training = _child(self.workspace, "training")
         self.recipes = _child(self.workspace, "recipes")
         self.editors = {}
@@ -104,6 +104,7 @@ class _Studio:
         return dict(root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
                     operations=OPERATIONS, methods=SEGMENTERS, backends=backend_info(),
                     runs=sorted(runs, key=lambda r: r["created"], reverse=True), datasets=datasets,
+                    projects=[p.name for p in _entries(self.standalone, "project.json")],
                     recipes=[p.stem for p in self.recipes.glob("*.json")])
 
     def record(self, key):
@@ -206,13 +207,15 @@ class _Studio:
                 if path.exists():
                     raise FileExistsError("Choose a new preset name")
                 atomic_json(path, data["layers"])
-            elif action in ("edit", "qc"):
-                p = _child(self.projects, data["name"])
+            elif action in ("edit", "open_project", "qc"):
+                folder = self.standalone if action == "open_project" else self.projects
+                p = _child(folder, data["name"])
                 if action == "qc":
                     return read_json(p / "quality.json")
-                if p not in self.editors:
-                    self.editors[p] = launch(p, open_browser=False)
-                return dict(url=self.editors[p].url)
+                key = digest([folder.name, p.name])[:20]
+                if key not in self.editors:
+                    self.editors[key] = ReviewRuns(ReviewStore(Dataset(p), p / "review"))
+                return dict(url=f"/editor/{key}/")
             elif action in ("history", "report", "compare", "manifest"):
                 d = _child(self.training, data["dataset"])
                 if action == "manifest":
@@ -239,60 +242,63 @@ class _Studio:
         if hasattr(self, "worker"):
             self.worker.join()
         for editor in self.editors.values():
-            editor.close()
+            for dataset in editor.datasets.values():
+                dataset.close()
 
 
 class StudioSession:
     """Running local workspace. Use as a context manager or call close()."""
 
-    def __init__(self, experiment, port):
+    def __init__(self, experiment, port, *, password=None):
         studio = self.studio = _Studio(experiment)
         token = secrets.token_urlsafe(32)
 
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, *args):
-                pass
+        class Handler(_ReviewHandler):
+            allow_localhost = False
 
-            def send(self, data, status=200, mime="application/json"):
-                body = json.dumps(data, allow_nan=False).encode() if mime == "application/json" else data
-                self.send_response(status)
-                self.send_header("Content-Type", mime)
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; object-src 'none'")
-                self.end_headers()
-                self.wfile.write(body)
+            def _select_editor(self):
+                key, separator, tail = self.path.removeprefix("/editor/").partition("/")
+                self.runs = studio.editors.get(key) if separator else None
+                if self.runs is None:
+                    self.send(404, {"error": "Open the project from Studio first."})
+                    return False
+                self.path = "/" + tail
+                return True
 
-            def valid(self):
-                host = f"127.0.0.1:{self.server.server_port}"
-                return self.headers.get("Host") == host and self.headers.get("Origin") in (None, "http://" + host)
-
-            def do_GET(self):
-                if not self.valid():
-                    return self.send({}, 403)
+            def get(self):
+                if self.path.startswith("/editor/"):
+                    if self._select_editor():
+                        super().get()
+                    return
                 assets = {"/": ("studio.html", "text/html; charset=utf-8"), "/studio.css": ("studio.css", "text/css"),
                           "/studio.js": ("studio.js", "text/javascript"), "/icon.png": ("../icon.png", "image/png")}
                 if self.path not in assets:
-                    return self.send({}, 404)
+                    return super().get()
                 name, mime = assets[self.path]
                 body = (Path(__file__).parent / "viewer" / name).read_bytes()
                 if self.path == "/":
                     body = body.replace(b"__STUDIO_TOKEN__", token.encode())
-                self.send(body, mime=mime)
+                self.send(200, body, mime=mime)
 
-            def do_POST(self):
-                if not self.valid() or self.headers.get("X-Studio-Token") != token:
-                    return self.send({}, 403)
+            def post(self):
+                if self.path.startswith("/editor/"):
+                    if self._select_editor():
+                        super().post()
+                    return
+                if self.headers.get("X-Studio-Token") != token:
+                    return self.send(403, {})
                 try:
                     size = int(self.headers["Content-Length"])
                     if not 0 < size <= 4 * 1024 * 1024:
                         raise ValueError("Expected a JSON object under 4 MiB")
-                    self.send(studio.request(self.path.strip("/"), json.loads(self.rfile.read(size))))
+                    data = json.loads(self.rfile.read(size))
+                    if not isinstance(data, dict):
+                        raise ValueError("Expected a JSON object")
+                    self.send(200, studio.request(self.path.strip("/"), data))
                 except Exception as exc:
-                    self.send({"error": str(exc) or type(exc).__name__}, 400)
+                    self.send(400, {"error": str(exc) or type(exc).__name__})
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        self.server = _local_server(Handler, port, password)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()

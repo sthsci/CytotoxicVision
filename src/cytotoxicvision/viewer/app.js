@@ -31,9 +31,13 @@ const current = () => channels[active];
 const anyDirty = () => channels.some(c => c.dirty || c.pending);
 
 function message(text, error=false) { $("message").textContent=text; $("message").classList.toggle("error",error); }
-function runURL(path, chosen=runId) {return chosen ? path+(path.includes("?")?"&":"?")+"run="+encodeURIComponent(chosen) : path;}
+function runURL(path, chosen=runId) {
+  const prefix=window.location?.pathname;
+  if(prefix?.startsWith("/editor/")) path=prefix.slice(0,-1)+path;
+  return chosen ? path+(path.includes("?")?"&":"?")+"run="+encodeURIComponent(chosen) : path;
+}
 async function api(path, body, chosen=runId) {
-  const response = await fetch(body===undefined?runURL(path,chosen):path, body === undefined ? {} : {method:"POST",headers:{"Content-Type":"application/json","X-Review-Token":catalog.token},body:JSON.stringify({...body,run:chosen}),keepalive:path==="/api/preferences"});
+  const response = await fetch(body===undefined?runURL(path,chosen):runURL(path,null), body === undefined ? {} : {method:"POST",headers:{"Content-Type":"application/json","X-Review-Token":catalog.token},body:JSON.stringify({...body,run:chosen}),keepalive:path==="/api/preferences"});
   const data = await response.json();
   if (!response.ok) { const error=new Error(data.error || "Request failed"); error.status=response.status; throw error; }
   return data;

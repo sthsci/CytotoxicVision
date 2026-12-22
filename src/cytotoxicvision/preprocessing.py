@@ -16,6 +16,7 @@ OPERATIONS = {
     "adjust_sigmoid": {"cutoff": 0.5, "gain": 10.0},
     "equalize_hist": {},
     "equalize_adapthist": {"clip_limit": 0.01, "kernel_size": 32},
+    "illumination_correction": {"sigma": 40.0, "max_gain": 3.0},
     "rolling_ball": {"radius": 50},
     "white_tophat": {"radius": 10},
     "black_tophat": {"radius": 10},
@@ -94,6 +95,28 @@ def normalize(image, percentiles=(1.0, 99.8), output_range=(0.0, 1.0), clip=True
     return _plane(float(a) + scaled * float(b - a))
 
 
+def illumination_correction(image, sigma=40.0, max_gain=3.0):
+    """Divide out a smooth illumination field estimated from one image.
+
+    Parameters
+    ----------
+    image : array-like
+        Finite YX plane with a diffuse background or evenly distributed signal.
+    sigma : float
+        Positive Gaussian standard deviation in pixels. Choose a value larger
+        than the objects and smaller than the scale of the shading.
+    max_gain : float
+        Maximum amplification of dim pixels. Must be at least one.
+
+    Returns
+    -------
+    numpy.ndarray
+        Float32 plane on the original intensity scale. Constant fields and
+        images without enough positive signal for an estimate pass through.
+    """
+    return Pipeline().illumination_correction(sigma=sigma, max_gain=max_gain).apply(image)
+
+
 def unmix_channels(channels, mixing_matrix):
     """Recover fluorophore intensities from a CYX frame and a measured C×C matrix.
 
@@ -136,6 +159,8 @@ def _step(name, params):
         raise ValueError("Choose between 2 and 5 classes")
     if values.get("clip_limit", 0) > 1:
         raise ValueError("clip_limit must not exceed 1")
+    if values.get("max_gain", 1) < 1:
+        raise ValueError("max_gain must be at least 1")
     return {"name": name, "params": values}
 
 
@@ -174,6 +199,19 @@ def _transform(x, name, params):
         return getattr(exposure, name)(x, **params)
     if name == "rolling_ball":
         return x - restoration.rolling_ball(x, **params)
+    if name == "illumination_correction":
+        # Suppress bright outliers in the field estimate only, preserving the source signal.
+        ceiling = np.percentile(x, 95)
+        if ceiling <= 0 or x.min() == x.max():
+            return x
+        field = filters.gaussian(x.clip(0, ceiling).astype(float), sigma=params["sigma"],
+                                 mode="reflect", preserve_range=True)
+        reference = np.median(field)
+        if reference <= 0:
+            return x
+        np.maximum(field, reference / params["max_gain"], out=field)
+        limit = np.finfo(np.float32).max
+        return (x * (reference / field)).clip(-limit, limit)
     if name in ("gaussian", "unsharp_mask"):
         return getattr(filters, name)(x, preserve_range=True, **params)
     if name == "threshold_multiotsu":
@@ -220,6 +258,21 @@ class Pipeline:
         """Append percentile normalisation."""
         low, high = _percentiles(percentiles)
         return self.add("normalize", low=low, high=high)
+
+    def illumination_correction(self, sigma=40.0, max_gain=3.0):
+        """Append multiplicative shading correction with a bounded local gain."""
+        return self.add("illumination_correction", sigma=sigma, max_gain=max_gain)
+
+    def rolling_ball(self, radius=50):
+        """Subtract an additive rolling-ball background with a positive integer radius."""
+        return self.add("rolling_ball", radius=radius)
+
+    def equalize_adapthist(self, clip_limit=0.01, kernel_size=32):
+        """Append CLAHE with a relative contrast limit and square tile size in pixels."""
+        return self.add("equalize_adapthist", clip_limit=clip_limit, kernel_size=kernel_size)
+
+    def __dir__(self):
+        return sorted(set(super().__dir__()) | OPERATIONS.keys())
 
     def __getattr__(self, name):
         if name not in OPERATIONS:

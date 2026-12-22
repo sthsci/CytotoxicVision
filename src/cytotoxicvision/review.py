@@ -6,7 +6,9 @@ import csv
 from contextlib import contextmanager
 import hashlib
 import gzip
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import ip_address
 import json
 import math
 from io import StringIO
@@ -15,7 +17,7 @@ import secrets
 import re
 import sqlite3
 import threading
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote_to_bytes, urlsplit
 import uuid
 import zlib
 
@@ -349,6 +351,7 @@ class ReviewStore:
 class ReviewRuns:
     """Resolve explicit batch IDs; never change a process-wide active batch."""
     def __init__(self, store, discover=False, output_root=None):
+        self.token = secrets.token_urlsafe(32)
         self.default = digest([str(store.dataset.run), store.dataset.identity])[:20]
         self.datasets = {self.default: store.dataset}
         self.stores = {self.default: store}
@@ -399,125 +402,199 @@ class ReviewRuns:
             return key, self.stores[key]
 
 
-def make_server(store, port=0, runs=None):
-    token = secrets.token_urlsafe(32)
-    runs = runs or ReviewRuns(store)
+def _local_server(handler, port, password=None):
+    address = "127.0.0.1"
+    if password is not None:
+        if len(password) < 16:
+            raise ValueError("CV_PASSWORD must have at least 16 characters.")
+        address = "0.0.0.0"
+    server = ThreadingHTTPServer((address, port), handler)
+    server.password = password
+    server.session_token = secrets.token_urlsafe(32)
+    return server
 
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt, *args):
-            print(fmt % args, flush=True)
 
-        def send(self, status, data, mime="application/json", etag=None, filename=None):
-            body = json.dumps(data, allow_nan=False).encode() if mime == "application/json" else data
-            compressed = len(body) > 1024 and "gzip" in self.headers.get("Accept-Encoding", "")
-            if compressed:
-                body = gzip.compress(body, compresslevel=1, mtime=0)
-            self.send_response(status)
-            self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Vary", "Accept-Encoding")
-            if compressed:
-                self.send_header("Content-Encoding", "gzip")
-            if etag:
-                self.send_header("ETag", etag)
-            if filename:
-                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
-            self.end_headers()
-            self.wfile.write(body)
+class _ReviewHandler(BaseHTTPRequestHandler):
+    runs = None
+    allow_localhost = True
 
-        def host_allowed(self):
-            return self.headers.get("Host") in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}")
+    def log_message(self, *args):
+        pass
 
-        def do_GET(self):
-            if not self.host_allowed():
-                return self.send(403, {"error": "Local access only"})
-            parsed, query = urlsplit(self.path), parse_qs(urlsplit(self.path).query)
-            try:
-                if parsed.path == "/api/runs":
-                    return self.send(200, runs.catalog())
-                run_id, selected = runs.get(query.get("run", [None])[0])
-                if parsed.path == "/api/catalog":
-                    return self.send(200, {**selected.dataset.catalog(), "token": token, "run_id": run_id,
-                                           "review_directory": str(selected.output)})
-                if parsed.path == "/api/preferences":
-                    return self.send(200, selected.preferences())
-                if parsed.path == "/api/frame":
-                    video, frame = query["video"][0], int(query["frame"][0])
-                    native = query.get("native") == ["1"]
-                    brightfield = query.get("bf") == ["1"]
-                    etag = selected.frame_version(video, frame, native=native, brightfield=brightfield)
-                    if self.headers.get("If-None-Match") == etag:
-                        self.send_response(304)
-                        self.send_header("ETag", etag)
-                        self.send_header("Cache-Control", "no-store")
-                        self.end_headers()
-                        return
-                    data = selected.frame(video, frame, native=native, brightfield=brightfield)
-                    return self.send(200, data, etag=etag if etag == selected.frame_version(video, frame, native=native, brightfield=brightfield) else None)
-                if parsed.path == "/api/correction-log":
-                    payload = selected.audit(query.get("video", [None])[0])
-                    if query.get("format") == ["csv"]:
-                        return self.send(200, audit_csv(payload).encode(), "text/csv; charset=utf-8", filename="correction_log.csv")
-                    return self.send(200, payload, filename="correction_log.json" if query.get("download") == ["1"] else None)
-                if parsed.path == "/api/history":
-                    return self.send(200, selected.history(query["video"][0], int(query["frame"][0]), int(query["channel"][0])))
-                if parsed.path == "/api/export-file":
-                    export_id, name = query["id"][0], query["file"][0]
-                    if len(export_id) != 12 or any(c not in "0123456789abcdef" for c in export_id):
-                        raise ValueError("Unknown export")
-                    if name not in ("masks_corrected.tif", "manifest.json", "edit_history.json", "correction_log.json", "correction_log.csv"):
-                        raise ValueError("Unknown export file")
-                    path = selected.output / "exports" / export_id / name
-                    with path.open("rb") as handle:
-                        self.send_response(200)
-                        self.send_header("Content-Type", "application/octet-stream")
-                        self.send_header("Content-Length", str(path.stat().st_size))
-                        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
-                        self.send_header("Cache-Control", "no-store")
-                        self.send_header("X-Content-Type-Options", "nosniff")
-                        self.end_headers()
-                        for block in iter(lambda: handle.read(1024 * 1024), b""):
-                            self.wfile.write(block)
-                    return
-                assets = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
-                          "/editor.js": ("editor.js", "text/javascript"), "/cache.js": ("cache.js", "text/javascript"),
-                          "/display.js": ("display.js", "text/javascript"),
-                          "/style.css": ("style.css", "text/css")}
-                if parsed.path not in assets:
-                    return self.send(404, {"error": "Not found"})
+    def end_headers(self):
+        self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
+
+    def _allowed(self):
+        port = self.server.server_port
+        password = self.server.password
+        host = self.headers.get("Host", "")
+        hosts = {f"127.0.0.1:{port}"}
+        if self.allow_localhost or password is not None:
+            hosts.add(f"localhost:{port}")
+        peer = ip_address(self.client_address[0])
+        if (not (peer.is_loopback or (password is not None and peer.is_private))
+                or host not in hosts or len(self.headers.get_all("Host", [])) != 1
+                or len(self.headers.get_all("Origin", [])) > 1
+                or self.headers.get("Origin") not in (None, "http://" + host)):
+            self.send(403, {"error": "Local access only"})
+            return False
+        if password is None:
+            return True
+        key = f"cv_session_{port}"
+        if self.command == "GET":
+            if self.path == "/healthz":
+                self.send(200, {"ok": True})
+                return False
+            if self.path.startswith("/login/"):
+                supplied = unquote_to_bytes(self.path.removeprefix("/login/"))
+                if not secrets.compare_digest(supplied, password.encode()):
+                    self.send(403, {"error": "Invalid local sign-in link"})
+                    return False
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Set-Cookie", f"{key}={self.server.session_token}; Path=/; HttpOnly; SameSite=Strict")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return False
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            pass
+        if key in cookie and secrets.compare_digest(cookie[key].value.encode(), self.server.session_token.encode()):
+            return True
+        expected = b"Basic " + base64.b64encode(("cv:" + password).encode())
+        if secrets.compare_digest(self.headers.get("Authorization", "").encode(), expected):
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="CytotoxicVision", charset="UTF-8"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
+    def do_GET(self):
+        if self._allowed():
+            self.get()
+
+    def do_POST(self):
+        if self._allowed():
+            self.post()
+
+    def send(self, status, data, mime="application/json", etag=None, filename=None):
+        body = json.dumps(data, allow_nan=False).encode() if mime == "application/json" else data
+        compressed = len(body) > 1024 and "gzip" in self.headers.get("Accept-Encoding", "")
+        if compressed:
+            body = gzip.compress(body, compresslevel=1, mtime=0)
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Vary", "Accept-Encoding")
+        if compressed:
+            self.send_header("Content-Encoding", "gzip")
+        if etag:
+            self.send_header("ETag", etag)
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def get(self):
+        parsed, query = urlsplit(self.path), parse_qs(urlsplit(self.path).query)
+        try:
+            assets = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
+                      "/editor.js": ("editor.js", "text/javascript"), "/cache.js": ("cache.js", "text/javascript"),
+                      "/display.js": ("display.js", "text/javascript"),
+                      "/style.css": ("style.css", "text/css")}
+            if parsed.path in assets:
                 name, mime = assets[parsed.path]
-                self.send(200, (ROOT / "viewer" / name).read_bytes(), mime)
-            except Conflict as exc:
-                self.send(409, {"error": str(exc)})
-            except (ValueError, KeyError, OSError) as exc:
-                self.send(400, {"error": str(exc)})
+                return self.send(200, (ROOT / "viewer" / name).read_bytes(), mime)
+            if self.runs is None:
+                return self.send(404, {"error": "Not found"})
+            if parsed.path == "/api/runs":
+                return self.send(200, self.runs.catalog())
+            run_id, selected = self.runs.get(query.get("run", [None])[0])
+            if parsed.path == "/api/catalog":
+                return self.send(200, {**selected.dataset.catalog(), "token": self.runs.token, "run_id": run_id,
+                                       "review_directory": str(selected.output)})
+            if parsed.path == "/api/preferences":
+                return self.send(200, selected.preferences())
+            if parsed.path == "/api/frame":
+                video, frame = query["video"][0], int(query["frame"][0])
+                native = query.get("native") == ["1"]
+                brightfield = query.get("bf") == ["1"]
+                etag = selected.frame_version(video, frame, native=native, brightfield=brightfield)
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                data = selected.frame(video, frame, native=native, brightfield=brightfield)
+                return self.send(200, data, etag=etag if etag == selected.frame_version(video, frame, native=native, brightfield=brightfield) else None)
+            if parsed.path == "/api/correction-log":
+                payload = selected.audit(query.get("video", [None])[0])
+                if query.get("format") == ["csv"]:
+                    return self.send(200, audit_csv(payload).encode(), "text/csv; charset=utf-8", filename="correction_log.csv")
+                return self.send(200, payload, filename="correction_log.json" if query.get("download") == ["1"] else None)
+            if parsed.path == "/api/history":
+                return self.send(200, selected.history(query["video"][0], int(query["frame"][0]), int(query["channel"][0])))
+            if parsed.path == "/api/export-file":
+                export_id, name = query["id"][0], query["file"][0]
+                if len(export_id) != 12 or any(c not in "0123456789abcdef" for c in export_id):
+                    raise ValueError("Unknown export")
+                if name not in ("masks_corrected.tif", "manifest.json", "edit_history.json", "correction_log.json", "correction_log.csv"):
+                    raise ValueError("Unknown export file")
+                path = selected.output / "exports" / export_id / name
+                with path.open("rb") as handle:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(path.stat().st_size))
+                    self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    for block in iter(lambda: handle.read(1024 * 1024), b""):
+                        self.wfile.write(block)
+                return
+            return self.send(404, {"error": "Not found"})
+        except Conflict as exc:
+            self.send(409, {"error": str(exc)})
+        except (ValueError, KeyError, OSError) as exc:
+            self.send(400, {"error": str(exc)})
 
-        def do_POST(self):
-            origin = self.headers.get("Origin")
-            if (not self.host_allowed() or self.headers.get("X-Review-Token") != token
-                    or origin not in (None, f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}")):
-                return self.send(403, {"error": "Open the editor locally before saving"})
-            try:
-                size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 128 * 1024 * 1024 or not self.headers.get("Content-Type", "").startswith("application/json"):
-                    raise ValueError("Expected a JSON request smaller than 128 MiB")
-                body = json.loads(self.rfile.read(size))
-                if not isinstance(body, dict):
-                    raise ValueError("Expected a JSON object")
-                _, selected = runs.get(body.get("run"))
-                if self.path == "/api/preferences":
-                    return self.send(200, selected.save_preference(body))
-                if self.path == "/api/save":
-                    return self.send(200, selected.save(body))
-                if self.path == "/api/export":
-                    return self.send(200, selected.export(body["video"]))
-                self.send(404, {"error": "Not found"})
-            except Conflict as exc:
-                self.send(409, {"error": str(exc)})
-            except (ValueError, KeyError, OSError, TypeError, sqlite3.Error) as exc:
-                self.send(400, {"error": str(exc)})
+    def post(self):
+        if self.headers.get("X-Review-Token") != self.runs.token:
+            return self.send(403, {"error": "Open the editor locally before saving"})
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 128 * 1024 * 1024 or not self.headers.get("Content-Type", "").startswith("application/json"):
+                raise ValueError("Expected a JSON request smaller than 128 MiB")
+            body = json.loads(self.rfile.read(size))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a JSON object")
+            _, selected = self.runs.get(body.get("run"))
+            if self.path == "/api/preferences":
+                return self.send(200, selected.save_preference(body))
+            if self.path == "/api/save":
+                return self.send(200, selected.save(body))
+            if self.path == "/api/export":
+                return self.send(200, selected.export(body["video"]))
+            self.send(404, {"error": "Not found"})
+        except Conflict as exc:
+            self.send(409, {"error": str(exc)})
+        except (ValueError, KeyError, OSError, TypeError, sqlite3.Error) as exc:
+            self.send(400, {"error": str(exc)})
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+def make_server(store, port=0, runs=None, *, password=None):
+    class Handler(_ReviewHandler):
+        pass
+
+    Handler.runs = runs or ReviewRuns(store)
+    return _local_server(Handler, port, password)

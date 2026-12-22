@@ -71,10 +71,18 @@ def run(project, *, studio=False, workspace=None):
     if studio:
         from .studio import launch_studio
         if not project:
-            project = QFileDialog.getExistingDirectory(None, "Open microscopy experiment")
+            project = QFileDialog.getExistingDirectory(None, "Open an experiment, saved workspace or mask project")
             if not project:
                 return
-        session = launch_studio(project, workspace=workspace, open_browser=False)
+        folder = Path(project)
+        if (folder / 'project.json').is_file():
+            studio = False
+            session = launch(folder, open_browser=False)
+        else:
+            if (folder / 'experiment.json').is_file():
+                from .experiment import load_experiment
+                project = load_experiment(folder)
+            session = launch_studio(project, workspace=workspace, open_browser=False)
     else:
         session = launch(project, open_browser=False)
     with session:

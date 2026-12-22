@@ -1,7 +1,24 @@
 """Terminal entry point for project import and local review."""
 import argparse
+import os
+from pathlib import Path
+import secrets
 import time
+from urllib.parse import quote
 from . import create_project, create_demo, launch, open_napari, export_masks
+
+
+def _serve(session, label, password=None):
+    with session:
+        url = session.url
+        if password and not os.environ.get('CV_PASSWORD'):
+            url += '/login/' + quote(password, safe='')
+        print(f'{label}: {url}\nPress Ctrl+C to stop.', flush=True)
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            pass
 
 
 def main():
@@ -26,8 +43,10 @@ def main():
     create.add_argument('--image-channels', type=int, nargs='+')
     edit = sub.add_parser('edit', help='Open the editor in a local browser')
     edit.add_argument('project')
-    edit.add_argument('--port', type=int, default=0)
-    edit.add_argument('--no-browser', action='store_true')
+    for command in (studio, edit):
+        command.add_argument('--port', type=int, default=0, help='Local HTTP port (default: auto, 8765 in Docker)')
+        command.add_argument('--no-browser', action='store_true', help='Serve without opening a browser')
+        command.add_argument('--container', action='store_true', help='Serve inside Docker with local sign-in')
     edit.add_argument('--discover', action='store_true', help='List sibling CytotoxicVision projects')
     desktop = sub.add_parser('desktop', help='Open the correction editor in a separate desktop window')
     desktop.add_argument('project')
@@ -36,22 +55,32 @@ def main():
     export = sub.add_parser('export', help='Export all saved masks and their audit trail')
     export.add_argument('project')
     args = parser.parse_args()
+    password = None
+    if getattr(args, 'container', False):
+        if not (Path('/.dockerenv').exists() or Path('/run/.containerenv').exists() or os.getenv('CV_CONTAINER') == '1'):
+            parser.error('--container is only for use inside a container. Use --no-browser on the host.')
+        password = os.environ.get('CV_PASSWORD') or secrets.token_urlsafe(32)
+        if len(password) < 16:
+            parser.error('CV_PASSWORD must have at least 16 characters.')
+        args.port = args.port or 8765
+        args.no_browser = True
+    if hasattr(args, 'port') and not 0 <= args.port <= 65535:
+        parser.error('Choose a port between 0 and 65535.')
     if args.command == 'studio':
         from . import create_demo_experiment, launch_studio
-        if not args.root and (args.demo or args.browser):
-            parser.error('Specify a folder for --demo or --browser')
-        if args.demo:
+        if not args.root and (args.demo or args.browser or args.no_browser):
+            parser.error('Specify a source folder for this mode.')
+        if args.demo and not (password and Path(args.root).is_dir()):
             create_demo_experiment(args.root)
-        if not args.browser:
+        if password:
+            from .experiment import open_experiment
+            from .studio import StudioSession
+            exp = open_experiment(args.root, workspace=args.workspace)
+            return _serve(StudioSession(exp, args.port, password=password), 'Experiment', password)
+        if not (args.browser or args.no_browser):
             from .desktop import run
             return run(args.root, studio=True, workspace=args.workspace)
-        with launch_studio(args.root, workspace=args.workspace) as session:
-            print(f'Experiment: {session.url}\nPress Ctrl+C to stop.', flush=True)
-            try:
-                while True:
-                    time.sleep(1)
-            except KeyboardInterrupt:
-                pass
+        _serve(launch_studio(args.root, workspace=args.workspace, port=args.port, open_browser=not args.no_browser), 'Experiment')
     elif args.command == 'demo':
         print(create_demo(args.project, scratch=args.scratch))
     elif args.command == 'create':
@@ -66,14 +95,17 @@ def main():
         open_napari(args.project)
         import napari
         napari.run()
+    elif password:
+        from .launch import EditorSession
+        from .project import Dataset
+        from .review import ReviewRuns, ReviewStore, make_server
+        dataset = Dataset(args.project)
+        store = ReviewStore(dataset, dataset.run / 'review')
+        runs = ReviewRuns(store, discover=args.discover)
+        server = make_server(store, args.port, runs, password=password)
+        _serve(EditorSession(server, runs), 'Editor', password)
     else:
-        with launch(args.project, port=args.port, open_browser=not args.no_browser, discover=args.discover) as session:
-            print(f'Editor: {session.url}\nPress Ctrl+C to stop.', flush=True)
-            try:
-                while True:
-                    time.sleep(1)
-            except KeyboardInterrupt:
-                pass
+        _serve(launch(args.project, port=args.port, open_browser=not args.no_browser, discover=args.discover), 'Editor')
 
 
 if __name__ == '__main__':

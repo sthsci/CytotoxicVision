@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cytotoxicvision"
-version = "2.0.0"
+version = "2.1.0.dev0"
 description = "Local microscopy experiments, segmentation, mask review and Cellpose fine-tuning"
 classifiers = ["Framework :: napari"]
 readme = "README.md"

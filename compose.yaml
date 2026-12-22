@@ -1,0 +1,31 @@
+services:
+  studio:
+    build: .
+    init: true
+    ports:
+      - "127.0.0.1:${CV_PORT:-8765}:${CV_PORT:-8765}"
+    environment:
+      CV_PORT: "${CV_PORT:-8765}"
+      CV_MODE: "${CV_MODE:-studio}"
+      CV_INPUT: "${CV_DATA:+data}"
+      CV_PASSWORD: "${CV_PASSWORD:-}"
+    volumes:
+      - type: bind
+        source: "${CV_DATA:-./docker/empty}"
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CV_WORKSPACE:-./local-data/docker}"
+        target: /workspace
+      - models:/models
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  models:

@@ -12,7 +12,7 @@ import numpy as np
 from .common import atomic_json, now, sha256
 from .preprocessing import Pipeline
 from .project import create_project
-from .segmentation import quality, segment
+from .segmentation import _labels, quality, segment
 
 
 def _versions():
@@ -46,6 +46,8 @@ def _prepare(experiment, record, layers, frames, z, progress):
     configured = []
     for spec in layers:
         c = _resolve(record, spec)
+        if spec.get("method") == "import":
+            _mask_source(experiment, record, spec.get("params", {}), z)
         pipeline = Pipeline(spec.get("steps", []))
         if spec.get("scope", "frame") == "series":
             pipeline = pipeline.fit(planes(c))
@@ -55,9 +57,35 @@ def _prepare(experiment, record, layers, frames, z, progress):
     return configured
 
 
-def _predict(plane, pipeline, method, params):
+def _mask_source(experiment, record, params, z):
+    try:
+        source = experiment.record(params.get("source"))
+    except KeyError as exc:
+        raise ValueError("Select a mask TIFF in this experiment") from exc
+    t, c, depth, y, x = source["shape"]
+    shape = record["shape"]
+    if source["id"] == record["id"] or source["error"] or not source["path"].lower().endswith((".tif", ".tiff")):
+        raise ValueError("Choose a separate, readable TIFF of instance labels")
+    if (t, y, x) != (shape[0], *shape[-2:]):
+        raise ValueError("Mask time points and YX dimensions must match the acquisition")
+    if depth != 1 and (depth != shape[2] or z in ("max", "mean")):
+        raise ValueError("Choose a matching Z plane or supply single-plane labels for a projection")
+    channel = params.get("channel", 0)
+    if type(channel) is not int or not 0 <= channel < c:
+        raise ValueError("Choose a valid mask channel")
+    return source
+
+
+def _predict(plane, pipeline, method, params, experiment, frame, z):
     image = pipeline.apply(plane) if pipeline.steps else plane
-    masks = np.zeros(plane.shape, np.uint32) if method == "manual" else segment(image, method=method, **params)
+    if method == "manual":
+        masks = np.zeros(plane.shape, np.uint32)
+    elif method == "import":
+        source = experiment.record(params["source"])
+        plane_index = 0 if source["shape"][2] == 1 else z
+        masks = _labels(experiment.read(source["id"], frame=frame, z=plane_index)[params.get("channel", 0)])
+    else:
+        masks = segment(image, method=method, **params)
     return image, masks
 
 
@@ -70,7 +98,7 @@ def preview(experiment, record, layer, *, frame=0, z=0, frames=None, predict=Tru
     indices = list(range(record["shape"][0])) if frames is None else list(frames)
     c, pipeline, method, params = _prepare(experiment, record, [layer], indices, z, progress)[0]
     raw = experiment.read(record["id"], frame=frame, z=z)[c]
-    return raw, *_predict(raw, pipeline, method if predict else "manual", params)
+    return raw, *_predict(raw, pipeline, method if predict else "manual", params, experiment, frame, z)
 
 
 def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda event: None):
@@ -79,6 +107,8 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
     records is a selection from Experiment.select. Each layer specifies name,
     channel (name or index), steps, scope ('frame' or 'series'), method and
     params. Use method='manual' for a preprocessing-only run with empty masks.
+    Use method='import' with params={'source': mask_record_id, 'channel': 0}
+    for a separate integer TIFF with matching time and spatial dimensions.
     frames is a strictly increasing sequence of zero-based indices or None.
     z accepts a plane number, 'mean' or 'max'. The callback receives progress
     dictionaries. Raise InterruptedError in the callback to cancel between
@@ -93,6 +123,8 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
         raise ValueError("Select at least one field and one mask layer")
     if len({r["id"] for r in records}) != len(records):
         raise ValueError("Choose distinct fields")
+    if len(records) > 1 and any(s.get("method") == "import" for s in layers):
+        raise ValueError("Pair each imported label file with one acquisition at a time")
     names = [s.get("name", f"Layer {i + 1}") for i, s in enumerate(layers)]
     if len(set(names)) != len(names) or any(not s.strip() for s in names):
         raise ValueError("Use distinct, non-empty mask names")
@@ -135,6 +167,10 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
                           layers=layers, fitted_steps=[p.steps for _, p, _, _ in specs],
                           created_utc=now(), source_sha256=experiment.checksum(r["id"]))
         for spec in layers:
+            if spec.get("method") == "import":
+                src = experiment.record(spec["params"]["source"])
+                provenance.setdefault("imported_masks", []).append(
+                    dict(path=src["path"], series=src["series"], sha256=experiment.checksum(src["id"])))
             model = spec.get("params", {}).get("model")
             if model and Path(model).is_file():
                 provenance.setdefault("weights_sha256", {})[model] = sha256(model)
@@ -157,7 +193,7 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
                     if processed is not None:
                         processed[j] = raw[j]
                     for k, (c, pipeline, method, params) in enumerate(specs):
-                        image, labels = _predict(frame[c], pipeline, method, params)
+                        image, labels = _predict(frame[c], pipeline, method, params, experiment, t, z)
                         masks[j, k] = labels
                         if processed is not None:
                             processed[j, mapping[k]] = image

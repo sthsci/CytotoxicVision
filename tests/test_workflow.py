@@ -151,3 +151,33 @@ def test_refuse_invalid_layers_or_records(experiment):
             run_batch(exp, records, [manual])
     assert not list(exp.workspace.rglob("project.json"))
 
+
+
+def test_import_tiff_labels_with_unmodified_ids(experiment):
+    exp, data = experiment
+    labels = np.zeros((4, 24, 28), np.uint32)
+    labels[:, 3:8, 2:7] = 77003
+    tifffile.imwrite(exp.root / "labels.ome.tif", labels, photometric="minisblack", metadata={"axes":"TYX"})
+    exp.rescan()
+    source, = exp.select(path="labels.ome.tif")
+    row, = exp.select(donor="D1")
+    spec = dict(method="import", params={"source": source["id"]})
+    raw, _, mask = preview(exp, row, spec, z="max")
+    np.testing.assert_array_equal(raw, data[0, 0].max(axis=0))
+    np.testing.assert_array_equal(mask, labels[0])
+    path, = run_batch(exp, [row], [spec], z="max", frames=[1, 3])
+    with closing(Dataset(path)) as project:
+        np.testing.assert_array_equal(project.arrays["masks"][:, 0], labels[[1, 3]])
+        assert project.metadata["provenance"]["imported_masks"][0]["sha256"] == exp.checksum(source["id"])
+    with pytest.raises(ValueError, match="one acquisition"):
+        run_batch(exp, exp.records, [spec])
+    with pytest.raises(ValueError, match="separate"):
+        preview(exp, source, spec)
+    with pytest.raises(ValueError, match="mask channel"):
+        preview(exp, row, dict(spec, params={"source":source["id"], "channel":1}))
+    with pytest.raises(ValueError, match="mask TIFF"):
+        preview(exp, row, {"method":"import"})
+    tifffile.imwrite(exp.root / "labels.ome.tif", labels[:2], photometric="minisblack", metadata={"axes":"TYX"})
+    exp.rescan()
+    with pytest.raises(ValueError, match="must match"):
+        preview(exp, row, spec)

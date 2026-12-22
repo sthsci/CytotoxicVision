@@ -1,0 +1,15 @@
+numpy==2.4.3
+scipy==1.17.1
+tifffile==2026.3.3
+imagecodecs==2026.3.6
+nd2==0.11.3
+pylibCZIrw==6.1.0
+Pillow==12.1.1
+scikit-image==0.26.0
+PyWavelets==1.9.0
+matplotlib==3.10.8
+numba==0.64.0
+cellpose==4.0.9
+tensorflow==2.21.0
+keras==3.13.2
+csbdeep==0.8.2

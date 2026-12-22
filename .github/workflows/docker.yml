@@ -1,0 +1,52 @@
+name: Docker CPU checks
+on:
+  push:
+    branches: [test/2.1-studio]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check the CPU image
+        run: |
+          mkdir -p "$RUNNER_TEMP/output"
+          echo "CV_WORKSPACE=$RUNNER_TEMP/output" >> "$GITHUB_ENV"
+          echo "CV_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          docker compose config --quiet
+          docker compose build studio
+      - name: Review a synthetic field and restart
+        run: |
+          docker compose up --no-build -d --wait --wait-timeout 120
+          python3 docker/smoke.py first
+          docker compose up --no-build -d --force-recreate --wait --wait-timeout 120
+          python3 docker/smoke.py reopen
+      - name: Open the saved review as a standalone project
+        run: |
+          export CV_MODE=editor
+          export CV_WORKSPACE="$(find "$CV_WORKSPACE/demo-analysis/segmentations" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -e "$CV_WORKSPACE/project.json"
+          docker compose up --no-build -d --force-recreate --wait --wait-timeout 120
+          python3 docker/smoke.py editor
+      - name: Index a read-only mount
+        run: |
+          export CV_DATA="$CV_WORKSPACE/demo"
+          export CV_WORKSPACE="$RUNNER_TEMP/analysis"
+          mkdir -p "$CV_WORKSPACE"
+          docker compose up --no-build -d --force-recreate --wait --wait-timeout 120
+          python3 docker/smoke.py raw
+          test -f "$CV_WORKSPACE/experiment.json"
+          test ! -e "$CV_DATA/CytotoxicVision"
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down --volumes
