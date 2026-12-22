@@ -72,6 +72,40 @@ Catalogue methods
    :members:
    :member-order: bysource
 
+Selection and group assignment
+------------------------------
+
+``select`` returns a list of record dictionaries in catalogue order. Each
+keyword must match. Within one keyword, a list, tuple or set accepts any
+of its values. A scalar compares by equality. An absent key compares as
+``None``. Group labels take precedence over record fields with the same name,
+so use distinct variable names such as ``donor``, ``replicate`` and ``well``.
+The names ``id``, ``path`` and ``series`` are reserved.
+
+.. code-block:: python
+
+   import cytotoxicvision as cv
+
+   experiment = cv.load_experiment("analysis/run-01")
+   metadata = experiment.summary()
+   print(metadata["groups"], metadata["readable"], metadata["errors"])
+   fields = experiment.select(donor=["D01", "D02"], condition="control", error=None)
+   for row in fields:
+       experiment.update_groups(row["id"], {"acquisition_day": "day-1"})
+   day_one = experiment.select(acquisition_day="day-1")
+
+The returned list is a snapshot. Repeat the selection after group changes
+or a rescan. Editing a dictionary in memory bypasses catalogue validation.
+Use ``update_groups`` for individual changes or ``import_csv`` for a table.
+The catalogue stores labels as strings. Import returns the number of rows
+processed. Export returns the path to the new CSV and refuses to replace
+an existing file.
+
+``experiment.import_settings`` reports the current folder level names under
+``levels``, along with ``axes`` and ``sequences``. The corresponding
+``rescan`` argument is named ``folder_levels``. Confirm the arguments before
+applying them to another experiment.
+
 Reading conventions
 -------------------
 

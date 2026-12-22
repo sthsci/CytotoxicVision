@@ -1,0 +1,82 @@
+What the 2.1 preview has been tested on
+=======================================
+
+The acceptance checks below concern software behaviour. A lab adopting a
+model still needs to assess its predictions against independent annotations
+from its own instruments and specimens.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 43 35
+
+   * - Stage
+     - Evidence
+     - Limit
+   * - Acquisition
+     - A local Nikon ND2 recording contained 101 time points and four
+       channels. Three time points agreed with the ND2 reader. The copied
+       file had the same checksum after processing. Generated OME-TIFF
+       movies exercised grouping by donor and condition.
+     - Zeiss CZI tests simulate multiple scenes and check that the reader
+       imports. They do not cover real files from different microscopes.
+   * - Image preparation
+     - A synthetic intensity gradient with two equal bright objects tested
+       the illumination estimate. Regression tests compare preview pixels
+       with saved output and preserve the source image.
+     - Shading correction is an estimate. Real gradients in fluorescence
+       can resemble uneven illumination. Saturated pixels lose information.
+   * - Segmentation and editing
+     - Browser tests run watershed on three fields, open the original
+       editor, save a review per donor and return to the catalogue. Tests
+       also open the editor with empty labels. TIFF import checks preserve
+       integer IDs above 65,535 and reject mismatched time axes.
+     - The viewer handles 2D frames over time. A Z plane or projection must
+       be selected. Object IDs do not establish tracks between frames.
+   * - Model training
+     - A two-epoch CPU test with cached Cellpose-SAM weights used three
+       synthetic donors. It generated loss plots, compared the original and
+       tuned checkpoints, verified the saved recipe and predicted one frame
+       in each of three new fields without changing the reviewed projects.
+     - The labels were synthetic workflow fixtures approved by the test
+       script. Both models scored equally at the two IoU thresholds. This
+       gives no estimate of the benefit of fine-tuning on experimental data.
+   * - Installation
+     - A locally built Mac launcher opened a Docker demo with six movies.
+       Tests exercise container sign-in, read-only input, saving a review,
+       restarting, and reopening a standalone mask project.
+     - The Mac launcher requires Docker Desktop and a local checkout.
+       Container inference and training use the CPU.
+
+Reproduce the checks
+--------------------
+
+From the project root, install the test extra in an isolated Python
+environment. The browser checks also need Node.js and Chrome. The
+``CV_BROWSER_CHANNEL=chromium`` environment setting selects a Playwright
+Chromium installation instead.
+
+.. code-block:: console
+
+   python -m pip install -e ".[test]"
+   python -m pytest -q
+   npm ci
+   npm test
+   python tests/run_browser_checks.py
+   python tests/run_studio_checks.py
+
+For a separate, resource-intensive check, install the Cellpose extra and
+run the following command. The test can download the original SAM weights
+and uses a temporary directory for its synthetic acquisitions and model.
+It removes those temporary results when the run finishes.
+
+.. code-block:: console
+
+   python -m pip install -e ".[cellpose]"
+   python tests/run_learning_checks.py
+
+The Docker workflow tests CPU execution with synthetic weights, including
+a training update and a checkpoint reload. The local test above exercises
+pretrained weights. The two checks address different failure modes.
+
+* `Browser and desktop tests <https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml?query=branch%3Atest%2F2.1-studio>`_
+* `Docker builds and smoke tests <https://github.com/sthsci/CytotoxicVision/actions/workflows/docker.yml>`_

@@ -21,12 +21,12 @@ Suppose a lab uses the following paths for two donors and two conditions.
 
 Open the folder **run-01** in the experiment manager. In **Experiment**,
 select **Import settings**. Enter ``donor, condition`` as the group names
-and select **Rescan**. Check the resulting labels in **Field details**.
+and select **Rescan**. Check the resulting labels in **Current field**.
 The first folder under the source directory supplies the donor and the
 second supplies the condition. A lab that groups samples by treatment
 first would enter ``condition, donor`` instead.
 
-The Python equivalent is:
+The following Python example opens the same folder with a separate workspace.
 
 .. code-block:: python
 
@@ -50,8 +50,9 @@ location elsewhere when an acquisition drive is read-only.
 The catalogue stores paths and metadata. Import leaves raw files in place.
 The scanner skips hidden files, symbolic links, the analysis workspace,
 other folders containing ``experiment.json`` and directories named
-``local-data``. Keep unrelated masks, exports and calibration files outside
-the image tree to prevent accidental inclusion.
+``local-data``. Keep unrelated exports and calibration files outside the
+image tree. For :ref:`import-label-tiff`, include the matching label TIFF
+in the catalogue and select the acquisition as the input field.
 
 Check the catalogue
 -------------------
@@ -63,12 +64,46 @@ Check the catalogue
    channel, Z and spatial dimensions against the acquisition software.
    Confirm that physical units and channel names are plausible. Folder
    labels describe the experiment and can be edited independently.
-#. Add a missing variable with **+ Variable**, for example ``well`` or
-   ``replicate``. Choose **Save groups**. Explicit assignments take precedence
-   over the corresponding folder labels on a rescan.
-#. Search for a donor or treatment, select the relevant fields, then
-   choose **Process selection**. Confirm the input channel and Z selection
-   with **Preview images** before running segmentation.
+#. Expand **Experimental groups** and add a missing variable with
+   **+ Variable**, for example ``well`` or ``replicate``. Choose **Save groups**.
+   Explicit assignments take precedence over the corresponding folder
+   labels on a rescan. Set labels before segmentation so that the project
+   records the intended experimental groups.
+#. Choose **Check duplicates** to identify byte-identical copies of a
+   series. Review the paths and exclude redundant copies from the batch.
+   Re-encoding an image changes its checksum even if its pixels are unchanged.
+
+Select a subset by donor and condition
+--------------------------------------
+
+Click **Clear** to start a new selection. In the example above, set the
+donor filter to **D01** and the condition filter to **control**. Choose
+**Select visible**. Change the donor to **D02** and choose **Select visible**
+again. Both control fields remain selected. Changing a filter hides rows
+without clearing their checkboxes. Check the selected count before choosing
+**Process selection**. For a single field, use **Process this field**.
+
+The status filter reflects the latest run for each acquisition. A field
+with one approved frame and another awaiting review still appears as
+**Segmented**. Open **Mask editor** to see the individual runs.
+
+For folders that mix raw images and label TIFFs, add a group such as
+``role`` with values ``image`` and ``labels``. Filter on **image** before
+selecting fields for a batch. **Apply to remaining fields** excludes
+known mask inputs from saved import runs. An unused label TIFF can still
+look like an unprocessed acquisition. In mixed folders, select the raw
+fields explicitly and choose **Use tuned model on selection**.
+
+.. code-block:: python
+
+   controls = experiment.select(donor=["D01", "D02"], condition="control", error=None)
+   for field in controls:
+       print(field["groups"], field["path"], field["series"])
+
+The example uses exact, case-sensitive group values. Add ``error=None`` to
+exclude acquisition errors. The graphical status filter uses the saved
+segmentation and review history. It is separate from the acquisition
+metadata that :meth:`~cytotoxicvision.experiment.Experiment.select` queries.
 
 Use a CSV for bulk changes
 --------------------------
@@ -141,6 +176,14 @@ channel attributes, scale, acquisition date and a regular time interval.
 A time series derived from an interval assumes uniform sampling. Check
 the source instrument log before using these times to estimate intervals
 between biological events.
+
+For reader-specific metadata, see the
+`ND2 file and frame metadata examples <https://talleylambert.com/nd2/#extracting-metadata>`_,
+the `OME model <https://ome-model.readthedocs.io/en/stable/>`_ and the
+`Zeiss CZI plane and scene documentation <https://zeiss.github.io/pylibczirw/>`_.
+CZI scenes can have different spatial extents. CytotoxicVision reads the
+scene rectangle at full resolution. BGR colour planes and acquisitions
+with an additional non-singleton dimension require prior conversion.
 
 Missing calibration is recorded as unknown. A scalar ``pixel_size_um``
 is provided only for square pixels. For anisotropic pixels inspect

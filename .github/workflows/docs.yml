@@ -26,7 +26,7 @@ jobs:
         run: |
           python tests/run_studio_checks.py
           mkdir -p docs/source/screens
-          cp test-artifacts/studio-{catalogue,preview,quality,dataset}.png docs/source/screens/
+          cp test-artifacts/studio-{catalogue,illumination,preview,editor,quality,dataset}.png docs/source/screens/
       - run: python -m sphinx -W -b html docs/source build/site
       - uses: actions/upload-pages-artifact@v3
         with:

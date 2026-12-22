@@ -1,9 +1,10 @@
 Python API reference
 ====================
 
-Import the public interface with ``import cytotoxicvision as cv``. Each
-entry below links to its signature, defaults, units and examples. The
-desktop and browser interfaces call the same Python functions.
+Import the public interface with ``import cytotoxicvision as cv``. The
+desktop and browser interfaces call the same analysis functions. A Python
+script can continue from a saved experiment or a corrected project without
+opening a graphical session.
 
 .. toctree::
    :maxdepth: 2
@@ -32,6 +33,7 @@ Choose a starting point
    * - Transform a channel
      - :class:`~cytotoxicvision.preprocessing.Pipeline`,
        :func:`~cytotoxicvision.preprocessing.normalize`,
+       :func:`~cytotoxicvision.preprocessing.illumination_correction`,
        :func:`~cytotoxicvision.preprocessing.unmix_channels`
    * - Predict instances
      - :func:`~cytotoxicvision.segmentation.backend_info`,
@@ -43,6 +45,9 @@ Choose a starting point
    * - Repeat over time and fields
      - :func:`~cytotoxicvision.workflow.preview`,
        :func:`~cytotoxicvision.workflow.run_batch`
+   * - Import predictions from another program
+     - :ref:`import-label-tiff` for a field in the catalogue, or
+       :func:`~cytotoxicvision.project.create_project` for independent image and label arrays
    * - Review an existing sequence
      - :func:`~cytotoxicvision.demo.create_demo`,
        :func:`~cytotoxicvision.project.create_project`,
@@ -62,6 +67,12 @@ Choose a starting point
 A first analysis
 ----------------
 
+Install ``cytotoxicvision[processing]`` for this example. Run it from a
+writable directory where ``microscopy-demo`` does not yet exist. The example
+creates synthetic acquisitions, selects three control fields, then opens
+the first of three independent editor projects. Each project contains
+frames 0 and 1 of the selected field.
+
 .. code-block:: python
 
    import cytotoxicvision as cv
@@ -69,7 +80,7 @@ A first analysis
    root = cv.create_demo_experiment("microscopy-demo")
    experiment = cv.open_experiment(root)
    print(experiment.summary())
-   records = experiment.select(condition="Control")
+   records = experiment.select(condition="Control", error=None)
    recipe = cv.Pipeline().normalize().gaussian(sigma=1)
    cells = dict(name="Cells", channel="Blue", steps=recipe.steps,
                 method="watershed", params={"min_distance": 6})

@@ -30,14 +30,14 @@ interval at least as high as the number of epochs to retain only final weights.
 Curate the reference masks
 --------------------------
 
-#. In **Review**, inspect each candidate frame with the relevant image channel
+#. In **Mask editor**, inspect each candidate frame with the relevant image channel
    visible. Correct missed cells, merged instances, false detections and split
    cells. An object must have a distinct positive integer ID. Zero is background.
 #. Set the status to **Correct** if the original prediction is acceptable or
    **Corrected** after making changes. Resolve any uncertain or incorrect object
    flags before saving. A genuinely empty frame is a useful negative example.
    Never approve an empty mask when cells are visible.
-#. Select the runs in **Review** and choose **Use selected runs**. In **Train**,
+#. Select the runs in **Mask editor** and choose **Use selected runs**. In **Train**,
    enter a dataset name and select a common mask layer. Check that it
    describes the same population in every run. Choose only one reviewed
    version of each source frame.
@@ -157,7 +157,8 @@ Each completed run saves the following files under the dataset's
 **models** directory, inside a subdirectory named after the model.
 
 * **history.json** stores the base model, dataset identity, parameters, saved
-  weights path, weights checksum, Cellpose version and loss measurements.
+  weights path, weights checksum, Cellpose version, loss measurements and
+  the shared image preparation settings when available.
 * **history.csv** stores one row per epoch. Epoch numbering begins at one.
 * **loss.png** and **loss.svg** show training and validation loss.
 * **models/** contains the final weights and any intermediate checkpoints.
@@ -165,7 +166,7 @@ Each completed run saves the following files under the dataset's
 Compare the same held-out images
 --------------------------------
 
-In **Compare**, choose the dataset, trained weights and reference model.
+In **Compare & apply**, choose the dataset, trained weights and reference model.
 Enter a new report name and choose **Evaluate test split**. Inspect each
 **Test image** with **Show errors** enabled. The image shown for comparison
 is the frozen model input, which may already be preprocessed.
@@ -211,11 +212,79 @@ Large fields can dominate pooled results. Check donor-level results as well
 when the aim is to generalise across donors.
 
 Error overlays use the first IoU threshold. A potential split or merge is
-flagged whenever a label overlaps pixels in multiple labels in the other mask. Small
-boundary contacts can trigger these flags. Inspect the outlines before acting.
+flagged whenever a label overlaps pixels in multiple labels in the other mask. Even one shared
+pixel can trigger a flag. Adjacent edges with no shared pixels do not. Inspect the outlines before acting.
 Verify the name under **Tuned model** against the saved report.
-If the trained model is suitable, choose **Use tuned model in Process** and
-test it on one new field before applying it to the remaining acquisitions.
+Choose **Use tuned model on selection** for a specific group of fields.
+**Apply to remaining fields** selects readable acquisitions without a saved
+run, excluding known imported mask sources. A field with a run on just one
+frame counts as processed. Select that field explicitly to segment the whole
+movie. Check the list when images and labels share a directory.
+
+CytotoxicVision checks the stored dataset and checkpoint against their
+recorded checksums. It restores a shared channel, recipe, Z selection and
+model normalisation when available. The automatic option stops if these
+settings are ambiguous. In that case select the fields explicitly and review
+the input configuration. Test a representative frame before **Run selection**.
+Each new run retains a separate copy of its starting labels.
+
+Reusing the training inputs on new fields
+-----------------------------------------
+
+The input channel, projection and preprocessing can change the prediction
+even when the model weights stay the same. Check these settings against
+the training data before processing the rest of an experiment.
+
+When all contributing projects share a recipe, the dataset's
+``manifest.json`` and the model's ``history.json`` store the same
+``inference`` object. It contains the mask name (``name``), acquisition
+channel (``channel_name``), Z plane or projection (``z``), normalisation
+scope (``scope``) and ordered preprocessing operations (``steps``).
+If several mask layers used the same channel, this name refers to the
+original acquisition channel. The model's own ``normalize`` setting is
+recorded separately in the history.
+
+With series normalisation, the recipe preserves the percentile settings.
+Each new field supplies its own intensity limits over the selected frames.
+Use the same frame selection policy across fields. Fixed intensity limits
+remain unchanged. If the training dataset was created with
+``processed=False``, the saved list of operations is empty.
+
+Older datasets can lack this information. If a recipe cannot be established
+or contributing runs disagree, ``inference`` is null. Inspect the original
+projects and verify the correct input manually before proceeding.
+
+The example below uses the training result ``run`` from the previous example.
+Replace ``D05`` with a donor in your own experiment. Inspect the first field
+before running the same layer on more fields.
+
+.. code-block:: python
+
+   from cytotoxicvision import load_experiment, preview, run_batch
+
+   experiment = load_experiment(workspace)
+   recipe = run.get("inference")
+   if not recipe:
+       raise ValueError("Check the channel and preprocessing in the source projects")
+   fields = experiment.select(donor="D05", error=None)
+   if not fields:
+       raise ValueError("No readable fields matched this donor")
+   layer = {
+       "name": recipe["name"],
+       "channel": recipe["channel_name"],
+       "steps": recipe["steps"],
+       "scope": recipe["scope"],
+       "method": "cellpose",
+       "params": {"model": run["weights"], "normalize": run["normalize"]},
+   }
+   raw, processed, labels = preview(experiment, fields[0], layer, z=recipe["z"])
+
+Once the preview is satisfactory, create new correction projects.
+Earlier predictions and their saved edits remain available.
+
+.. code-block:: python
+
+   projects = run_batch(experiment, fields, [layer], z=recipe["z"])
 
 Python API
 ----------

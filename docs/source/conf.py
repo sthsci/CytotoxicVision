@@ -20,7 +20,9 @@ def include_examples(app, docname, source):
         source[0] += "\n\nScreenshots of the synthetic workflow\n-------------------------------------\n"
         for name, description in (
             ("catalogue", "Three fields grouped by donor and condition."),
+            ("illumination", "Estimated illumination correction and the original field."),
             ("preview", "Raw pixels, normalised input and watershed contours."),
+            ("editor", "The original mask editor with the selected field open."),
             ("quality", "Initial mask measurements for a time series."),
             ("dataset", "Three approved frames assigned to independent groups."),
         ):

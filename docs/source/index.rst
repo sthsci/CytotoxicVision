@@ -5,7 +5,7 @@ CytotoxicVision helps microscopy users organise time-lapse experiments,
 segment cells, correct individual masks and evaluate a model on held-out
 fields. All analysis runs on the machine that opens the images.
 
-**New to the software?** Try :doc:`studio` with six synthetic movies.
+**New to the software?** Start with :doc:`docker` and try :doc:`studio` with six synthetic movies.
 For an existing set of masks, go directly to :doc:`editor`. Python users
 can start with the :doc:`api` and the
 `example notebook <https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/experiment.ipynb>`_.
@@ -13,11 +13,13 @@ can start with the :doc:`api` and the
 .. toctree::
    :maxdepth: 2
 
+   docker
    studio
    import
    editor
    api
    reproducibility
+   checks
 
 The software uses a separate image for each time point. Individual labels
 identify objects within one frame. This release does not track cells across

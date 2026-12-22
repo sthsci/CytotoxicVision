@@ -29,7 +29,7 @@ The example below makes two overlapping disks. It runs on the CPU with
    print(quality(labels)["count"])  # 2
    print(objects(labels)[0])
 
-Every call takes one finite, non-empty ``(Y, X)`` image. To use an experiment
+Each ``apply`` or ``segment`` call takes one finite, non-empty ``(Y, X)`` image. To use an experiment
 record, select the channel from the ``(C, Y, X)`` array returned by
 ``experiment.read(record["id"], frame=0, z=0)``. A segmentation returns
 a ``uint32`` label image of the same shape. Zero denotes background.
@@ -59,6 +59,11 @@ parameters, import ``OPERATIONS`` from ``cytotoxicvision.preprocessing``.
    restored = Pipeline.load("nuclei.json")
    result = restored.apply(raw)
 
+Methods that add a step modify the current pipeline and return it. To
+test another configuration while retaining the original, construct a
+new pipeline from ``Pipeline(recipe.steps)``. ``fit`` returns a separate
+pipeline. Use an empty pipeline to copy an image as float32.
+
 The Python recipe file is a JSON array of ordered steps for one image plane.
 A Studio preset can include several layers, each with its own recipe,
 input channel and segmentation settings. To use one recipe in a batch,
@@ -87,6 +92,83 @@ one intensity unit. Per-frame histogram equalisation can still change the
 contrast independently. Model backends can also renormalise their input.
 
 .. autofunction:: cytotoxicvision.preprocessing.normalize
+
+For two distinct percentile values :math:`L` and :math:`H` and the
+default output interval, the transformation is
+
+.. math::
+
+   I_{\mathrm{scaled}}=\mathrm{clip}\left(\frac{I-L}{H-L},0,1\right).
+
+The lower percentile maps to zero and the upper percentile to one. More
+extreme values are clipped unless ``clip=False``. For example,
+``normalize(raw, (2, 98), output_range=(0, 255))`` produces floating-point
+pixels on a scale from zero to 255. It does not convert the image to
+8-bit integers.
+
+Correcting uneven illumination
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Choose a correction by comparing similar cells across the field. If the same
+cell type looks dimmer at the edge and the background dims in proportion,
+illumination may vary across the sensor. Division by an estimated field can
+reduce this effect. If an extra haze raises the background and cell intensity
+by roughly the same amount, try rolling-ball subtraction. CLAHE adjusts local
+contrast and can make weak structures easier to see. It also changes relative
+brightness, so retain the original image for fluorescence measurements.
+
+.. code-block:: python
+
+   from cytotoxicvision.preprocessing import Pipeline
+
+   shading = Pipeline().illumination_correction(sigma=40, max_gain=2)
+   haze = Pipeline().rolling_ball(radius=50)
+   contrast = Pipeline().normalize().equalize_adapthist(clip_limit=0.01, kernel_size=32)
+
+In Studio, **Even illumination** applies illumination correction with
+the default gain limit of three followed by percentile normalisation.
+For the first example above, set the gain limit to two and remove the
+normalisation step. The Gaussian field estimate uses
+`skimage.filters.gaussian <https://scikit-image.org/docs/stable/api/skimage.filters.html#skimage.filters.gaussian>`_.
+The additive and local contrast examples use
+`rolling_ball <https://scikit-image.org/docs/stable/api/skimage.restoration.html#skimage.restoration.rolling_ball>`_
+and
+`equalize_adapthist <https://scikit-image.org/docs/stable/api/skimage.exposure.html#skimage.exposure.equalize_adapthist>`_.
+
+These are alternative starting points. Preview the correction before
+normalising the image. Compare the centre and corners, then check a frame
+with a different cell density. Lower ``max_gain`` if dark regions become
+noisy. Increase ``sigma`` if individual cells leave dark halos. The values
+above are examples and depend on the acquisition's pixel size.
+
+.. autofunction:: cytotoxicvision.preprocessing.illumination_correction
+
+To estimate the illumination field :math:`F`, the algorithm clips the image
+between zero and its 95th percentile, then applies a Gaussian filter with
+reflected edges. Clipping limits the influence of unusually bright features.
+The algorithm corrects the original, unclipped intensities :math:`I` using
+the median field intensity :math:`m` and maximum gain :math:`g`.
+
+.. math::
+
+   I_{\mathrm{corrected}}(x,y) =
+   I(x,y)\,\frac{m}{\max\left(F(x,y), m/g\right)}
+
+A region with half the median illumination receives twice its original
+intensity when the gain limit permits it. The output retains the input
+intensity scale and can exceed the detector's integer range. The estimate
+is computed separately for each plane, even with series normalisation.
+If the 95th percentile or median field is non-positive, the plane passes
+through unchanged.
+
+The field estimate assumes that gradual spatial changes mainly reflect
+illumination. Cell clusters, genuine intensity gradients and sparse signal
+on a black background can violate this assumption. When calibrated
+measurements are required, collect a matched flat-field reference and
+apply that calibration separately.
+
+Fluorescence channel unmixing
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. autofunction:: cytotoxicvision.preprocessing.unmix_channels
 
@@ -157,6 +239,9 @@ Background, denoising and sharpening
    * - Operation
      - Defaults
      - Interpretation
+   * - ``illumination_correction``
+     - ``sigma=40, max_gain=3``
+     - Divide out a smoothly varying illumination field. The gain limit bounds amplification in dim areas.
    * - ``rolling_ball``
      - ``radius=50``
      - Estimate and subtract a smooth background. The result depends on both intensity scale and spatial radius.
@@ -256,7 +341,9 @@ The default foreground contains pixels brighter than the Otsu threshold.
 A numeric threshold uses the processed plane's intensity units. Set
 ``invert=True`` to select dark objects. For a binary input, use
 ``threshold=0.5``. The algorithm identifies local maxima in the foreground
-distance transform and uses them as markers for
+distance transform with
+`peak_local_max <https://scikit-image.org/docs/stable/api/skimage.feature.html#skimage.feature.peak_local_max>`_
+and uses them as markers for
 `watershed <https://scikit-image.org/docs/stable/api/skimage.segmentation.html#skimage.segmentation.watershed>`_.
 If two touching cells merge, try decreasing ``min_distance``. Excess markers
 can split a cell. ``min_size`` filters small components before flooding and
@@ -276,7 +363,10 @@ original Cellpose-SAM weights. Use a name reported by the installed
 Cellpose 4 backend or the path of a trusted checkpoint. Newer releases may
 also offer ``cpsam_v2``. DINO models require compatible upstream dependencies.
 The installed version checks model names at load time. See the
-`Cellpose API <https://cellpose.readthedocs.io/en/latest/api.html>`_.
+`CellposeModel.eval reference <https://cellpose.readthedocs.io/en/latest/api.html#cellpose.models.CellposeModel.eval>`_
+for the underlying predictor. CytotoxicVision passes one image channel
+and keeps the integer mask returned by the model. For flow fields or
+other model outputs, use the upstream API directly.
 
 * ``diameter`` is the expected diameter in pixels. Zero leaves the image
   at its native scale. A positive value requests Cellpose rescaling.
@@ -319,7 +409,10 @@ checkpoint contains its own optimised thresholds. Set them to the values
 validated for your model. ``normalize=True`` maps the 1st and 99.8th
 percentiles to zero and one before prediction. See the
 `StarDist FAQ <https://stardist.net/faq/>`_ and
-`pretrained models <https://github.com/stardist/stardist#pretrained-models>`_.
+`StarDist pretrained models <https://github.com/stardist/stardist#pretrained-models>`_.
+The wrapper calls ``StarDist2D.predict_instances`` and returns its integer
+labels. The polygon coordinates and confidence scores remain available
+through the upstream model API.
 
 Quality control
 ---------------

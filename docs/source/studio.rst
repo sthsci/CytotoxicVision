@@ -5,16 +5,19 @@ CytotoxicVision opens a folder of acquisitions and creates a separate local
 workspace. Before importing a large experiment, try the same steps with a
 small example. No weights or internet access are required for watershed.
 
+The :doc:`docker` route includes both neural models and the original mask
+editor. The instructions below describe the native Python alternative.
+
 Install and start
 -----------------
 
-Use a fresh Python 3.11 environment for the widest choice of optional
+From the 2.1 checkout, use a fresh Python 3.11 environment for the widest choice of optional
 microscopy and machine learning packages. The core editor requires Python
 3.11 or newer. Create and activate a virtual environment, then run
 
 .. code-block:: console
 
-   python -m pip install "cytotoxicvision[desktop,processing]"
+   python -m pip install -e ".[desktop,processing]"
    cytotoxicvision studio --demo microscopy-demo
 
 The demo creates six OME-TIFF movies under three fictitious donors and
@@ -48,7 +51,7 @@ Keep the terminal open. Stop the local server with Ctrl+C when finished.
 
 To add the two segmentation engines to the same environment, run
 ``python -m pip install "cytotoxicvision[cellpose,stardist]"``.
-Check **Process → Installed models**. An installed package may still need
+Open **Models** and select **Test model**. An installed package may still need
 to download weights on first use. Only load checkpoints from trusted sources.
 For GPU installation consult the
 `PyTorch installer <https://pytorch.org/get-started/locally/>`_ or
@@ -73,7 +76,20 @@ Select a field
 Preview a recipe
 ----------------
 
-#. Under **Preprocessing**, add **Normalize** and then **Gaussian**.
+If one side of the field looks dimmer, choose **Even illumination**.
+The software estimates spatial shading and then rescales the corrected
+plane using percentiles. The Gaussian width should exceed the diameter
+of a cell and remain smaller than the scale of the shading. Dense cell
+clusters can distort the estimate. Inspect both sides of the field and
+reduce the maximum gain if noise increases. Bright pixels clipped during
+acquisition cannot be recovered.
+
+Use **Local contrast** for local histogram equalisation (CLAHE). It can
+also amplify noise. Each quick choice replaces the current steps after
+confirmation. To combine operations, add individual steps to the recipe.
+The example below starts with an empty recipe.
+
+#. Under **Preprocessing**, add **Percentile normalisation** and then **Gaussian**.
    Start with the supplied percentile limits and a Gaussian sigma of one pixel.
    Use the arrows to change the order. Remove a step with the × button.
 #. Select **Preview images**. Check the raw and processed histograms. Both
@@ -90,19 +106,26 @@ Preview a recipe
    smooth single object breaks into multiple instances. Check crowded regions
    again because a larger distance can also merge neighbours.
 #. Optional steps include **Add layer** to segment another channel,
-   **Manual / empty** to annotate from scratch, and **Save preset** to store
+   **Manual annotation** to annotate from scratch, and **Save preset** to store
    layer settings together. A preset records channel indices. Check them when
    reusing it on a different acquisition.
 
 Run and inspect
 ---------------
 
+**Segment & edit masks** processes the selected fields and opens the first
+result in the original editor. **Edit masks** beside an existing field opens
+its latest run. In **Current field**, **Annotate from scratch** opens Process
+with empty labels, and **Import existing masks** accepts a separate label
+TIFF in the same experiment. See :ref:`import-label-tiff` for the expected
+dimensions.
+
 **Run selection** writes one project per field in the workspace. Each repeat
 creates another run. Cancel stops at a safe processing boundary. A model
 may finish its current call before stopping. Completed fields remain available.
 Use **Refresh** to see partial results after an interruption.
 
-In **Review**, select **Quality** to inspect counts, area, coverage, equivalent
+In **Mask editor**, select **Quality** to inspect counts, area, coverage, equivalent
 diameter and border contacts over time. The plots describe the starting
 predictions. A change in count can reflect cell movement, cell death or a
 segmentation error. Inspect the underlying frames before drawing conclusions.

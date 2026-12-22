@@ -1,4 +1,8 @@
 include CITATION.cff .zenodo.json package.json package-lock.json
+include Dockerfile .dockerignore compose.yaml
+include docker/empty/.keep
+recursive-include docker *.py *.txt
+recursive-include macos *.swift *.sh
 recursive-include docs *.md *.json *.png *.rst
 include docs/source/conf.py
 exclude docs/images/brand/b2/codex-prompt.md

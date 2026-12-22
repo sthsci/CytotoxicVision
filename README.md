@@ -29,6 +29,18 @@ examples to fine-tune Cellpose and inspect both models on the same held-out imag
 
 ## Quick start
 
+**2.1 development preview.** The published 2.0.0 package does not include the Docker launcher. For this branch, install Docker Desktop or Docker Engine with Compose and run the following command from the repository root.
+
+```bash
+docker compose up --build
+```
+
+Open the local sign-in link printed by the container. On a Mac with command line developer tools, run `bash macos/build.sh` once and double-click `local-data/CytotoxicVision.app` in Finder. Choose **Try demo**, **Open experiment** or **Open mask project**. [Docker setup and model checks](docs/source/docker.rst) explain what is downloaded and where results are stored.
+
+To test the complete workflow, select a field, choose **Process & segment → Even illumination**, then **Test segmentation → Segment & edit masks**. The original editor opens with the predicted labels. Save a review status for each layer, return to **Mask editor** and choose the reviewed fields for training. [Fine-tuning and comparison](docs/source/learning.rst) explains how to keep donors separate and apply a trained model to the remaining fields.
+
+### Native Python installation
+
 Use Python 3.11 or newer. Python 3.11 is a good starting point for optional microscopy and neural-network packages.
 Desktop checks run on macOS, Windows and Linux. See the
 [validation record](https://github.com/sthsci/CytotoxicVision/blob/main/docs/validation.md) for coverage and limits.
@@ -55,13 +67,13 @@ py -3.11 -m venv .venv
 ### Start with raw images
 
 ```bash
-python -m pip install "cytotoxicvision[desktop,processing]"
+python -m pip install -e ".[desktop,processing]"
 cytotoxicvision studio --demo microscopy-demo
 ```
 
 The demo creates a new folder with six synthetic OME-TIFF movies. Select **Control** fields,
-choose **Process selection**, add **Normalize** and **Gaussian**, then **Test segmentation**.
-Choose **Run selection** and open **Edit masks** under **Review**. To reopen the example,
+choose **Process selection**, add **Percentile normalisation** and **Gaussian**, then **Test segmentation**.
+Choose **Run selection** and open **Edit masks** under **Mask editor**. To reopen the example,
 run `cytotoxicvision studio microscopy-demo`. Run `cytotoxicvision studio` to choose another
 folder, or `cytotoxicvision studio microscopy-demo --browser` for the local web interface.
 
