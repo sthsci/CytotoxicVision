@@ -183,6 +183,18 @@ single-plane recipes after choosing an unmixed channel.
 Operation reference
 -------------------
 
+The catalogue offers 95 preprocessing operations in ten groups. Of
+these, 89 each use a distinct scikit-image function as their main step.
+Three use NumPy to set intensity limits. Illumination correction and
+opening and closing by reconstruction combine existing operations.
+
+The catalogue covers single-channel, two-dimensional images. Each step
+must preserve the pixel grid so that the mask can be edited against the
+original image. Tasks such as aligning two acquisitions or resampling a
+volume require separate inputs and coordinate information. Use the
+`scikit-image API <https://scikit-image.org/docs/stable/api/api.html>`_
+directly in Python for those tasks.
+
 Parameters below are CytotoxicVision defaults. Spatial sizes are pixels.
 Provide whole numbers for integer defaults. The recipe rejects unknown
 names, unexpected parameters, non-finite values and invalid ranges.

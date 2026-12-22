@@ -91,7 +91,7 @@ const controls={
   low:["Low cutoff","For bright objects, connected pixels above this value can join a seed. For dark objects, pixels below it are seeds."],
   high:["High cutoff","For bright objects, pixels above this value are seeds. For dark objects, connected pixels below it can join a seed."],
   block_size:["Window width (px)","Use an odd number ≥ 3. Larger windows respond more slowly to changes in illumination."],
-  offset:["Local offset","Subtract this from the local cutoff. Increase it to include fainter foreground."],
+  offset:["Local offset","A negative offset raises the cutoff and suppresses background specks. Increase the offset to include fainter foreground."],
   classes:["Intensity classes","Choose 2–5. More classes separate intermediate intensities and take longer to compute."],
   foreground_classes:["Classes to keep","Increasing this number includes intermediate intensities. Leave at least one background class."],
   k:["Contrast weight k","Increasing k lowers the Niblack cutoff in variable regions and typically lowers the Sauvola cutoff in uniform regions."],
@@ -180,8 +180,11 @@ function parameters(parent, params, operation) {
       changePreview();
     };
     field.append(name,input);
-    const range=operation==="illumination_correction"&&key==="sigma"?[1,250,1]:ranges[key];
-    const dynamic=operation==="threshold" && ["value","low","high"].includes(key);
+    let range=ranges[key];
+    if(operation==="illumination_correction" && key==="sigma")range=[1,250,1];
+    if(operation==="threshold" && key==="k")range=[-1,1,.01];
+    if(operation==="threshold" && key==="offset")range=[-.25,.25,.001];
+    const dynamic=operation==="threshold" && ["value","low","high","offset"].includes(key);
     if(input.type==="number" && (range||dynamic)){
       const slider=elt("input");slider.type="range";slider.setAttribute("aria-label",title+" slider");
       if(dynamic)slider.dataset.cutoff=key;
@@ -197,7 +200,10 @@ function cutoffRanges(image){
   for(const slider of document.querySelectorAll("[data-cutoff]")){
     const {low,high}=image;
     if(high===low)continue;
-    slider.min=low;slider.max=high;slider.step=(high-low)/1000;
+    const offset=slider.dataset.cutoff==="offset";
+    slider.min=offset?-(high-low)/4:low;
+    slider.max=offset?(high-low)/4:high;
+    slider.step=(high-low)/1000;
     slider.value=layer().params[slider.dataset.cutoff];
   }
 }
@@ -503,6 +509,7 @@ function newLayer(){
   activeLayer=layers.length-1;layerEditor();
 }
 function fieldChanged(){
+  $("images").viewCentre=null;
   const [n,c,z]=field().shape;
   $("frame").max=n-1;txt("frameValue",$("frame").value+" / "+(n-1));
   const planes=Array.from({length:z},(_,i)=>[i,"Plane "+i]);
@@ -673,10 +680,11 @@ function views(parent,series) {
     draw(base,image,mask,errors,fill,outline);out.width=base.width;out.height=base.height;
     fig.append(elt("figcaption",title),out);parent.append(fig);return [base,out];
   });
-  let x=.5,y=.5;
+  let [x,y]=parent.viewCentre||[.5,.5];
   function paint(){
     const z=Number(slider.value);
     x=Math.max(.5/z,Math.min(1-.5/z,x));y=Math.max(.5/z,Math.min(1-.5/z,y));
+    parent.viewCentre=[x,y];
     for(const [base,out] of canvases){
       const w=base.width,h=base.height,ctx=out.getContext("2d");ctx.imageSmoothingEnabled=false;
       ctx.drawImage(base,(x-.5/z)*w,(y-.5/z)*h,w/z,h/z,0,0,w,h);
@@ -730,8 +738,9 @@ function previewImages(){
     txt("stats",stats.count+" objects · "+(stats.coverage*100).toFixed(1)+"% coverage · "+stats.border_count+" at edge");
     const d=elt("details"),box=elt("div",null,"scroll");
     d.append(elt("summary","Object measurements"),elt("p","Intensities use the original channel. Areas are in px². Lengths and zero-based centroid coordinates are in pixels."),box);
-    if(objects.length)grid(box,objects);
-    else box.append(elt("p","No objects detected. Check the channel, polarity and minimum area."));
+    if(objects.length) {
+      d.ontoggle=()=>{if(d.open && !box.childElementCount)grid(box,objects);};
+    } else box.append(elt("p","No objects detected. Check the channel, polarity and minimum area."));
     $("stats").append(d);
   }
 }

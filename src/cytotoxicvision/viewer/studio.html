@@ -59,7 +59,9 @@
 <small class="guidance">Each frame gets its own limits. For a time series, use one normalisation step and Selected series to keep the same scale across frames.</small>
 <details><summary>Installed models</summary><div id="backends"></div></details></aside>
 <article class="preview">
-<div id="demoHint" hidden>Check the orange outlines at frames 0 and 7. Try <strong>Compare thresholds</strong>. If nuclei touch, try Watershed or StarDist before editing.</div>
+<div id="demoHint" hidden>Check the orange outlines at frames 0 and 7. Try <strong>Compare thresholds</strong>. If nuclei touch, try Watershed or StarDist before editing.
+<details><summary>Practise removing background specks</summary>
+<p>Start with percentile normalisation on the first movie. Choose Local · Gaussian, a window of 81 px and a minimum area of 100 px². Test with an offset of 0 and then −0.03. The negative offset raises the cutoff. Check whether the faint nuclei near the upper left still have outlines.</p></details></div>
 <div class="row"><button id="preview">Preview images</button><button id="predict" class="primary">Test segmentation</button>
 <label class="inline"><input id="contours" type="checkbox" checked> Contours</label><label class="inline"><input id="fill" type="checkbox"> Fill</label><label class="inline"><input type="checkbox" id="live"> Live preview</label></div>
 <div class="images" id="images"></div>

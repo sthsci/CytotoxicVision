@@ -120,6 +120,34 @@ The labels identify nuclei within one frame. Their numbers can change
 between frames. See :doc:`editor` for correction tools and
 :doc:`workflow` for the Python equivalent of this exercise.
 
+Practise local thresholding
+---------------------------
+
+Return to the first movie and choose **Try nuclear segmentation** for
+a fresh preview. Keep percentile normalisation as the only step. For this
+exercise, leave **Live preview** off until you have set the window and
+area. No new run is needed.
+
+#. Choose **Local · Gaussian** under **Threshold rule**. Set **Window
+   width** to 81 pixels and **Minimum area** to 100 square pixels.
+   With **Local offset** set to zero, click **Test segmentation**. Inspect
+   a dark patch. Local fluctuations can produce many small outlines
+   because the cutoff follows the background.
+#. Set **Local offset** to ``-0.03`` and repeat. The software subtracts
+   the offset from the weighted mean, so this negative value raises the
+   cutoff by 0.03 on the normalised scale. Compare the background and
+   the faint nuclei on the same patch. For raw 16-bit images, choose
+   an offset in raw intensity units instead.
+#. Enable **Live preview**. Try ``-0.05`` and check for nuclei whose
+   outlines now fall inside the fluorescent boundary. Repeat on frame 7.
+   If a small nucleus disappears entirely, reduce **Minimum area**
+   while keeping the offset fixed. This distinguishes area filtering
+   from a change in the intensity cutoff.
+
+These values illustrate how the controls interact. Check the contours
+on both movies before saving a preset. To resume the previous exercise,
+open its saved run under **Mask editor**.
+
 Use your own experiment
 -----------------------
 

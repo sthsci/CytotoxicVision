@@ -62,6 +62,8 @@ async function main() {
     await el("#predict").click();
     await waitFor("#stats details");
     assert.match(await el("#stats").textContent(), /^9 objects/);
+    await el("#stats summary").click();
+    await waitFor("#stats table");
     assert.match(await el("#stats").textContent(), /Intensity mean/);
     await el("#compareThresholds").click();
     await waitFor("#thresholdDialog[open]");
@@ -69,6 +71,17 @@ async function main() {
     await el("#thresholdGrid button").first().click();
     await waitFor("#stats details");
     assert.equal(await algorithm.inputValue(), "otsu");
+    await algorithm.selectOption("local_gaussian");
+    await el('#params [data-key="block_size"]').fill("81");
+    await el('#params [data-key="min_size"]').fill("100");
+    await el('#params [data-key="offset"]').fill("-0.03");
+    await el("#live").check();
+    await waitFor("#stats details");
+    assert.ok(Math.abs(Number(await el('[data-cutoff="offset"]').inputValue()) + 0.03) < 1e-6);
+    await el('[data-cutoff="offset"]').press("ArrowLeft");
+    await waitFor("#stats details");
+    assert.ok(Number(await el('#params [data-key="offset"]').inputValue()) < -0.03);
+    await el("#live").uncheck();
     await algorithm.selectOption("sauvola");
     assert.equal(await el('#params [data-key="block_size"]').count(), 1);
     assert.equal(await el('#params [data-key="value"]').count(), 0);
