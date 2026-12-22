@@ -224,7 +224,7 @@ CytotoxicVision is licensed under the [MIT License](https://github.com/sthsci/Cy
 
 If you use the original pipeline, cite:
 
-> Elephes Sung, Cathal Hosty, Daniel O'Halon, & Ruben Perez-Carrasco. (2025).
+> Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
 For the editor, cite the version-specific record linked from its GitHub release,
