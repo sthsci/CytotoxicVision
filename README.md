@@ -1,5 +1,15 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/src/cytotoxicvision/icon.png" width="56" height="56" align="middle" hspace="8" alt="CytotoxicVision logo">CytotoxicVision</h1>
 
+<p align="center">
+  <a href="https://pypi.org/project/cytotoxicvision/"><img src="https://img.shields.io/pypi/v/cytotoxicvision?color=285E9C" alt="PyPI version"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/python-%3E%3D3.11-3776AB" alt="Python 3.11 or newer"></a>
+  <a href="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml"><img src="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml/badge.svg?branch=main" alt="Editor checks"></a>
+  <a href="https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-4B6B88" alt="MIT licence"></a>
+  <br>
+  <a href="https://doi.org/10.5281/zenodo.25532747"><img src="https://img.shields.io/badge/DOI%20v2.1.1-10.5281%2Fzenodo.25532747-14645F" alt="DOI for v2.1.1 · 10.5281/zenodo.25532747"></a>
+  <a href="https://doi.org/10.5281/zenodo.17011640"><img src="https://img.shields.io/badge/DOI%20all%20versions-10.5281%2Fzenodo.17011640-285E9C" alt="DOI for all versions · 10.5281/zenodo.17011640"></a>
+</p>
+
 https://github.com/user-attachments/assets/c959edc8-7b12-46ba-b0ba-ec46efd65d93
 
 **Four cells, one Cellpose mask.** Watch how to split the mask, compare the outlines and export the corrections. [Download the recording](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4)
