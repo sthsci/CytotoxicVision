@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cytotoxicvision"
+version = "1.0.0"
+description = "Local image and instance-mask review, with a Python and Jupyter launcher"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{name = "Elephes Sung"}]
+dependencies = ["numpy>=1.26", "tifffile>=2024.8.30"]
+
+[project.optional-dependencies]
+notebook = ["jupyterlab>=4", "ipykernel>=6"]
+napari = ["napari[pyqt6]>=0.5"]
+test = ["pytest>=8", "build", "nbformat", "nbclient", "ipykernel"]
+
+[project.scripts]
+cytotoxicvision = "cytotoxicvision.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/sthsci/CytotoxicVision"
+Issues = "https://github.com/sthsci/CytotoxicVision/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+cytotoxicvision = ["viewer/*.js", "viewer/*.css", "viewer/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
