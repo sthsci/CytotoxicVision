@@ -1,3 +1,5 @@
+<img align="right" width="112" height="112" alt="CytotoxicVision logo: peach and blue cell outlines" src="src/cytotoxicvision/icon.png">
+
 # CytotoxicVision
 
 CytotoxicVision is a local editor for microscopy images and segmentation masks.

@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 
 from PyQt6.QtCore import QEvent, QUrl
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -65,6 +66,8 @@ class EditorWindow(QMainWindow):
 def run(project):
     app = QApplication(sys.argv[:1])
     app.setApplicationName('CytotoxicVision')
+    # The application-wide icon also identifies this process in the macOS Dock.
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().with_name('icon.png'))))
     with launch(project, open_browser=False) as session:
         window = EditorWindow(session)
         window.show()

@@ -34,7 +34,7 @@ Issues = "https://github.com/sthsci/CytotoxicVision/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-cytotoxicvision = ["viewer/*.js", "viewer/*.css", "viewer/*.html", "napari.yaml"]
+cytotoxicvision = ["viewer/*.js", "viewer/*.css", "viewer/*.html", "napari.yaml", "icon.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

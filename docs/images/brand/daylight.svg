@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>CytotoxicVision · daylight</title>
+  <rect x="1" y="1" width="254" height="254" rx="58" fill="#fff" stroke="#dadde5" stroke-width="2"/>
+  <path fill="#1635ed" d="M127 49 C130 35 115 42 108 62 C96 101 62 100 58 143 C55 176 12 185 25 218 Q28 226 37 229 C15 201 72 194 105 171 C140 147 157 178 178 165 Q185 160 174 156 A40 40 0 0 1 207 90 C219 89 211 64 194 78 A39 39 0 0 1 127 49 Z"/>
+  <ellipse cx="116" cy="126" rx="25" ry="13" transform="rotate(-34 116 126)" fill="#fff"/>
+  <circle cx="167" cy="51" r="35" fill="#f63a29"/>
+  <circle cx="204" cy="130" r="36" fill="#ffab08"/>
+</svg>
