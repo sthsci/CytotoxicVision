@@ -53,12 +53,11 @@ Use a separate environment with Python 3.11 or newer. The optional napari
 companion was tested with Python 3.13. The editor dependencies are installed
 with the package; `requirements.txt` is for the original pipeline.
 
-Clone the editor development branch and create an environment:
+Clone the repository and create an environment:
 
 ```bash
 git clone https://github.com/sthsci/CytotoxicVision.git
 cd CytotoxicVision
-git switch codex/editor-launch
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
