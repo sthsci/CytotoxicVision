@@ -1,5 +1,7 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/src/cytotoxicvision/icon.png" width="56" height="56" align="middle" hspace="8" alt="CytotoxicVision logo">CytotoxicVision</h1>
 
+https://github.com/user-attachments/assets/7c50f322-dc27-4afa-aad2-7d5149b12b02
+
 <p align="center"><strong>Microscopy experiments, segmentation and human review</strong></p>
 
 <p align="center">
