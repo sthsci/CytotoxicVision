@@ -7,9 +7,15 @@ available as a prototype.
 
 | Service | What it provides | Identifier for this release |
 | --- | --- | --- |
-| GitHub | Source, release notes and downloadable Python distributions | `v1.0.1` |
-| PyPI | Installation through pip | `cytotoxicvision==1.0.1` |
-| Zenodo | Archived source and a citable record | Version DOI recorded after archiving |
+| GitHub | Source, release notes and downloadable Python distributions | [v1.0.1](https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.1) |
+| PyPI | Installation through pip | [cytotoxicvision 1.0.1](https://pypi.org/project/cytotoxicvision/1.0.1/) |
+| Zenodo | Archived source and a citable record | [10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798) |
+
+Version 1.0.1 was published on GitHub, PyPI and Zenodo on 22 December 2026.
+The [Trusted Publishing run](https://github.com/sthsci/CytotoxicVision/actions/runs/51034480477)
+built the reviewed `v1.0.1` tag. GitHub and PyPI provide identical wheel and
+source-distribution files. Install the desktop package with
+`python -m pip install --upgrade "cytotoxicvision[desktop]==1.0.1"`.
 
 The release belongs to the existing
 [Zenodo version series](https://doi.org/10.5281/zenodo.17011640).

@@ -3,6 +3,7 @@ message: "If you use CytotoxicVision 1.0.1, cite this software using the metadat
 type: software
 title: "CytotoxicVision: image and mask review"
 version: 1.0.1
+doi: 10.5281/zenodo.25522798
 url: "https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.1"
 date-released: 2026-12-22
 license: MIT

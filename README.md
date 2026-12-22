@@ -239,10 +239,14 @@ If you use the original pipeline, cite:
 > Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2025).
 > *CytotoxicVision*. Zenodo. [doi:10.5281/zenodo.17011641](https://doi.org/10.5281/zenodo.17011641).
 
-For the segmentation editor, cite the version you used from the
+For the segmentation editor, cite the version you used. The current release is:
+
+> Elephes Sung, Cathal Hosty, Daniel O'Hanlon, & Ruben Perez-Carrasco. (2026).
+> *CytotoxicVision: image and mask review* (Version 1.0.1). Zenodo.
+> [doi:10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798).
+
+Other releases are listed in the
 [Zenodo version history](https://doi.org/10.5281/zenodo.17011640).
-The [1.0.1 release page](https://github.com/sthsci/CytotoxicVision/releases/tag/v1.0.1)
-links to its archive once available.
 
 Citation metadata is provided in [`CITATION.cff`](https://github.com/sthsci/CytotoxicVision/blob/main/CITATION.cff),
 with source attribution in [`THIRD_PARTY_NOTICES.md`](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md).

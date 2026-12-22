@@ -50,6 +50,14 @@ that icon. Checks covered 16, 32, 64, 128, 256 and 512 logical pixels at device
 pixel ratios 1 and 2. Transparent corners were preserved, with expected edge
 antialiasing at 16 physical pixels. Both existing desktop regression tests passed.
 The README header was visually checked on light and dark backgrounds.
+All 10 [release-commit CI jobs](https://github.com/sthsci/CytotoxicVision/actions/runs/51034059443)
+passed, covering Python 3.11/3.13 across macOS, Linux and Windows, desktop checks
+on all three platforms, and the browser check on Ubuntu.
+A fresh installation from PyPI was checked outside the checkout: the packaged
+logo matched the official image, all six editor assets were served, corrected-mask
+and training exports completed, and npe2 validated the plugin with imports.
+The GitHub and PyPI distribution checksums match. The Zenodo source archive
+contains both the original artwork and the identical packaged icon.
 
 Actual macOS Dock appearance could not be visually confirmed because computer-use
 access to the Dock timed out. Direct PyCharm launch and Windows/Linux icon

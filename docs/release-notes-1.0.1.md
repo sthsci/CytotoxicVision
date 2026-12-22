@@ -27,7 +27,11 @@ The packaged image matches the official artwork byte for byte. Local checks
 verified icon loading outside the checkout, application setup before the first
 window, window-icon inheritance, and 12 size/display-density combinations.
 The README header was visually checked on light and dark backgrounds. Both
-existing desktop regression tests passed on macOS.
+existing desktop regression tests passed on macOS. All 10
+[release-commit CI jobs](https://github.com/sthsci/CytotoxicVision/actions/runs/51034059443)
+passed, including desktop checks on macOS, Linux and Windows.
+A fresh PyPI installation passed icon loading, editor-asset serving, exports
+and napari manifest/import validation outside the checkout.
 
 Actual macOS Dock appearance and direct PyCharm launch were not visually
 confirmed. Windows and Linux icon appearance were not checked locally. No
@@ -37,4 +41,4 @@ records the checks and broader editor limits.
 
 The release retains the MIT license and belongs to the
 [existing Zenodo version series](https://doi.org/10.5281/zenodo.17011640).
-The version-specific DOI is recorded here after Zenodo completes the archive.
+The source archive is available at [DOI 10.5281/zenodo.25522798](https://doi.org/10.5281/zenodo.25522798).
