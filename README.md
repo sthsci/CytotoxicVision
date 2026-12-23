@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/c959edc8-7b12-46ba-b0ba-ec46efd65d93
 
 CytotoxicVision lets you correct segmentation masks in microscopy images and movies on your computer. Run Cellpose, import predictions or start with empty masks. The editor preserves the original masks and records each correction.
 
-[Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/)
+[Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/) · [Legacy pipeline](README-legacy.md)
 
 ## Quick start
 
@@ -67,10 +67,14 @@ Omit `--masks masks.tif --mask-axes TYX` to start with empty masks. Run `cytotox
 | Train Cellpose on approved masks and test it on separate fields | [Training and evaluation](https://sthsci.github.io/CytotoxicVision/learning.html) |
 | Work in Python, Jupyter or napari | [Python API](https://sthsci.github.io/CytotoxicVision/api.html) · [Editor notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/mask_editor.ipynb) · [napari](https://github.com/sthsci/CytotoxicVision/blob/main/docs/napari-plugin.md) |
 
+## Legacy pipeline
+
+The original 2025 software for NK–target cell tracking and fluorescence analysis is documented in the [legacy README](README-legacy.md), including the original pipeline schematic, animated single-cell example, scripts and tutorial.
+
 ## Citation and licence
 
 Sung, E., Hosty, C., O'Hanlon, D. & Perez-Carrasco, R. (2026). *CytotoxicVision: microscopy experiments and segmentation* (version 2.1.1). [Zenodo](https://doi.org/10.5281/zenodo.25532747) · [Other versions](https://doi.org/10.5281/zenodo.17011640)
 
 The software uses the [MIT licence](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE). The NK cell movies are © 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL and Lee DA, *PLOS ONE*, [S1](https://doi.org/10.1371/journal.pone.0141074.s001) and [S2](https://doi.org/10.1371/journal.pone.0141074.s002), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recording shows an excerpt of S1 converted to OME-TIFF with derived channels and edited masks. Use these images for annotation practice. [Credits and conversion details](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md)
 
-[Validation](https://sthsci.github.io/CytotoxicVision/checks.html) · [Development and testing](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md) · [Original tracking prototype](https://github.com/sthsci/CytotoxicVision/blob/main/docs/prototype-readme.md)
+[Validation](https://sthsci.github.io/CytotoxicVision/checks.html) · [Development and testing](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md)
