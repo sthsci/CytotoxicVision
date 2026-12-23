@@ -1,3 +1,5 @@
+**Current README** · [**Legacy README (2025)**](README-legacy.md)
+
 <h1 align="center"><img src="https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/src/cytotoxicvision/icon.png" width="56" height="56" align="middle" hspace="8" alt="CytotoxicVision logo">CytotoxicVision</h1>
 
 <p align="center">
@@ -16,7 +18,7 @@ https://github.com/user-attachments/assets/c959edc8-7b12-46ba-b0ba-ec46efd65d93
 
 CytotoxicVision lets you correct segmentation masks in microscopy images and movies on your computer. Run Cellpose, import predictions or start with empty masks. The editor preserves the original masks and records each correction.
 
-[Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/) · [Legacy pipeline](README-legacy.md)
+[Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/)
 
 ## Quick start
 

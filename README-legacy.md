@@ -1,3 +1,5 @@
+[**Current README**](README.md) · **Legacy README (2025)**
+
 # CytotoxicVision — Legacy pipeline (2025)
 
 This page preserves the original notebook-based software for analysing NK–target cell interactions, before the current mask editor. It restores the workflow, pipeline schematic and GIF from the [31 August 2025 README](https://github.com/sthsci/CytotoxicVision/blob/e0433dd/README.md). The legacy scripts, tutorial and figures remain in this repository.
