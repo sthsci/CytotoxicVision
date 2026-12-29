@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="token" content="__STUDIO_TOKEN__"><title>CytotoxicVision · Experiments</title>
-<link rel="icon" href="/icon.png"><link rel="stylesheet" href="/studio.css"><script src="/operationHelp.js" defer></script><script src="/studio.js" defer></script></head>
+<link rel="icon" href="/icon.png"><link rel="stylesheet" href="/studio.css"><script src="/operationHelp.js" defer></script><script src="/studio.js" defer></script><script src="/analysis.js" defer></script><script src="/workflow.js" defer></script><link rel="stylesheet" href="/analysis.css"></head>
 <body>
-<header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">2.1.1</span>
+<header><img src="/icon.png" alt="" width="42" height="42"><strong>CytotoxicVision</strong><span class="version">3.0.0</span>
 <nav id="nav" aria-label="Workflow">
-<button data-page="fields">Experiment</button><button data-page="process">Process &amp; segment</button>
+<button data-page="fields">Experiment</button><button data-page="process">Segmentation</button>
 <button data-page="review">Mask editor <span id="reviewCount"></span></button>
+<button data-page="analysis" data-stage="tracking">Tracking</button><button data-page="analysis" data-stage="interactions">Interactions</button>
 <button data-page="train">Train</button><button data-page="evaluate">Compare &amp; apply</button></nav>
 <span id="source"></span><button id="helpToggle" aria-pressed="true">Guidance</button><button id="engines">Models</button><button id="refresh">Refresh</button></header>
 <div id="feedback" role="status"><span id="message">Opening experiment…</span><progress hidden></progress><button hidden id="cancel">Cancel</button></div>
@@ -18,7 +19,7 @@
 <button id="getNK" class="primary">Download movies · 1.5 MB</button>
 <button id="tryNK" class="primary" hidden>Try target segmentation</button></div>
 <div id="movieDemo" hidden><div><canvas id="movie" aria-label="NK cells and calcein-labelled targets"></canvas>
-<div class="row"><button id="playMovie">Play</button><input type="range" id="movieFrame" value="0" min="0" aria-label="Movie frame"><output id="movieIndex" for="movieFrame"></output></div></div>
+<div class="row"><button id="playMovie">Play</button><input type="range" id="movieFrame" value="0" min="0" aria-label="Movie frame" name="cv-studio-movieFrame" autocomplete="off"><output id="movieIndex" for="movieFrame"></output></div></div>
 <div><h2 id="movieTitle"></h2>
 <p>Click a filename in the catalogue to switch movies. In <strong>CHP134</strong>, look for touching green cells in the diagonal cluster. In <strong>K562</strong>, watch a target break into bright fragments.</p>
 <p><strong>Try target segmentation</strong> applies percentile normalisation and Otsu thresholding to the Green excess channel for frames 0–7. Compare the outlines and split joined targets in the mask editor.</p>
@@ -33,7 +34,7 @@
 <button id="duplicates">Check duplicates</button><button id="settings">Import settings</button><button class="primary" id="toProcess">Process selection →</button></div>
 <div class="split" id="fieldPanels">
 <article>
-<div class="row"><input id="search" type="search" placeholder="Search files or groups" aria-label="Search fields"><select id="filter" aria-label="Status"><option>All fields</option><option>Unprocessed</option><option>Segmented</option><option>Reviewed</option><option>Errors</option></select>
+<div class="row"><input id="search" type="search" placeholder="Search files or groups" aria-label="Search fields" name="cv-studio-search" autocomplete="off"><select id="filter" aria-label="Status" name="cv-studio-filter" autocomplete="off"><option>All fields</option><option>Unprocessed</option><option>Segmented</option><option>Reviewed</option><option>Errors</option></select>
 <button id="selectVisible">Select visible</button><button id="clear">Clear</button><button id="thumbs">Thumbnails</button><span id="total"></span></div>
 <div id="variables" class="row"></div>
 <div id="catalog" class="scroll"></div>
@@ -44,21 +45,26 @@
 <div id="groupEditor"></div><div class="row"><button id="addGroup">+ Variable</button><button id="saveGroups">Save groups</button></div></details>
 <details><summary>Acquisition metadata</summary><pre id="meta"></pre></details>
 <details><summary>Transfer groups by CSV</summary><p>Use a file in the analysis workspace. Export a new file, edit the group columns, then import.</p>
-<label>Filename<input id="csv" value="groups.csv"></label><div class="row"><button id="exportCsv">Export</button><button id="importCsv">Import</button></div></details>
+<label>Filename<input id="csv" value="groups.csv" name="cv-studio-csv" autocomplete="off"></label><div class="row"><button id="exportCsv">Export</button><button id="importCsv">Import</button></div></details>
 </aside></div></section>
 <section id="process" hidden>
 <div class="heading"><div><h1>Process &amp; segment</h1><p id="selection"></p></div>
-<select id="preset" aria-label="Preset"></select><button id="load">Load</button><button id="save">Save preset</button>
+<select id="preset" aria-label="Preset" name="cv-studio-preset" autocomplete="off"></select><button id="load">Load</button><button id="save">Save preset</button>
 <button id="run">Run selection</button>
 <button class="primary" id="runEdit">Segment &amp; edit masks →</button></div>
+<details id="workflowPanel"><summary>Complete workflow · segmentation, tracking and interactions</summary><div id="workflowContent"></div></details>
+<details id="segExecution"><summary>Execution destination, candidate jobs and recovery</summary><div id="segExecutionContent"></div></details>
 <div class="layout">
-<aside class="inputPanel"><h2>1 · Input</h2><label>Preview field<select id="field"></select></label>
-<label>Frame <output id="frameValue"></output><input id="frame" type="range" min="0" value="0"></label>
-<label>Batch frames<input id="frames" placeholder="All, or 0:50:2"></label><small>Start : stop : step, excluding stop. Indices start at 0.</small>
-<label>Z plane or projection<select id="z"></select></label><small class="guidance">A single plane keeps depth separate. A maximum projection can join objects at different depths.</small>
+<aside class="inputPanel"><h2>1 · Input</h2><label>Preview field<select id="field" name="cv-studio-field" autocomplete="off"></select></label>
+<label>Frame <output id="frameValue"></output><input id="frame" type="range" min="0" value="0" name="cv-studio-frame" autocomplete="off"></label>
+<label>Batch frames<input id="frames" placeholder="All, or 0:50:2" name="cv-studio-frames" autocomplete="off"></label><small>Start : stop : step, excluding stop. Indices start at 0.</small>
+<label>Z plane or projection<select id="z" name="cv-studio-z" autocomplete="off"></select></label><small class="guidance">A single plane keeps depth separate. A maximum projection can join objects at different depths.</small>
 <hr><h2>Mask layers</h2><div id="layers"></div><button id="addLayer">+ Add layer</button>
-<label>Layer name<input id="name"></label><label>Source channel<select id="channel"></select></label><small class="guidance">Choose the signal that defines this mask. Each layer can use its own channel and recipe.</small>
-<label>Normalisation scope<select id="scope"><option value="frame">Each frame</option><option value="series">Selected series</option></select></label>
+<button id="selectAvailableCandidates">Select all available</button>
+<small>Append available methods and models for the current source channel and preprocessing. Remove unwanted candidates with ×.</small>
+<p id="candidateSummary" role="status" aria-live="polite"></p>
+<label>Layer name<input id="name" name="cv-studio-name" autocomplete="off"></label><label>Source channel<select id="channel" name="cv-studio-channel" autocomplete="off"></select></label><small class="guidance">Choose the signal that defines this mask. Each layer can use its own channel and recipe.</small>
+<label>Normalisation scope<select id="scope" name="cv-studio-scope" autocomplete="off"><option value="frame">Each frame</option><option value="series">Selected series</option></select></label>
 <small class="guidance">Each frame gets its own limits. For a time series, use one normalisation step and Selected series to keep the same scale across frames.</small>
 <details><summary>Installed models</summary><div id="backends"></div></details></aside>
 <article class="preview">
@@ -66,7 +72,7 @@
 <details><summary>Which small regions should I keep?</summary>
 <p>Inspect the movie before changing Minimum area. A small green region may be a fragment of a larger target. Decide whether to include fragments and apply the same rule to every frame.</p></details></div>
 <div class="row"><button id="preview">Preview images</button><button id="predict" class="primary">Test segmentation</button>
-<label class="inline"><input id="contours" type="checkbox" checked> Contours</label><label class="inline"><input id="fill" type="checkbox"> Fill</label><label class="inline"><input type="checkbox" id="live"> Live preview</label></div>
+<label class="inline"><input id="contours" type="checkbox" checked name="cv-studio-contours" autocomplete="off"> Contours</label><label class="inline"><input id="fill" type="checkbox" name="cv-studio-fill" autocomplete="off"> Fill</label><label class="inline"><input type="checkbox" id="live" name="cv-studio-live" autocomplete="off"> Live preview</label></div>
 <div class="images" id="images"></div>
 <div class="row previewTools"><label class="inline">Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label><small>Drag to pan both views. Each view has its own display range.</small></div>
 <small class="guidance">Live preview tests parameter changes after a short pause. Use manual previews for slower models.</small><div id="stats"></div><div id="histograms" class="pair"></div>
@@ -76,13 +82,13 @@
 <div id="quickSteps" class="buttons"><button id="even">Even illumination</button><button id="adaptive">Local contrast</button><button id="smooth">Denoise</button><button id="resetSteps">Reset</button></div>
 <small id="stepAdvice">Add a recipe above or choose individual operations below.</small>
 <div id="steps"></div>
-<label class="findOperation">Find a filter<input type="search" id="findOp" placeholder="Name, category or task"></label>
-<div class="row"><select id="operation" aria-label="Operation"></select><button id="add">+ Add</button></div>
+<label class="findOperation">Find a filter<input type="search" id="findOp" placeholder="Name, category or task" name="cv-studio-findOp" autocomplete="off"></label>
+<div class="row"><select id="operation" aria-label="Operation" name="cv-studio-operation" autocomplete="off"></select><button id="add">+ Add</button></div>
 <small class="guidance" id="operationInfo"></small>
-<hr><h2>3 · Segmentation</h2><label>Method<select id="method"></select></label>
+<hr><h2>3 · Segmentation</h2><label>Method<select id="method" name="cv-studio-method" autocomplete="off"></select></label>
 <button id="compareThresholds" hidden>Compare thresholds</button>
 <div id="params"></div>
-<div id="maskInput" hidden><label>Label TIFF<select id="maskFile"></select></label><label>Label channel<select id="maskChannel"></select></label>
+<div id="maskInput" hidden><label>Label TIFF<select id="maskFile" name="cv-studio-maskFile" autocomplete="off"></select></label><label>Label channel<select id="maskChannel" name="cv-studio-maskChannel" autocomplete="off"></select></label>
 <small>Pair one movie with matching integer labels. Background is 0. Check the overlay for alignment before saving.</small></div>
 <small id="advice"></small><details><summary>Model and image guidance</summary><p>Choose StarDist fluorescence for stained nuclei. Watershed separates bright regions using local peaks. For Cellpose, enter a supported model name or a trusted local weights path. Pretrained models may download on first use. Disable model normalisation to preserve a calibrated input scale.</p></details></aside>
 </div></section>
@@ -92,29 +98,138 @@
 <article id="oldProjects" hidden></article>
 <article id="runs" class="scroll"></article><article id="quality" hidden></article>
 </section>
+<section id="analysis" hidden>
+<div class="heading"><div><h1 id="analysisHeading">Tracking</h1><p id="analysisStatus">Choose a saved mask project.</p></div>
+<label class="inline">Field<select id="analysisProject" aria-label="Analysis field" name="cv-studio-analysisProject" autocomplete="off"></select></label>
+<button id="analysisReload">Reload saved revision</button><button id="analysisMasks">Review masks</button></div>
+<div class="analysisLayout">
+<aside class="analysisSettings">
+<label>Reviewer<input id="analysisReviewer" autocomplete="name" placeholder="Name for the correction history" name="cv-studio-analysisReviewer"></label>
+<details open><summary>Populations and workflow</summary>
+<label>Workflow<select id="analysisRoute" name="cv-studio-analysisRoute" autocomplete="off"><option value="review_first">1 · Review masks first</option><option value="combine">2 · Combine masks with Ultrack</option></select></label>
+<div id="analysisPopulations"></div>
+<label>Analysis<select id="analysisMode" name="cv-studio-analysisMode" autocomplete="off"><option value="contacts">Contacts only</option><option value="outcomes">Contacts and outcomes</option></select></label>
+<button id="analysisConfigure">Save population settings</button></details>
+<div id="trackingSettings">
+<button class="primary" id="analysisApproveMasks">Approve masks</button>
+<label>Tracker<select id="analysisTracker" name="cv-studio-analysisTracker" autocomplete="off"></select></label>
+<label>Maximum displacement (px)<input type="number" id="analysisDistance" min="0.01" step="1" value="30" name="cv-studio-analysisDistance" autocomplete="off"></label>
+<small>Larger values allow longer jumps and may join unrelated cells.</small>
+<label>Missing frames allowed<input type="number" id="analysisMemory" min="0" step="1" value="0" name="cv-studio-analysisMemory" autocomplete="off"></label>
+<button id="analysisTrack" class="primary">Approve and track</button>
+<button id="analysisApproveTracks">Approve tracks</button>
+</div>
+<div id="contactSettings" hidden>
+<label>Contact evidence<select id="contactMethod" name="cv-studio-contactMethod" autocomplete="off"><option value="distance">Mask distance</option><option value="pairwise">Pairwise fluorescence adaptation</option><option value="combined">Distance and pairwise fluorescence</option><option value="timing">TIMING pooled well signal</option></select></label>
+<label>Distance threshold <span id="distanceUnits">(px)</span><input id="contactDistance" type="number" min="0" value="1" step="0.1" name="cv-studio-contactDistance" autocomplete="off"></label>
+<label>Candidate radius<input id="contactRadius" type="number" min="0.1" value="8" step="0.1" name="cv-studio-contactRadius" autocomplete="off"></label>
+<label>Fluorescence threshold<input id="contactFluorescence" type="number" min="0" max="1" value="0.35" step="0.01" name="cv-studio-contactFluorescence" autocomplete="off"></label>
+<label>Weighting length<input id="contactWeight" type="number" min="0.01" value="1.6" step="0.1" name="cv-studio-contactWeight" autocomplete="off"></label>
+<label>Minimum observed frames<input id="contactPersistence" type="number" min="1" value="3" name="cv-studio-contactPersistence" autocomplete="off"></label>
+<small>Three frames is an assay choice. Short proposals remain available for review.</small>
+<label>Missing observations<select id="contactGap" name="cv-studio-contactGap" autocomplete="off"><option value="split">Split episodes at gaps</option><option value="bridge_missing">Bridge limited gaps and flag uncertainty</option></select></label>
+<label>Maximum gap<input id="contactMaxGap" type="number" min="0" value="0" name="cv-studio-contactMaxGap" autocomplete="off"></label>
+<label>Follow-up frames<input id="contactFollowup" type="number" min="1" value="3" name="cv-studio-contactFollowup" autocomplete="off"></label>
+<label>Follow-up seconds (optional)<input id="contactFollowupSeconds" type="number" min="0" step="any" name="cv-studio-contactFollowupSeconds" autocomplete="off"></label>
+<label>TIMING threshold<input id="timingThreshold" type="number" min="0" step="0.01" value="0.35" name="cv-studio-timingThreshold" autocomplete="off"></label>
+<label class="inline"><input id="timingWell" type="checkbox" name="cv-studio-timingWell" autocomplete="off">This field contains exactly one cropped nanowell</label>
+<small>TIMING pools the well signal. It cannot identify a single contributor when several A cells are present.</small>
+<label>Reporter proposal threshold (raw units, optional)<input id="reporterThreshold" type="number" step="any" name="cv-studio-reporterThreshold" autocomplete="off"></label>
+<button class="primary" id="analysisDetect">Detect contacts</button>
+<label>Assay preset<input id="assayName" value="assay-01" name="cv-studio-assayName" autocomplete="off"></label><div class="row"><button id="assaySave">Save preset</button><select id="assayPresets" aria-label="Assay preset" name="cv-studio-assayPresets" autocomplete="off"></select><button id="assayLoad">Load</button></div>
+</div>
+<details><summary>Revision history</summary><select id="analysisHistory" aria-label="Previous revision" name="cv-studio-analysisHistory" autocomplete="off"></select><button id="analysisRestore">Restore as a new revision</button></details>
+</aside>
+<article class="analysisImage">
+<div class="row"><label class="inline">Channel<select id="analysisChannel" name="cv-studio-analysisChannel" autocomplete="off"></select></label><label class="inline">Masks<input id="analysisOpacity" type="range" min="0" max="1" value="0.5" step="0.05" name="cv-studio-analysisOpacity" autocomplete="off"></label></div>
+<div class="row"><label class="inline">Low<input id="analysisLow" type="number" step="any" name="cv-studio-analysisLow" autocomplete="off"></label><label class="inline">High<input id="analysisHigh" type="number" step="any" name="cv-studio-analysisHigh" autocomplete="off"></label><button id="analysisRange">Fit display</button></div>
+<canvas id="analysisCanvas" tabindex="0" aria-label="Cell trajectories and pair-specific contacts. Click a cell to select its identity."></canvas>
+<div class="row"><button id="analysisPrevious" aria-label="Previous frame">←</button><button id="analysisPlay">Play</button><input id="analysisFrame" type="range" min="0" value="0" aria-label="Analysis frame" name="cv-studio-analysisFrame" autocomplete="off"><button id="analysisNext" aria-label="Next frame">→</button><output id="analysisFrameLabel"></output></div>
+<div class="row"><label class="inline">Zoom<input id="analysisZoom" type="range" min="1" max="8" step="0.1" value="1" name="cv-studio-analysisZoom" autocomplete="off"></label><label class="inline"><input id="analysisTrails" type="checkbox" checked name="cv-studio-analysisTrails" autocomplete="off">Trails and IDs</label><button id="analysisResetView">Reset view</button></div>
+<p id="analysisCaution">Apparent 2D contacts. Image contrast changes display only.</p>
+<div id="analysisTimeline" class="scroll" aria-label="Track and contact timeline"></div>
+<div id="analysisTrace"></div>
+<div id="contactPlots" class="pair" hidden><div id="contactMeasurements"></div><div id="reporterTrace"></div></div>
+</article>
+<aside class="analysisReview">
+<label>Selected cell<select id="analysisCell" name="cv-studio-analysisCell" autocomplete="off"></select></label><div id="analysisCellDetails"></div>
+<div id="trackReview">
+<label>Track correction<select id="trackAction" name="cv-studio-trackAction" autocomplete="off"><option value="split">Split trajectory here</option><option value="join">Reconnect fragments</option><option value="swap">Swap identities from this frame</option><option value="break">Break link here</option><option value="link">Correct association</option><option value="division">Mark division</option><option value="reject">Reject suggestion</option></select></label>
+<details><summary>Endpoint suggestions</summary>
+<button id="findJoins">Find Bayesian joins</button><select id="joinSuggestions" aria-label="Suggested joins" name="cv-studio-joinSuggestions" autocomplete="off"></select><div id="joinPreview" class="pair"></div>
+<div class="row"><button id="acceptJoin">Accept join</button><button id="rejectJoin">Reject suggestion</button></div></details>
+<details><summary>Selected boundaries and rerun comparison</summary>
+<button id="selectedMaskEditor">Review selected boundaries</button>
+<label>Alternative candidate<select id="alternativeCandidate" name="cv-studio-alternativeCandidate" autocomplete="off"></select></label>
+<label>Alternative detection label<input id="alternativeLabel" type="number" min="1" value="1" name="cv-studio-alternativeLabel" autocomplete="off"></label>
+<button id="useAlternative">Use alternative contour here</button>
+<label>Corrected-mask tracker<select id="selectedTracker" name="cv-studio-selectedTracker" autocomplete="off"></select></label><button id="compareSelected">Rerun corrected masks for comparison</button>
+<pre id="selectedComparison"></pre><button id="adoptSelected">Adopt compared result</button>
+<small>Corrected pixels, deleted regions and accepted identities are protected. Conflicts require review.</small>
+</details>
+<label>Other track ID (two daughters for division)<input id="trackOther" type="text" placeholder="e.g. 4, 5" name="cv-studio-trackOther" autocomplete="off"></label>
+<label>Correction frame<input id="trackFrame" type="number" min="0" step="1" value="0" name="cv-studio-trackFrame" autocomplete="off"></label>
+<label>Correction notes<textarea id="analysisNotes" rows="3" name="cv-studio-analysisNotes" autocomplete="off"></textarea></label>
+<button id="analysisEditTrack" class="primary">Save track correction</button>
+<small>Click a cell or choose its ID. Arrow keys change frames. Space pauses playback. Saved corrections can be restored from history.</small>
+<details open><summary>Quality flags</summary><div id="analysisFlags"></div></details>
+</div>
+<div id="contactReview" hidden>
+<label>Contact episode<select id="analysisEpisode" name="cv-studio-analysisEpisode" autocomplete="off"></select></label><div id="contactEvidence"></div>
+<label>Population A cell<select id="contactA" name="cv-studio-contactA" autocomplete="off"></select></label><label>Population B cell<select id="contactB" name="cv-studio-contactB" autocomplete="off"></select></label>
+<div class="pair"><label>First frame<input id="contactStart" type="number" min="0" value="0" name="cv-studio-contactStart" autocomplete="off"></label><label>Last frame<input id="contactEnd" type="number" min="0" value="0" name="cv-studio-contactEnd" autocomplete="off"></label></div>
+<label>Review state<select id="contactDecision" name="cv-studio-contactDecision" autocomplete="off"><option value="confirmed">Confirm</option><option value="rejected">Reject</option><option value="uncertain">Uncertain</option></select></label>
+<label>Review notes<textarea id="contactNotes" rows="3" name="cv-studio-contactNotes" autocomplete="off"></textarea></label>
+<div class="row"><button id="contactSave" class="primary">Save review</button><button id="contactAdd">Add missed episode</button></div>
+<button id="contactCellReviewed">Complete selected cell review</button>
+<div id="outcomeReview" hidden><hr>
+<label>Reporter-supported proposal<select id="deathProposal" name="cv-studio-deathProposal" autocomplete="off"></select></label><button id="inspectDeathProposal">Inspect proposal</button>
+<small>A reporter change proposes a frame to inspect. It does not establish target death.</small>
+<label>Observed death frame<input id="deathFrame" type="number" min="0" name="cv-studio-deathFrame" autocomplete="off"></label>
+<label>Death evidence<textarea id="deathEvidence" rows="2" placeholder="Describe the observed evidence" name="cv-studio-deathEvidence" autocomplete="off"></textarea></label>
+<label>Evidence source<select id="deathBasis" name="cv-studio-deathBasis" autocomplete="off"><option value="manual">Manual observation</option><option value="reporter-supported">Reporter-supported observation</option></select></label>
+<label>Observation state<select id="deathDecision" name="cv-studio-deathDecision" autocomplete="off"><option value="observed">Observed</option><option value="uncertain">Uncertain</option><option value="rejected">Rejected</option></select></label>
+<label>Confidence<select id="deathConfidence" name="cv-studio-deathConfidence" autocomplete="off"><option value="unspecified">Unspecified</option><option value="high">High</option><option value="moderate">Moderate</option><option value="low">Low</option></select></label>
+<button id="deathSave">Record target death</button>
+<label>Outcome<select id="contactOutcome" name="cv-studio-contactOutcome" autocomplete="off"><option value="unreviewed">Unreviewed</option><option value="unresolved">Unresolved</option><option value="non-lethal">Non-lethal</option><option value="lethal">Lethal</option></select></label>
+<label>Linked death<select id="outcomeDeath" name="cv-studio-outcomeDeath" autocomplete="off"></select></label>
+<label>Follow-up last frame<input id="outcomeFollowup" type="number" min="0" name="cv-studio-outcomeFollowup" autocomplete="off"></label>
+<label class="inline"><input id="outcomeObserved" type="checkbox" name="cv-studio-outcomeObserved" autocomplete="off">Survival observed throughout follow-up</label>
+<button id="outcomeSave">Save outcome decision</button>
+<details><summary>Death attribution</summary><p>A death is counted once. Shared or ambiguous involvement does not give each cell a kill.</p>
+<label>Attribution<select id="deathAttribution" name="cv-studio-deathAttribution" autocomplete="off"><option value="unresolved">Unresolved</option><option value="shared">Shared involvement</option><option value="individual">Individual attribution</option></select></label>
+<label>Contributing A cell IDs<input id="deathContributors" placeholder="A:7, A:9" name="cv-studio-deathContributors" autocomplete="off"></label>
+<button id="attributionSave">Save attribution with evidence</button></details></div>
+</div>
+<details open><summary>Export</summary><label>Result stage<select id="analysisExportStage" name="cv-studio-analysisExportStage" autocomplete="off"><option value="tracking">Approved trajectories</option><option value="interactions" selected>Reviewed interactions</option></select></label><label>New folder name<input id="analysisExportName" value="reviewed-results-01" name="cv-studio-analysisExportName" autocomplete="off"></label><label class="inline"><input id="analysisReviewedOnly" type="checkbox" checked name="cv-studio-analysisReviewedOnly" autocomplete="off">Reviewed records only</label><button id="analysisExport">Export reviewed results</button><p id="analysisExportPath"></p></details>
+</aside>
+</div>
+<details id="executionPanel"><summary>Execution profiles and jobs</summary><div id="executionContent"></div></details>
+</section>
+
 <section id="train" hidden>
 <div class="heading"><div><h1>Fine-tune Cellpose</h1><p>Keep all frames from a field together. Hold back independent test groups for the final comparison.</p></div><button id="toCompare">Compare models →</button></div>
 <div class="layout train">
-<aside><h2>1 · Curate examples</h2><p id="approved"></p><label>Dataset name<input id="datasetName" value="annotations-01"></label>
-<label>Mask layer<select id="layerIndex"></select></label>
-<small class="guidance">Keep related images in one split. Choose file for separate movies, or donor for independent biological samples.</small><label>Group by<input id="groupBy" autocomplete="off" list="groups" value="donor"></label><datalist id="groups"></datalist>
-<label>Split seed<input type="number" id="seed" autocomplete="off" value="42" min="0"></label><small class="guidance">The same seed repeats the group assignment for the same data. Model training can still vary.</small>
+<aside><h2>1 · Curate examples</h2><p id="approved"></p><label>Dataset name<input id="datasetName" value="annotations-01" name="cv-studio-datasetName" autocomplete="off"></label>
+<label>Mask layer<select id="layerIndex" name="cv-studio-layerIndex" autocomplete="off"></select></label>
+<small class="guidance">Keep related images in one split. Choose file for separate movies, or donor for independent biological samples.</small><label>Group by<input id="groupBy" autocomplete="off" list="groups" value="donor" name="cv-studio-groupBy"></label><datalist id="groups"></datalist>
+<label>Split seed<input type="number" id="seed" autocomplete="off" value="42" min="0" name="cv-studio-seed"></label><small class="guidance">The same seed repeats the group assignment for the same data. Model training can still vary.</small>
 <details><summary>Manual assignments</summary><div id="assignments"></div></details>
 <button id="curate" class="primary">Create dataset</button><p>Use at least two groups for training and validation, and three or more for an independent test.</p></aside>
-<article><h2>Training history</h2><div class="row"><select id="past" aria-label="Completed model"></select><button id="showHistory">Show history</button></div>
+<article><h2>Training history</h2><div class="row"><select id="past" aria-label="Completed model" name="cv-studio-past" autocomplete="off"></select><button id="showHistory">Show history</button></div>
 <div id="loss"></div><div id="rate"></div><p id="saved"></p><div id="counts"></div>
 <details><summary>Dataset membership</summary><div id="members" class="scroll"></div></details></article>
-<aside><h2>2 · Train</h2><label>Dataset<select id="dataset"></select></label>
-<label>New model name<input id="modelName" value="tuned-01"></label><div id="trainParams"></div>
+<aside><h2>2 · Train</h2><label>Dataset<select id="dataset" name="cv-studio-dataset" autocomplete="off"></select></label>
+<label>New model name<input id="modelName" value="tuned-01" name="cv-studio-modelName" autocomplete="off"></label><div id="trainParams"></div>
 <button class="primary" id="trainButton">Start training</button>
 <p id="trainingAdvice"></p><button id="trainApply">Apply completed model to remaining fields</button></aside></div>
 </section>
 <section id="evaluate" hidden><div class="heading"><div><h1>Compare models</h1><p>Both models use the same held-out images. Keep the test set independent of model selection.</p></div><button class="primary" id="evaluateButton">Evaluate test split</button></div>
-<div class="split reversed"><aside><label>Dataset<select id="evalData"></select></label><label>Tuned model<select id="evalModel"></select></label>
-<small class="guidance">Compare on the same held-out frames. Choose the starting weights as your reference.</small><label>Reference model<input id="base" value="cpsam"></label><label>Device<select id="device"><option>auto</option><option>cpu</option><option>cuda</option><option>mps</option></select></label>
-<label>New report name<input id="reportName" value="comparison-01"></label>
-<hr><label>Saved comparison<select id="reports"></select></label><button id="showReport">Open report</button>
-<label>Test image<select id="example"></select></label><label class="inline"><input type="checkbox" id="errors"> Show errors</label>
+<div class="split reversed"><aside><label>Dataset<select id="evalData" name="cv-studio-evalData" autocomplete="off"></select></label><label>Tuned model<select id="evalModel" name="cv-studio-evalModel" autocomplete="off"></select></label>
+<small class="guidance">Compare on the same held-out frames. Choose the starting weights as your reference.</small><label>Reference model<input id="base" value="cpsam" name="cv-studio-base" autocomplete="off"></label><label>Device<select id="device" name="cv-studio-device" autocomplete="off"><option>auto</option><option>cpu</option><option>cuda</option><option>mps</option></select></label>
+<label>New report name<input id="reportName" value="comparison-01" name="cv-studio-reportName" autocomplete="off"></label>
+<hr><label>Saved comparison<select id="reports" name="cv-studio-reports" autocomplete="off"></select></label><button id="showReport">Open report</button>
+<label>Test image<select id="example" name="cv-studio-example" autocomplete="off"></select></label><label class="inline"><input type="checkbox" id="errors" name="cv-studio-errors" autocomplete="off"> Show errors</label>
 <label>Zoom<input type="range" min="1" max="6" step=".1" value="1" class="zoom"></label>
 <div id="legend"></div><button id="adopt">Use tuned model on selection</button>
 <button id="remaining" class="primary">Apply to remaining fields →</button><small>Review the restored settings before running. Each run creates a new mask project.</small></aside>
@@ -130,9 +245,9 @@
 <p id="setup"></p><button class="primary">Done</button></form></dialog>
 <dialog id="config"><form method="dialog"><h2>Import settings</h2>
 <p>Assign folder levels from outermost to innermost. Rescan to discover new data.</p>
-<label>Group names, separated by commas<input id="levels" placeholder="donor, condition"></label>
-<label>Override TIFF axes only when needed<input id="axes" placeholder="e.g. TYX"></label>
-<label class="inline"><input id="sequence" type="checkbox"> Group numbered TIFF sequences</label>
+<label>Group names, separated by commas<input id="levels" placeholder="donor, condition" name="cv-studio-levels" autocomplete="off"></label>
+<label>Override TIFF axes only when needed<input id="axes" placeholder="e.g. TYX" name="cv-studio-axes" autocomplete="off"></label>
+<label class="inline"><input id="sequence" type="checkbox" name="cv-studio-sequence" autocomplete="off"> Group numbered TIFF sequences</label>
 <div class="row"><button>Cancel</button><button class="primary" id="rescan">Rescan</button></div></form></dialog>
-<dialog id="saveDialog"><form method="dialog"><label>New preset name<input id="recipeName" required></label><div class="row"><button formnovalidate>Cancel</button><button class="primary" value="save">Save</button></div></form></dialog>
+<dialog id="saveDialog"><form method="dialog"><label>New preset name<input id="recipeName" required name="cv-studio-recipeName" autocomplete="off"></label><div class="row"><button formnovalidate>Cancel</button><button class="primary" value="save">Save</button></div></form></dialog>
 </body></html>

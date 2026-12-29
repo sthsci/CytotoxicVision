@@ -163,6 +163,7 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
         selected = [times[i] for i in indices] if times and len(times) == count else []
         provenance = dict(source_id=r["id"], source_path=r["path"], series=r.get("series"),
                           groups=r["groups"], source_frames=indices, z=z, processed=steps,
+                          spacing_um=r.get("metadata", {}).get("spacing_um"),
                           model=", ".join(s[2] for s in specs), versions=versions,
                           layers=layers, fitted_steps=[p.steps for _, p, _, _ in specs],
                           created_utc=now(), source_sha256=experiment.checksum(r["id"]))
@@ -201,10 +202,12 @@ def run_batch(experiment, records, layers, *, frames=None, z=0, progress=lambda 
                             processed[j, mapping[k]] = image
                         stats.append(dict(frame=t, layer=names[k], **quality(labels)))
                 progress(dict(stage="Saving", completed=len(indices), total=len(indices)))
+                spacing = r.get("metadata", {}).get("spacing_um") or {}
+                pixel_yx = [spacing.get(axis) for axis in ("Y", "X")]
                 create_project(run, raw, masks, axes="TCYX", mask_axes="TCYX", processed=processed,
                                mask_names=names, channel_names=channel_names, image_channels=mapping,
-                               pixel_size_um=r.get("pixel_size_um"), provenance=provenance,
-                               timestamps_s=selected if selected and None not in selected else None)
+                               pixel_size_um=r.get("pixel_size_um"), pixel_size_yx_um=pixel_yx if all(pixel_yx) else None, provenance=provenance,
+                               timestamps_s=selected if selected else None)
                 atomic_json(run / "quality.json", stats)
                 paths.append(run)
             finally:

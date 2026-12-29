@@ -14,6 +14,7 @@ import numpy as np
 import tifffile
 
 from .common import atomic_json, read_json, sha256, digest
+from .analysis import AnalysisStore
 from .experiment import open_experiment
 from .project import Dataset
 from .preprocessing import OPERATIONS, OPERATION_GROUPS
@@ -93,7 +94,8 @@ class _Studio:
         self.training = _child(self.workspace, "training")
         self.recipes = _child(self.workspace, "recipes")
         self.editors = {}
-        self.verified = set()
+        self.analyses = {}
+        self.verified = {}
         self.job = {}
         self.cancel = threading.Event()
         self.lock = threading.Lock()
@@ -116,10 +118,18 @@ class _Studio:
                                  models=models, reports=reports))
         return dict(nk_demo=self.nk_demo, root=str(self.exp.root), **self.exp.import_settings, workspace=str(self.workspace), records=self.exp.records,
                     operations=OPERATIONS, operation_groups=OPERATION_GROUPS,
-                    methods=SEGMENTERS, backends=backend_info(), verified=sorted(self.verified),
+                    methods=SEGMENTERS, backends=backend_info(), verified=list(self.verified.values()),
                     runs=sorted(runs, key=lambda r: r["created"], reverse=True), datasets=datasets,
                     projects=[p.name for p in _entries(self.standalone, "project.json")],
                     recipes=[p.stem for p in self.recipes.glob("*.json")])
+
+    def analysis(self, name, folder="segmentations"):
+        if folder not in ("segmentations", "projects"):
+            raise ValueError("Choose a project in this workspace")
+        key = (folder, name)
+        if key not in self.analyses:
+            self.analyses[key] = AnalysisStore(_child(_child(self.workspace, folder), name))
+        return self.analyses[key]
 
     def record(self, key):
         for r in self.exp.records:
@@ -138,6 +148,15 @@ class _Studio:
             if "train_loss" in event:
                 self.job["history"] = [*self.job["history"], event]
 
+        if action in ("analysis_track", "analysis_detect", "analysis_selected_prepare"):
+            store = self.analysis(data["name"], data.get("folder", "segmentations"))
+            arguments = {k: v for k, v in data.items() if k not in ("name", "folder")}
+            if action == "analysis_track":
+                return store.run_tracking(**arguments, progress=progress)
+            if action == "analysis_selected_prepare":
+                return store.prepare_selected_tracking(**arguments, progress=progress)
+            progress(dict(stage="Detecting contacts", completed=0, total=1))
+            return store.detect_contacts(**arguments)
         if action == "nk":
             if not self.nk_demo:
                 raise ValueError("Open the NK cell demo first.")
@@ -149,17 +168,32 @@ class _Studio:
             method = data["method"]
             if method not in SEGMENTERS:
                 raise ValueError("Choose a built-in segmentation method")
-            y, x = np.ogrid[:128, :128]
-            image = np.exp(-((y - 64)**2 + (x - 64)**2) / 250).astype("float32")
-            labels = segment(image, method=method)
-            if labels.shape != image.shape:
-                raise ValueError("Model returned the wrong image dimensions")
-            self.verified.add(method)
-            return method
+            from .segmentation import check_model
+            result = check_model(method, model=data.get("model"), device=data.get("device", "auto"))
+            self.verified[result["signature"]] = result
+            return result
+        if action == "workflow_operate":
+            from .workflow_runs import operate
+            return operate(self.exp, data["name"], data["operation"])
+        if action == "workflow_approve":
+            from .workflow_runs import approve_and_continue
+            return approve_and_continue(self.exp, **data)
+        if action == "workflow_prepare":
+            from .workflow_runs import prepare
+            arguments = {k: v for k, v in data.items() if k not in ("ids", "layers", "populations")}
+            return prepare(self.exp, [self.record(k) for k in data["ids"]], data["layers"], data["populations"], **arguments)
+        if action == "candidate_prepare":
+            from .candidate_workflow import prepare
+            return prepare(self.exp, [self.record(k) for k in data["ids"]], data["layers"],
+                           frames=data.get("frames"), z=data["z"], profile=data.get("profile"), progress=progress)
         if action in ("preview", "run", "thresholds"):
             params = dict(z=data["z"], frames=data.get("frames"), progress=progress)
             if action == "run":
-                paths = run_batch(self.exp, [self.record(k) for k in data["ids"]], data["layers"], **params)
+                from .candidate_workflow import run as run_candidates, run_prepared
+                if data.get("prepared"):
+                    paths = run_prepared(self.exp, data["prepared"], progress=progress)
+                else:
+                    paths = run_candidates(self.exp, [self.record(k) for k in data["ids"]], data["layers"], profile=data.get("profile"), **params)
                 return [p.name for p in paths]
             layer = data["layer"]
             a, b, masks = preview(self.exp, self.record(data["id"]), layer, frame=data["frame"],
@@ -224,12 +258,81 @@ class _Studio:
                 return {}
             if self.job.get("busy"):
                 raise ValueError("Wait for the current job to finish")
-            if action in ("run", "preview", "thresholds", "curate", "train", "evaluate", "check_model", "adopt", "nk"):
+            if action in ("run", "preview", "thresholds", "curate", "train", "evaluate", "check_model", "adopt", "nk", "analysis_track", "analysis_detect", "analysis_selected_prepare", "candidate_prepare", "workflow_prepare", "workflow_approve") or (action == "workflow_operate" and data.get("operation") != "status"):
                 self.cancel.clear()
                 self.job = dict(busy=True, history=[], action=action)
                 self.worker = threading.Thread(target=self._worker, args=(action, data), daemon=False)
                 self.worker.start()
                 return {}
+            if action.startswith("workflow_"):
+                from . import workflow_runs
+                if action == "workflow_describe":
+                    return workflow_runs.describe([self.record(k) for k in data["ids"]], data["layers"], data["populations"],
+                                                  route=data.get("route", "review_first"), stop_after=data.get("stop_after", "interactions"))
+                if action == "workflow_plans":
+                    return workflow_runs.plans(self.exp)
+                if action == "workflow_approve":
+                    return workflow_runs.approve_and_continue(self.exp, **data)
+                if action == "workflow_operate":
+                    return workflow_runs.operate(self.exp, data["name"], data["operation"])
+                raise ValueError("Unknown workflow request")
+            if action == "execution_profiles":
+                from .scheduler import save_profile, validate_profile
+                if data.get("save"):
+                    save_profile(self.workspace, data["name"], data["profile"])
+                root = _child(self.workspace, "execution-profiles")
+                import sys
+                return dict(python=sys.executable, profiles={p.stem: validate_profile(read_json(p)) for p in root.glob("*.json") if not p.is_symlink()})
+            if action == "candidate_jobs":
+                from .candidate_workflow import plans
+                return plans(self.exp)
+            if action == "candidate_job":
+                from .candidate_workflow import operate
+                return operate(self.exp, data["name"], data["operation"])
+            if action.startswith("analysis_"):
+                store = self.analysis(data["name"], data.get("folder", "segmentations"))
+                arguments = {k: v for k, v in data.items() if k not in ("name", "folder")}
+                if action == "analysis_selected_editor":
+                    result = store.create_selected_review(**arguments)
+                    project = Path(result["directory"])
+                    key = digest([store.dataset.identity, project.name])[:20]
+                    if key not in self.editors:
+                        self.editors[key] = ReviewRuns(ReviewStore(Dataset(project), project / "review"))
+                    return dict(result, url=f"/editor/{key}/")
+                if action == "analysis_suggestions":
+                    from .tracking import endpoint_suggestions
+                    state = store.state()
+                    tracked = state["tracks"].get(arguments.pop("population"))
+                    if not tracked or tracked.get("stale"):
+                        raise ValueError("Use current reviewed masks before requesting endpoint suggestions")
+                    return endpoint_suggestions(tracked["nodes"], masks=store._load(tracked["masks"]), **arguments)
+                if action == "analysis_jobs":
+                    from .analysis_jobs import jobs
+                    return jobs(store)
+                if action == "analysis_prepare_job":
+                    from .analysis_jobs import prepare
+                    return prepare(store, **arguments)
+                if action == "analysis_job":
+                    from .analysis_jobs import operate
+                    return operate(store, **arguments)
+                if action == "analysis_state":
+                    from .tracking import backend_info
+                    import sys
+                    return dict(store.state(), history=store.history(), backends=backend_info(), worker_python=sys.executable)
+                methods = {"analysis_configure": "configure", "analysis_approve_masks": "approve_masks",
+                           "analysis_edit": "edit_track", "analysis_approve_tracks": "approve_tracks",
+                           "analysis_review": "review_contact", "analysis_restore": "restore",
+                           "analysis_frame": "frame", "analysis_trace": "trace", "analysis_preset": "save_preset",
+                           "analysis_alternative": "replace_selected_contour", "analysis_selected_adopt": "adopt_selected_tracking"}
+                if action in methods:
+                    if action == "analysis_preset":
+                        arguments["name"] = arguments.pop("preset")
+                    return getattr(store, methods[action])(**arguments)
+                if action == "analysis_export":
+                    destination = _child(_child(self.workspace, "exports"), arguments.pop("destination"))
+                    destination.parent.mkdir(exist_ok=True)
+                    return store.export(destination, **arguments)
+                raise ValueError("Unknown analysis request")
             if action == "catalogue":
                 return self.catalogue()
             if action == "duplicates":
@@ -297,6 +400,8 @@ class _Studio:
         self.cancel.set()
         if hasattr(self, "worker"):
             self.worker.join()
+        for store in self.analyses.values():
+            store.close()
         for editor in self.editors.values():
             for dataset in editor.datasets.values():
                 dataset.close()
@@ -328,7 +433,9 @@ class StudioSession:
                     return
                 assets = {"/": ("studio.html", "text/html; charset=utf-8"), "/studio.css": ("studio.css", "text/css"),
                           "/operationHelp.js": ("operationHelp.js", "text/javascript"),
-                          "/studio.js": ("studio.js", "text/javascript"), "/icon.png": ("../icon.png", "image/png")}
+                          "/studio.js": ("studio.js", "text/javascript"),
+                          "/workflow.js": ("workflow.js", "text/javascript"),
+                          "/analysis.js": ("analysis.js", "text/javascript"), "/analysis.css": ("analysis.css", "text/css"), "/icon.png": ("../icon.png", "image/png")}
                 if self.path not in assets:
                     return super().get()
                 name, mime = assets[self.path]
