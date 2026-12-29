@@ -104,6 +104,36 @@ class AnalysisStore:
             db.row_factory = sqlite3.Row
             return [dict(row) for row in db.execute("SELECT id,parent,created,reviewer,operation,notes FROM revisions ORDER BY id DESC")]
 
+    def _trajectory_history(self, revision, source_frames):
+        events = []
+        query = """SELECT r.id,r.parent,r.created,r.reviewer,r.operation,r.notes,r.source,
+                          json_extract(p.payload,'$.tracks'),json_extract(r.payload,'$.tracks')
+                   FROM revisions r LEFT JOIN revisions p ON p.id=r.parent
+                   WHERE r.id<=? AND (r.operation IN ('track','approve_masks','adopt_selected_tracking')
+                     OR r.operation LIKE 'track:%' OR r.operation LIKE 'restore:%'
+                     OR r.operation LIKE 'adopt_job:%') ORDER BY r.id"""
+        with closing(sqlite3.connect(self.database)) as db:
+            for row in db.execute(query, (revision,)):
+                before, after = (json.loads(value) if value else {} for value in row[7:])
+                indexed = [{(key, node["frame"], node["label"]):
+                            {k: v for k, v in node.items() if k not in ("population", "frame", "label", "source_frame")}
+                            for key, track in tracks.items() for node in track["nodes"]}
+                           for tracks in (before, after)]
+                changes = [dict(population=key, local_frame=frame, source_frame=source_frames[frame],
+                                label=label, old=indexed[0].get((key, frame, label)),
+                                new=indexed[1].get((key, frame, label)))
+                           for key, frame, label in sorted(indexed[0].keys() | indexed[1].keys())
+                           if indexed[0].get((key, frame, label)) != indexed[1].get((key, frame, label))]
+                mask_hashes = [{key: track["masks"]["sha256"] for key, track in tracks.items()}
+                               for tracks in (before, after)]
+                if changes or mask_hashes[0] != mask_hashes[1]:
+                    events.append(dict(revision=row[0], parent_revision=row[1], created_utc=row[2],
+                                       reviewer=row[3], operation=row[4], notes=row[5], source_identity=row[6],
+                                       mask_hashes_before=mask_hashes[0], mask_hashes_after=mask_hashes[1],
+                                       changes=changes))
+        return dict(schema_version=1, exported_analysis_revision=revision,
+                    source_frames=source_frames, events=events)
+
     def _commit(self, state, base_revision, reviewer, operation, notes="", expected=None):
         if type(base_revision) is not int or base_revision < 0:
             raise ValueError("Supply the current analysis revision")
@@ -490,6 +520,8 @@ class AnalysisStore:
                 for name, array in (("masks_corrected.tif", masks), ("track_labels.tif", labels)):
                     tifffile.imwrite(bundle / name, array, photometric="minisblack", ome=True, metadata=metadata)
                 atomic_json(bundle / "analysis_history.json", [r for r in self.history() if r["id"] <= state["revision"]])
+                atomic_json(bundle / "trajectory_correction_history.json",
+                            self._trajectory_history(state["revision"], state["source_frames"]))
                 rows = list(db.execute("SELECT id,video,frame,channel,original_hash,details FROM revisions ORDER BY id"))
                 atomic_json(bundle / "mask_correction_history.json", self.masks.audit_payload(rows))
                 if selected is not None:

@@ -177,3 +177,47 @@ def test_export_refuses_newer_identity_revision_even_with_same_masks(tmp_path, m
         assert not (tmp_path / 'old-tracks').exists()
     finally:
         store.close()
+
+
+def test_exported_trajectory_changes_replay_split_join_and_restore(tmp_path):
+    store, _ = prepared(tmp_path)
+    try:
+        original = store.state()
+        track = original['tracks']['A']['nodes'][0]['track']
+        split = store.edit_track(population='A', action='split', track=track, frame=3,
+                                 base_revision=4, reviewer='First reviewer', notes='Inspect crossing')
+        fragment = next(n['track'] for n in split['tracks']['A']['nodes'] if n['frame'] == 3)
+        joined = store.edit_track(population='A', action='join', track=track, frame=3, other=fragment,
+                                  base_revision=5, reviewer='Second reviewer', notes='Continuous identity')
+        store.restore(4, base_revision=joined['revision'], reviewer='Third reviewer', notes='Return to baseline')
+        current = store.approve_tracks(base_revision=7, reviewer='Third reviewer')
+        folder = Path(store.export(tmp_path/'trajectory-audit', stage='tracking')['directory'])
+        audit = json.loads((folder/'trajectory_correction_history.json').read_text())
+        assert audit['source_frames'] == list(range(10, 18))
+        assert audit['exported_analysis_revision'] == current['revision']
+        assert [e['operation'] for e in audit['events']] == ['track', 'track:split', 'track:join', 'restore:4']
+        split_event = audit['events'][1]
+        assert split_event['reviewer'] == 'First reviewer'
+        assert split_event['notes'] == 'Inspect crossing'
+        assert split_event['source_identity'] == store.dataset.identity
+        assert split_event['changes'][0]['source_frame'] == 13
+        assert split_event['changes'][0]['local_frame'] == 3
+        assert split_event['changes'][0]['old']['track'] == track
+        assert split_event['changes'][0]['new']['track'] == fragment
+        replayed = {}
+        for event in audit['events']:
+            for change in event['changes']:
+                key = (change['population'], change['local_frame'], change['label'])
+                assert replayed.get(key) == change['old']
+                if change['new'] is None:
+                    replayed.pop(key)
+                else:
+                    replayed[key] = change['new']
+        expected = {(key, node['frame'], node['label']):
+                    {k: v for k, v in node.items() if k not in ('population', 'frame', 'label', 'source_frame')}
+                    for key, tracked in current['tracks'].items() for node in tracked['nodes']}
+        assert replayed == expected
+        manifest = json.loads((folder/'analysis_manifest.json').read_text())
+        assert manifest['files']['trajectory_correction_history.json'] == sha256(folder/'trajectory_correction_history.json')
+    finally:
+        store.close()
