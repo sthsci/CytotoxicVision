@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.sthsci</groupId>
+  <artifactId>cytotoxicvision-trackmate-worker</artifactId>
+  <version>3.0.0</version>
+  <repositories>
+    <repository>
+      <id>scijava.public</id>
+      <url>https://maven.scijava.org/content/groups/public</url>
+      <releases><checksumPolicy>fail</checksumPolicy></releases>
+    </repository>
+  </repositories>
+  <dependencies>
+    <dependency>
+      <groupId>sc.fiji</groupId>
+      <artifactId>TrackMate</artifactId>
+      <version>7.14.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.groovy</groupId>
+      <artifactId>groovy</artifactId>
+      <version>4.0.23</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.groovy</groupId>
+      <artifactId>groovy-json</artifactId>
+      <version>4.0.23</version>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,13 +1,20 @@
 Run the complete application locally
 ====================================
 
-CytotoxicVision 2.1.1 packages the experiment catalogue, preprocessing,
-prediction, mask editor, training and evaluation in one Docker image. The
-Mac app displays the workspace in its own WebKit window. Starting Compose
-from a terminal gives you a private link for a local browser. Processing
-runs on the local CPU.
-No Python installation is needed on the host. The first build needs internet
-access and several gigabytes of free disk space. Each pretrained model can
+The application image packages the experiment catalogue, preprocessing,
+segmentation, mask review, tracking, interaction review, training and export.
+The Mac app displays the workspace in its own WebKit window. Starting Compose
+from a terminal gives you a private link for a local browser. The default
+image uses CPU inference. Execution profiles can send selected tasks to an
+authorised worker after the transfer list has been reviewed.
+No Python installation is needed on the host for the default application.
+The first build needs internet access and several gigabytes of free disk space.
+The ARM64 build compiles the pinned Higra dependency because its upstream
+release does not publish a Linux ARM64 wheel. The btrack native library is
+compiled from its pinned 0.7.0 source with Eigen 3.3.9; the published ARM wheel
+does not contain that library. Scientific source code is unchanged. The build
+omits the upstream Makefile's x86-specific ``-m64`` flag, and preserves the
+btrack and Eigen licences in the image. Each pretrained model can
 also download weights the first time it runs.
 
 Download and extract the
@@ -103,14 +110,22 @@ experimental image. **Verified** means this prediction completed in the
 current session. Inspect an actual frame in **Process & segment** before
 running the whole experiment.
 
-The Docker build includes Cellpose 4.3, StarDist 0.9.2, scikit-image 0.26,
-PyTorch, TensorFlow and readers for TIFF, ND2 and CZI. The original
+The Dockerfile pins Cellpose 4.3, StarDist 0.9.2, scikit-image 0.26,
+PyTorch, TensorFlow and readers for TIFF, ND2 and CZI. Tracking uses btrack
+0.7.0, Trackpy 0.7, Ultrack 0.7.1 and the actual Fiji TrackMate 7.14.0 Java
+classes. The headless TrackMate classpath comes from official Maven artefacts;
+its source dependency list and hashes are stored in the image. Pandas 2.3.3
+is pinned for compatibility with the validated Ultrack adapter. The original
 Cellpose-SAM weights are named ``cpsam``. Select ``cpsam_v2`` in the model
-field to test the second checkpoint. Keep the original model as the
-reference if your question is how fine-tuning changes its performance.
+field to test the second checkpoint. ``cpdino`` and ``cpdino-vitb`` select
+the two DINO models. Their pinned DINOv3 implementation is packaged separately
+from its model weights and retains its own licence. Test each requested
+checkpoint and device explicitly. Verification of one checkpoint does not
+verify another. Keep the original model as the reference if your question is
+how fine-tuning changes its performance.
 
 The launcher and terminal use a Docker volume named
-``cytotoxicvision-models``. To prepare both SAM checkpoints and both
+``cytotoxicvision-models``. To prepare all four Cellpose checkpoints and both
 fluorescence StarDist models before going offline, run the following
 command after building the image.
 
@@ -123,12 +138,100 @@ removing the model volume when shutting down. Fine-tuned weights, loss
 curves, comparison reports and manual corrections are stored in the
 analysis workspace. Back it up separately. Use only trusted checkpoints.
 
-For acceleration, use a native Python installation compatible with the
-computer's hardware. The Docker build uses CPU inference and training on
-both Intel/AMD and ARM machines. Training can require several gigabytes
+For native Apple acceleration, use a Python environment with supported MPS
+models. Docker Desktop does not expose Apple MPS to Linux containers. The
+default Docker build uses CPU inference and training. A separate CUDA worker
+build is provided for Linux hosts with a supported NVIDIA driver and the
+NVIDIA Container Toolkit; it requires validation on that destination. Training can require several gigabytes
 of memory for the model, optimiser and training examples. Start with a
 small dataset, one image per batch and a checkpoint interval at least
 as long as the run.
 
 See :doc:`demo` for the complete exercise and :doc:`learning` for a
 donor-level split, loss interpretation and model comparison.
+
+Headless worker images
+----------------------
+
+The application and worker use the same scientific functions. Build the
+application first, then the CPU worker from that exact local image:
+
+.. code-block:: console
+
+   docker compose build studio
+   docker compose -f compose.yaml -f compose.workers.yaml --profile workers build worker-cpu
+   docker compose -f compose.yaml -f compose.workers.yaml --profile workers run --rm worker-cpu /workspace/tasks/example
+
+Use the actual prepared task path in place of ``/workspace/tasks/example``.
+The task directory must contain its checked ``task.json`` and selected inputs.
+Set ``CV_UID`` and ``CV_GID`` to your host user and group IDs on Linux, for example
+``export CV_UID=$(id -u) CV_GID=$(id -g)``. Workers default to UID and GID 1000
+and do not run as root. ``CV_MODELS_VOLUME`` selects a separate cache volume
+when testing; its default is ``cytotoxicvision-models``.
+The workspace remains writable, while the container filesystem is read-only.
+The worker has no published port and no Docker socket. The image includes the
+same backend versions as Studio, so stages can be moved without changing their
+numerical implementation. See :doc:`execution` for task and profile settings.
+
+The local image tags are ``cytotoxicvision:3.0.0`` and
+``cytotoxicvision-worker:3.0.0-cpu``. Use an immutable tested release tag or
+image digest for a reproducible analysis. These local build commands do not
+publish an image to a registry.
+
+On a compatible NVIDIA host, build and run ``worker-cuda`` with the ``cuda``
+Compose profile. This target installs the CUDA 12.8 PyTorch 2.10.0 wheels.
+The variant is configured separately from the default CPU worker. Do not use
+it on a Mac or infer CUDA availability from a successful CPU image build.
+
+.. code-block:: console
+
+   docker compose -f compose.yaml -f compose.workers.yaml --profile cuda build worker-cuda
+   docker compose -f compose.yaml -f compose.workers.yaml --profile cuda run --rm worker-cuda /workspace/tasks/example
+
+For a cluster that uses Apptainer, create a SIF from the tested worker image on
+an authorised build host. The following example uses the local Docker daemon;
+the worker itself never receives access to its socket:
+
+.. code-block:: console
+
+   apptainer build cytotoxicvision-worker.sif docker-daemon://cytotoxicvision-worker:3.0.0-cpu
+
+Record the image hash alongside the analysis. Select the SIF in a PBS or Slurm
+execution profile and run a short smoke job before a full analysis. The cluster
+must permit the selected runtime, filesystem mounts and resource request.
+
+SSH from a container
+--------------------
+
+Native Python Studio uses the host's existing SSH configuration and agent.
+To use an agent from Docker, add the optional ``compose.ssh.yaml`` file. Set
+``SSH_AUTH_SOCK`` to the host agent socket, ``CV_SSH_CONFIG`` to an explicitly
+selected host-alias configuration, and ``CV_SSH_KNOWN_HOSTS`` to the verified
+known-hosts file. The configuration must identify the same trusted destination
+as the saved execution profile.
+
+.. code-block:: console
+
+   docker compose -f compose.yaml -f compose.ssh.yaml up --build
+
+This mounts the selected configuration read-only and forwards the agent socket.
+It does not copy a private key into the container, workspace or image. Host-key
+verification remains enabled. A missing socket, configuration or host key
+stops the request. Docker Desktop may require its documented SSH-agent socket
+path instead of the shell's socket path; check that path on the chosen host.
+
+Build and validation checks
+----------------------------
+
+The image build performs offline synthetic checks of import, thresholding,
+StarDist construction, all four real trackers and the Ultrack candidate route.
+It also reopens a completed headless task and verifies its output checksums.
+These checks do not download research data or pretrained model weights.
+The Docker workflow runs on Linux x86-64 and ARM64 runners when triggered,
+then exercises review persistence across a container restart. Consult the
+release validation record for workflow runs that actually passed.
+
+Pretrained-model inference, CUDA, live SSH, PBS, Slurm and Apptainer need their
+own checks. Successful script generation is not a live scheduler validation.
+The scientific limits and required independent annotations are documented in
+:doc:`checks`.

@@ -1,7 +1,7 @@
 name: Documentation
 on:
   push:
-    branches: [main, 'release/**', 'test/2.1-studio']
+    branches: [main, 'release/**', development/3.0]
   pull_request:
   workflow_dispatch:
 permissions:

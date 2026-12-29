@@ -1,4 +1,4 @@
-name: Editor checks
+name: Application checks
 on: [push, pull_request]
 jobs:
   unit:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install -e ".[processing,docs]"
+      - run: python -m pip install -e ".[processing,tracking,docs]"
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: python -m sphinx -W -b html docs/source build/site
@@ -40,15 +40,30 @@ jobs:
       - run: python tests/run_browser_checks.py
         env:
           CV_BROWSER_CHANNEL: chromium
-      - name: Exercise Studio and the release branch's live movie download
-        run: python tests/run_studio_checks.py ${{ github.ref == 'refs/heads/test/2.1-studio' && '--nk-demo' || '' }}
+      - name: Exercise acquisition, segmentation and mask review
+        run: python tests/run_studio_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Review trajectories, contacts and outcomes
+        run: python tests/run_analysis_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Save and reopen every manual trajectory correction
+        run: python tests/run_track_edit_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Advance movies independently through review gates
+        run: python tests/run_workflow_checks.py
         env:
           CV_BROWSER_CHANNEL: chromium
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: synthetic-studio-checks
-          path: test-artifacts/studio-*
+          path: |
+            test-artifacts/studio-*
+            test-artifacts/analysis-*
+            test-artifacts/workflow-*
   desktop:
     env:
       PYTHONUTF8: '1'
@@ -95,3 +110,34 @@ jobs:
           CV_TEST_DESKTOP: '1'
           QT_QPA_PLATFORM: offscreen
           QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
+
+  ultrack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -e ".[test,tracking,ultrack]" "zarr>=3.1,<4" "mip>=2,<3" "cbcbox>=2.938,<3"
+      - name: Exercise actual Ultrack candidate selection and frozen masks
+        run: python -m pytest -q tests/test_tracking.py -k ultrack
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Combine candidates through Studio and the installed worker
+        run: CV_TEST_ULTRACK_PYTHON="$(command -v python)" python tests/run_combined_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Correct selected boundaries and preserve reviewed identities
+        run: CV_TEST_ULTRACK_PYTHON="$(command -v python)" python tests/run_selected_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joint-ultrack-browser
+          path: |
+            test-artifacts/analysis-joint-*.png
+            test-artifacts/selected-boundaries/*.png

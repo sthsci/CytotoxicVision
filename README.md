@@ -14,15 +14,19 @@
 
 https://github.com/user-attachments/assets/c959edc8-7b12-46ba-b0ba-ec46efd65d93
 
-**Four cells, one Cellpose mask.** Watch how to split the mask, compare the outlines and export the corrections. [Download the recording](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4)
+**Cellpose mask editing, recorded with version 2.1.1.** Watch how to split the mask, compare the outlines and export the corrections. [Download the recording](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4)
 
-CytotoxicVision lets you correct segmentation masks in microscopy images and movies on your computer. Run Cellpose, import predictions or start with empty masks. The editor preserves the original masks and records each correction.
+CytotoxicVision connects segmentation, trajectory correction and pair-specific contact review for two named cell populations. Start with **Contacts only**, or enable **Contacts and outcomes** to review observed deaths and their attribution separately. Original images, candidate masks and correction history are preserved.
+
+Choose **Review masks first** to correct one segmentation per population before tracking. Choose **Combine masks with Ultrack** to combine aligned segmentation candidates, then review the selected boundaries and trajectories. Both routes use the same interaction review and exports. Measurements describe apparent 2D contact; proximity or a reporter change alone does not establish a killing event.
+
+The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelines.rst), [interaction methods](docs/source/interactions.rst) and [migration guide](docs/migration-3.0.md). The release badges and recording above identify the published 2.1.1 release until the 3.0 release is independently verified.
 
 [Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/)
 
 ## Quick start
 
-To open the NK cell demo, run these commands in a fresh Python 3.11 environment.
+For the published 2.1.1 mask-editing tutorial, run these commands in a fresh Python 3.11 environment.
 
 ```bash
 python -m pip install "cytotoxicvision[desktop,cellpose]==2.1.1" "cellpose==4.0.9"
@@ -33,6 +37,23 @@ Select **Download movies**. The first Cellpose run downloads the model weights a
 
 [Mac launcher and Docker](https://sthsci.github.io/CytotoxicVision/docker.html) · [Installation help](https://github.com/sthsci/CytotoxicVision/blob/main/docs/desktop.md) · [Report a problem](https://github.com/sthsci/CytotoxicVision/issues)
 
+## Develop or run the 3.0 workflow
+
+From a checkout containing the 3.0 changes, use a separate Python environment:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[desktop,processing,tracking]"
+cytotoxicvision studio images --workspace analysis
+```
+
+Open **Segmentation**, prepare one or more named mask layers per population, then open **Tracking**. Save the population mapping and workflow choice. Review and approve masks for the first route, or select candidates for the Ultrack route. Correct and approve trajectories before opening **Interactions**. Confirm or reject contact proposals, complete cell reviews, and export a new results folder. A reviewed cell with no contacts is retained explicitly; an unreviewed cell is never counted as a zero-contact observation.
+
+Ultrack, neural segmentation and headless Fiji use optional workers. See [installation](docs/source/docker.rst) for supported combinations. Local execution keeps analysis on your machine. SSH, PBS and Slurm profiles can run selected stages on a trusted destination after you inspect the transfer list. See [execution and recovery](docs/source/execution.rst). Model weights may be downloaded separately on first use.
+
+[Software checks and limits](docs/source/checks.rst) · [Python APIs](docs/source/analysis_api.rst) · [3.0 release notes draft](docs/release-notes-3.0.0.md)
+
 ## Follow the recording
 
 1. Click **Process** beside `CHP134.ome.tif`. Choose **Cellpose-SAM** with the `cpsam` model. The recording uses a CPU.
@@ -41,7 +62,7 @@ Select **Download movies**. The first Cellpose run downloads the model weights a
 4. Zoom in on the cluster at the top right. Hold **Alt** or **Option** to hide the masks. Select the shared mask. Use **Split** to separate the upper pair from the lower pair, then split each pair.
 5. Toggle **Show starting masks** to compare the outlines. Enter your name and click **Save changes** before choosing **Export corrected masks**.
 
-The export includes `masks_corrected.tif`, a review history and a manifest. Each frame has its own mask IDs. The same ID in two frames can refer to different cells.
+The export includes `masks_corrected.tif`, a review history and a manifest. Each frame has its own mask IDs. The same mask ID in two frames can refer to different cells. The 3.0 tracking stage assigns separate persistent track identities.
 
 [Full walkthrough and source movies](https://sthsci.github.io/CytotoxicVision/demo.html) · [Editing shortcuts](https://sthsci.github.io/CytotoxicVision/editor.html)
 
@@ -65,6 +86,7 @@ Omit `--masks masks.tif --mask-axes TYX` to start with empty masks. Run `cytotox
 | Task | Guide |
 | --- | --- |
 | Import multichannel TIFF, ND2 or CZI files | [Formats and axes](https://sthsci.github.io/CytotoxicVision/import.html) |
+| Review two populations, tracks and interactions | [Two complete tutorials](docs/source/pipelines.rst) |
 | Process a batch or compare segmentation methods | [Studio](https://sthsci.github.io/CytotoxicVision/studio.html) |
 | Train Cellpose on approved masks and test it on separate fields | [Training and evaluation](https://sthsci.github.io/CytotoxicVision/learning.html) |
 | Work in Python, Jupyter or napari | [Python API](https://sthsci.github.io/CytotoxicVision/api.html) · [Editor notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/mask_editor.ipynb) · [napari](https://github.com/sthsci/CytotoxicVision/blob/main/docs/napari-plugin.md) |

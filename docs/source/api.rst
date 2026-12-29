@@ -10,6 +10,7 @@ opening a graphical session.
    :maxdepth: 2
 
    acquisition_api
+   analysis_api
    processing
    workflow
    learning
@@ -55,6 +56,13 @@ Choose a starting point
        :func:`~cytotoxicvision.launch.launch`,
        :func:`~cytotoxicvision.launch.launch_desktop`,
        :func:`~cytotoxicvision.launch.open_napari`
+   * - Track cells and review interactions
+     - :class:`~cytotoxicvision.analysis.AnalysisStore`,
+       :func:`~cytotoxicvision.tracking.track`,
+       :func:`~cytotoxicvision.interactions.detect`,
+       :func:`~cytotoxicvision.interactions.review`; see :doc:`analysis_api`.
+   * - Run a prepared stage elsewhere
+     - :doc:`execution` describes the shared task, scheduler and worker APIs.
    * - Retrieve edited masks
      - :func:`~cytotoxicvision.exports.export_masks`,
        :func:`~cytotoxicvision.exports.export_training`

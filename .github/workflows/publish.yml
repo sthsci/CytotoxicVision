@@ -8,7 +8,7 @@ on:
       tag:
         description: Reviewed release tag
         required: true
-        default: v2.1.1
+        default: v3.0.0
       target:
         description: Package index
         type: choice
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.release.tag_name == 'v2.1.1' && !github.event.release.prerelease)
+    if: github.event_name == 'workflow_dispatch' || (github.event.release.tag_name == 'v3.0.0' && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,10 +39,11 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           python - <<'PY'
-          import os, subprocess, tomllib
+          import os, re, subprocess, tomllib
           from pathlib import Path
           tag = os.environ['RELEASE_TAG']
           version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
+          assert re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag), 'Only stable release tags may be published'
           assert tag == 'v' + version, 'Tag must match package version'
           commit = subprocess.check_output(['git', 'rev-parse', 'refs/tags/' + tag + '^{commit}']).strip()
           assert commit == subprocess.check_output(['git', 'rev-parse', 'HEAD']).strip()
@@ -50,6 +51,12 @@ jobs:
       - run: python -m pip install build twine
       - run: python -m build
       - run: python -m twine check dist/*
+      - name: Validate the wheel outside the source checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/release-wheel"
+          "$RUNNER_TEMP/release-wheel/bin/python" -m pip install "$(find "$PWD/dist" -name '*.whl' -print -quit)[processing]"
+          "$RUNNER_TEMP/release-wheel/bin/python" -I tests/check_distribution.py
+          "$RUNNER_TEMP/release-wheel/bin/python" -I -m cytotoxicvision.worker --help
       - uses: actions/upload-artifact@v4
         with:
           name: python-distributions

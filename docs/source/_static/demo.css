@@ -32,3 +32,5 @@
 .cv-trouble details:first-of-type { margin-top: .8rem; }
 .cv-trouble details p { margin: 0 0 1rem; }
 @media print { .cv-done, .cv-meter, #cv-range input { display: none !important; } }
+
+.recording-poster-resource{display:none}

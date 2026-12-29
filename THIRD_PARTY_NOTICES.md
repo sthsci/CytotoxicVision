@@ -41,3 +41,34 @@ No endorsement by the authors or PLOS is implied.
 
 The processing extra uses imageio-ffmpeg. Its Python wrapper and the FFmpeg
 executable it supplies retain their respective licences.
+
+## Segmentation and tracking dependencies in 3.0
+
+CytotoxicVision calls the installed implementations of Cellpose, StarDist,
+BayesianTracker, Trackpy, TrackMate and Ultrack. Their code, model weights and
+transitive dependencies retain their own licences. The Python wheel and source
+archive do not include pretrained weights or copies of these dependencies.
+Container recipes install named upstream releases; model downloads use a separate
+cache and are recorded with their checksums.
+
+Cellpose 4.3 code uses the [BSD 3-Clause licence](https://github.com/MouseLand/cellpose/blob/main/LICENSE).
+The [official Cellpose checkpoint repository](https://huggingface.co/mouseland/cellpose-sam)
+also declares BSD 3-Clause. CPDINO uses DINOv3 architecture code, which has the
+separate [DINOv3 Licence](https://github.com/facebookresearch/dinov3/blob/6876159a11b4df116f30f667f8c9888617df0751/LICENSE.md).
+The container recipes pin DINOv3 to commit
+`6876159a11b4df116f30f667f8c9888617df0751` and retain its licence notice. The
+CytotoxicVision MIT licence does not replace those terms.
+
+The optional headless TrackMate adapter invokes the upstream Java implementation;
+it does not implement a replacement tracking algorithm. TrackMate 7.14.0 and its
+source are available from [TrackMate's release repository](https://github.com/trackmate-sc/TrackMate).
+Fiji installations and Maven-resolved libraries carry their respective notices.
+See [the methods guide](docs/source/methods.rst) for scientific citations.
+
+Linux ARM64 container builds compile BayesianTracker's native library from
+[upstream commit a3bd947915efe6837936f9db6db88417f0b51b45](https://github.com/quantumjot/btrack/tree/a3bd947915efe6837936f9db6db88417f0b51b45)
+because the tested ARM64 wheel did not contain that library. The build removes
+the x86-only `-m64` flag and otherwise uses the upstream Makefile. It uses Eigen
+3.3.9, commit `0fd6b4f71dd85b2009ee4d1aeb296e2c11fc9d68`. Eigen's MPL 2.0 notice
+and the native dependency licences are retained under
+`/usr/share/licenses/btrack/native` in the image.

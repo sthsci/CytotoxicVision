@@ -49,7 +49,7 @@ Record format
      - Distinct names in zero-based channel order. Missing names receive
        numbered labels.
    * - ``timestamps_s``
-     - Non-decreasing elapsed seconds or ``None`` when unknown or incomplete.
+     - Non-decreasing elapsed seconds with ``None`` for unknown samples. Valid known samples are preserved alongside missing values. An absent or invalid timing series remains ``None``.
    * - ``pixel_size_um``
      - Positive sampling interval in micrometres for square pixels,
        otherwise ``None``.
@@ -127,6 +127,11 @@ a conflicting catalogue write raises ``cytotoxicvision.common.Conflict``.
        image = experiment.read(row["id"], frame=0, z="mean")
        _, channels, _, height, width = row["shape"]
        assert image.shape == (channels, height, width)
+
+The project carries original frame indices and the selected Z operation into
+analysis provenance. Y and X spacing are retained separately for anisotropic
+contact measurements; a missing scalar square-pixel value does not imply that
+both axis calibrations are unavailable.
 
 Plane and maximum reads retain source intensity units. A mean projection
 returns floating-point intensities. The catalogue does not perform display

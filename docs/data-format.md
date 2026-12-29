@@ -40,8 +40,10 @@ the same underlying image channel.
 
 ## Optional metadata and processed images
 
-`timestamps_s` accepts one finite, non-decreasing timestamp per frame.
-`pixel_size_um` accepts a positive scalar for square pixels. Unknown values stay
+`timestamps_s` accepts one finite, non-decreasing timestamp or `None` per frame.
+`pixel_size_um` accepts a positive scalar for square pixels.
+`pixel_size_yx_um=[Y, X]` preserves unequal axis spacing in micrometres. If both
+forms are supplied, they must agree. Unknown values stay
 unknown; the interface does not invent acquisition times. Physical metadata is
 not automatically extracted from OME-TIFF by direct editor import. Keep the source file
 and supply metadata explicitly when it is needed downstream.
@@ -89,3 +91,119 @@ ND2 and other vendor formats are not direct imports in this step. Read a selecte
 2D/time-series array with an appropriate format library, or export TIFF first.
 The prototype importer remains available separately; the editor does not depend
 on the research project's paths, jobs, environments or result folders.
+
+
+## Analysis sidecar, schema 1
+
+The 3.0 analysis workflow leaves the editor project schema unchanged. It adds:
+
+```text
+my-project/
+  analysis/
+    revisions.sqlite3       # immutable analysis states with optimistic revision checks
+    <immutable arrays>      # hashed frozen masks and selected tracking results
+    selected-<id>/          # optional derived editor project for selected boundaries
+      project.json
+      images.npy
+      masks.npy
+      review/corrections.sqlite3
+    jobs/                   # prepared stage specifications, receipts and returned outputs
+```
+
+A state contains `schema_version`, `revision`, `route`, `mode`, `populations`,
+`approved_masks`, `tracks`, `contacts`, `assay_presets` and `execution_profiles`.
+The route is `review_first` or `combine`; the mode is `contacts` or `outcomes`.
+Each population has a stable A/B key, display name, primary layer, candidate layer
+indices, optional raw signal channels and a division setting. Candidate layers
+must remain separate between populations.
+
+Analysis revisions record parent revision, UTC save time, reviewer, operation,
+notes, source identity and a JSON payload. An update supplies its base revision;
+a mismatched current revision raises a conflict. Source mask signatures and
+population settings are dependencies of frozen masks and tracks. Geometry,
+identity or signal changes invalidate dependent analyses. Restoring an earlier
+state appends a revision and retains the intervening history.
+
+A detection is identified by population, local frame and segmentation label.
+Its track ID identifies a trajectory within that population. `parent` refers to
+a track in the same population. Centroids `x` and `y` use image pixel coordinates;
+`time_s` and `source_frame` retain acquisition coordinates where known. A missing
+detection is not represented by an invented mask. Track-label TIFFs replace the
+local label with the persistent track ID for each observed mask.
+
+Interaction snapshots store input hashes, detector settings, all eligible
+framewise pair measurements, contact episodes, target signals, death proposals,
+reviewed death records, cell review states and decision history. Missing JSON
+values are `null`. Contact decisions, outcome decisions and attribution are
+separate fields; a unique target death is not duplicated for every preceding
+contact. All formulas and CSV columns are documented in the
+[interaction reference](source/interactions.rst).
+
+The optional selected-mask descriptor records the derived project checksum,
+source tracks, saved mask revision signature, protected identities and a pending
+comparison. A saved selected-mask change invalidates earlier tracks until the
+corrected geometry has been rerun, compared and adopted. Existing candidate
+projects are never edited by this operation. Back up the parent and derived
+project together.
+
+Prepared jobs contain validated JSON specifications and ordinary numerical arrays
+loaded without pickle. Completion manifests enumerate returned file hashes. A
+result must match its source revision and masks before adoption. Credential
+material is not stored in a task. See the [execution specification](source/execution.rst)
+for task layouts, scheduler receipts and recovery states.
+
+## Reproducible analysis exports
+
+A complete Studio export writes a new directory atomically. It includes
+`masks_corrected.tif`, `track_labels.tif`, `tracks.csv`, `lineage.json`, analysis
+and mask histories, and `analysis_manifest.json`. An interaction export adds
+`contacts.csv`, `measurements.csv`, `signals.csv`, `cell_history.csv`,
+`correction_history.json` and `manifest.json`; outcome mode also writes
+`outcomes.csv` and `deaths.csv`. The selected-boundary workflow includes
+`selected_mask_correction_history.json`.
+
+`analysis_history.json` lists revision headers. `trajectory_correction_history.json`
+adds a compact trajectory audit: each event has the analysis and parent revision,
+reviewer, UTC time, operation, notes, source identity and before/after mask hashes.
+Changed detections are keyed by population, local frame and frame-local label;
+`source_frame` preserves the acquisition index. Each change contains the old and
+new node values, including track identity and parent. A null old value denotes
+an added detection; a null new value denotes removal. Initial tracking provides
+the baseline additions. Splits, joins, replacements and restores can therefore
+be replayed without exporting every unrelated interaction revision. A change
+record is an audit observation, not an approval of that identity.
+
+TIFF axes are TCYX with the two populations as channels. Known Y/X calibration
+is preserved; complete known timestamps are written as OME plane times. Partial
+timing remains in JSON and table fields rather than being invented for TIFF
+planes. Original frame indices, selected Z, channel mappings, package/model
+provenance and source revision signatures are recorded in the manifest.
+
+CSV empty fields mean missing values. Lists and objects use JSON within quoted
+fields. Spreadsheet formula prefixes in user-authored text are escaped.
+`tracks.csv.frame` is the acquisition index and `local_frame` the stored index;
+interaction tables use separate local and source frame columns. Do not assume
+that the same column name means acquisition coordinates in every table.
+
+Reviewed-only filtering selects current confirmed contacts and completed cell
+histories. Supporting tracks and measurements remain available. Diagnostic
+exports retain rejected, uncertain and unreviewed proposals. A reviewed cell with
+no observed contacts can have an explicit zero; an unreviewed count stays missing.
+Existing export destinations are refused. Later corrections do not alter a
+previously exported snapshot.
+
+
+## Complete-workflow plans
+
+The experiment workspace stores `workflow-runs/<id>/plan.json` separately from
+individual projects. It freezes route, mode, stopping stage, population-to-layer
+mapping, reviewer, stage destination profiles and stage options. Each field
+records its source ID, resulting project, job IDs, revision, review boundary,
+state and error. Candidate and analysis jobs retain their own task manifests.
+
+`status` is read-only. `advance` reconciles persisted state and schedules ready
+work per field; reopening the UI can resume this process. Review approval is an
+explicit mutation against the reviewed revision. A completed computational plan
+may still require mask, trajectory or interaction review. Cancellation retains
+completed results, and retry does not automatically duplicate an ambiguous
+remote submission.

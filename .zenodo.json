@@ -1,7 +1,7 @@
 {
-  "title": "CytotoxicVision: microscopy experiments and segmentation",
+  "title": "CytotoxicVision: segmentation, tracking and contact analysis",
   "upload_type": "software",
-  "description": "CytotoxicVision organises local microscopy acquisitions, preprocesses image channels and segments individual cells. Users can review masks, fine-tune Cellpose on approved examples and compare predictions on held-out fields through a graphical interface or Python.",
+  "description": "CytotoxicVision organises microscopy acquisitions and provides two reviewable workflows: correct segmentation masks before tracking, or combine candidate segmentations with Ultrack and then review the selected masks and trajectories. Contact episodes retain simultaneous partners, uncertainty and review history. Optional outcome review separates observed target death from individual or collaborative attribution. Work can run locally or through explicitly configured SSH, PBS and Slurm workers. Synthetic tests verify software behaviour; biological accuracy requires independent assay validation.",
   "creators": [
     {
       "name": "Sung, Elephes"
@@ -22,7 +22,11 @@
     "segmentation",
     "annotation",
     "mask editing",
-    "time-lapse"
+    "time-lapse",
+    "cell tracking",
+    "cell-cell contact",
+    "manual review",
+    "ultrack"
   ],
   "related_identifiers": [
     {
@@ -31,5 +35,5 @@
       "scheme": "url"
     }
   ],
-  "version": "2.1.1"
+  "version": "3.0.0"
 }
