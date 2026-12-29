@@ -29,10 +29,10 @@ def test_cellpose_model_selection(monkeypatch, tmp_path, version, names):
                                              device=kwargs['device']))
     monkeypatch.setitem(sys.modules, 'torch', torch)
     monkeypatch.setitem(sys.modules, 'cellpose', SimpleNamespace(models=models))
-    assert seg.load_cellpose().pretrained_model.endswith('/cpsam')
+    assert seg.load_cellpose().pretrained_model == str(tmp_path / 'cpsam')
     assert seg.SEGMENTERS['cellpose']['model'] == 'cpsam'
     for model in names:
-        assert seg.load_cellpose(model).pretrained_model.endswith('/' + model)
+        assert seg.load_cellpose(model).pretrained_model == str(tmp_path / model)
     if 'cpsam_v2' not in names:
         with pytest.raises(ValueError, match='checkpoint'):
             seg.load_cellpose('cpsam_v2')
