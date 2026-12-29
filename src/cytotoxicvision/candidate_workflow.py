@@ -250,7 +250,7 @@ def operate(experiment, name, action):
         return getattr(scheduler,action)(receipt)
     if action=='retry':
         result=scheduler.retry(receipt)
-        plan['receipt']=str(Path(result['job_directory']).relative_to(root))
+        plan['receipt']=Path(result['job_directory']).relative_to(root).as_posix()
         atomic_json(root/'plan.json',plan)
         return result
     if action=='collect':

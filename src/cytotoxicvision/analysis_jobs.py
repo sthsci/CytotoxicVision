@@ -186,7 +186,7 @@ def operate(store, job, action, *, reviewer=None):
         return getattr(scheduler, action)(receipt)
     if action == 'retry':
         result = scheduler.retry(receipt)
-        record['receipt'] = str(Path(result['job_directory']).relative_to(root))
+        record['receipt'] = Path(result['job_directory']).relative_to(root).as_posix()
         atomic_json(root / 'analysis-job.json', record)
         return result
     if action not in ('collect', 'adopt'):

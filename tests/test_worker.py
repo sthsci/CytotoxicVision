@@ -10,6 +10,77 @@ from cytotoxicvision.scheduler import prepare_task
 from cytotoxicvision.worker import completion, main, put_file, run, safe_path, task_spec
 
 
+def cellpose_fixture(monkeypatch, *, dino=True):
+    import sys
+    from types import SimpleNamespace
+    from cytotoxicvision import segmentation, worker
+    monkeypatch.setitem(sys.modules,'torch',SimpleNamespace(cuda=SimpleNamespace(is_available=lambda:False),
+        backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda:False))))
+    def forbidden(*a,**k):
+        pytest.fail('Preflight must not load or download model weights')
+    monkeypatch.setitem(sys.modules,'cellpose',SimpleNamespace(models=SimpleNamespace(MODEL_NAMES=['cpsam','cpdino','cpdino-vitb'],CellposeModel=forbidden)))
+    monkeypatch.setattr(segmentation,'backend_info',lambda:{'cellpose':{'available':True,'extra':'cellpose',
+        'model_status':{'cpdino':{'available':dino,'missing':[] if dino else ['DINOv3 inference package']}}}})
+    return worker
+
+
+def test_dino_preflight_requires_declared_and_importable_dependency(tmp_path,monkeypatch):
+    worker=cellpose_fixture(monkeypatch,dino=False)
+    source=tmp_path/'source.npy';np.save(source,np.zeros((1,16,16),np.float32))
+    directory=tmp_path/'dino'
+    prepare_task(directory,'segmentation',{'images':source},options={'method':'cellpose','params':{'model':'cpdino','device':'cpu'}})
+    with pytest.raises(ImportError,match='DINOv3'):
+        worker.preflight(directory)
+    worker=cellpose_fixture(monkeypatch,dino=True)
+    def missing(name):
+        assert name=='dinov3.hub.backbones'
+        raise ImportError('missing transitive dependency')
+    monkeypatch.setattr(worker,'import_module',missing)
+    with pytest.raises(ImportError,match='dependencies'):
+        worker.preflight(directory)
+
+
+def test_cluster_device_probe_defers_hardware_only_and_never_claims_inference(monkeypatch):
+    worker=cellpose_fixture(monkeypatch)
+    options={'method':'cellpose','params':{'model':'cpsam','device':'cuda'}}
+    with pytest.raises(ValueError,match='unavailable'):
+        worker.check_backend('segmentation',options)
+    result=worker.check_backend('segmentation',options,defer_device_check=True)
+    assert not result['device_checked'] and not result['weights_checked'] and not result['inference_checked']
+    assert result['weight_source']=='official_cache_or_download'
+
+
+def test_process_liveness_and_windows_detachment_never_use_signal_zero(monkeypatch):
+    import os
+    from cytotoxicvision import worker
+    assert worker._process_alive(os.getpid()) is True
+    monkeypatch.setattr(worker.sys,'platform','win32')
+    monkeypatch.setattr(worker,'_windows_process_alive',lambda pid:True)
+    monkeypatch.setattr(worker.os,'kill',lambda *a:pytest.fail('Windows must not call os.kill(pid,0)'))
+    assert worker._process_alive(42) is True
+    monkeypatch.setattr(worker.subprocess,'DETACHED_PROCESS',8,raising=False)
+    monkeypatch.setattr(worker.subprocess,'CREATE_NEW_PROCESS_GROUP',512,raising=False)
+    assert worker._detach_options()=={'creationflags':520}
+
+
+def test_capabilities_protocol_and_model_cache_reject_symlink_escape(tmp_path,monkeypatch,capsys):
+    import sys
+    from cytotoxicvision import worker
+    monkeypatch.setattr(sys,'stdin',io.StringIO(json.dumps({'schema_version':1,'workdir':str(tmp_path),
+        'requirements':[{'stage':'segmentation','options':{'method':'manual'}},{'stage':'interactions'}]})))
+    assert main(['--capabilities'])==0
+    result=json.loads(capsys.readouterr().out)
+    assert len(result['checks'])==2 and result['free_bytes']>0
+    cache=tmp_path/'model cache'
+    assert worker.prepare_cache(cache)['writable']
+    assert (cache/'cellpose').is_dir() and (cache/'keras').is_dir()
+    (tmp_path/'link').symlink_to(cache,target_is_directory=True)
+    with pytest.raises(ValueError,match='symbolic'):
+        worker.prepare_cache(tmp_path/'link'/'escape')
+    with pytest.raises(ValueError,match='stage capability'):
+        worker.capabilities({'schema_version':1,'requirements':['not an object']})
+
+
 def task_at(tmp_path, name="task", **kwargs):
     source = tmp_path / (name + "-source.npy")
     images = np.zeros((3, 16, 20), dtype=np.uint16)

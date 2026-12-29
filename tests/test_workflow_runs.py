@@ -195,6 +195,7 @@ def test_newer_analysis_revision_blocks_automatic_adoption(tmp_path,monkeypatch)
 def test_joint_population_releases_before_other_population_candidates(tmp_path,monkeypatch):
     exp=experiment(tmp_path)
     layers,populations=settings(2)
+    monkeypatch.setattr(scheduler,'check_profile',lambda *a,**k:{'checks':[]})
     p=workflow.prepare(exp,exp.records,layers,populations,route='combine',reviewer='Operator')
     _,candidates=candidate_workflow._plan(exp,p['candidate_job'])
     for task in candidates['fields'][0]['tasks'][:2]:
@@ -206,7 +207,8 @@ def test_joint_population_releases_before_other_population_candidates(tmp_path,m
             launches.append(command)
             return subprocess.CompletedProcess(command,0,json.dumps({'state':'submitted'}),'')
         if '--preflight' in command:
-            return subprocess.CompletedProcess(command,0,'{}','')
+            from cytotoxicvision import __version__
+            return subprocess.CompletedProcess(command,0,json.dumps({'schema_version':1,'application_version':__version__}),'')
         return original(profile,command,**kwargs)
     monkeypatch.setattr(scheduler,'_run',deferred)
     result=workflow.advance(exp,p['name'])
@@ -243,3 +245,39 @@ def test_real_joint_population_workers_with_selected_interpreter(tmp_path):
         state=store.state()
         assert set(state['tracks'])=={'A','B'}
         assert all(t['status']=='unreviewed' and t['method']=='ultrack' for t in state['tracks'].values())
+
+
+def test_missing_later_worker_blocks_preparation_before_segmentation(tmp_path,monkeypatch):
+    exp=experiment(tmp_path)
+    layers,populations=settings()
+    calls=[]
+    def check(profile,requirements,**kwargs):
+        calls.append(requirements[0]['stage'])
+        if requirements[0]['stage']=='tracking':
+            raise RuntimeError('Ultrack worker is unavailable')
+        return {'checks':[]}
+    def forbidden(*args,**kwargs):
+        pytest.fail('Unavailable later backend must prevent candidate preparation and submission')
+    monkeypatch.setattr(scheduler,'check_profile',check)
+    monkeypatch.setattr(candidate_workflow,'prepare',forbidden)
+    monkeypatch.setattr(scheduler,'submit',forbidden)
+    with pytest.raises(RuntimeError,match='Ultrack'):
+        workflow.prepare(exp,exp.records,layers,populations,reviewer='Operator')
+    assert calls==['segmentation','tracking']
+
+
+def test_later_worker_is_rechecked_before_launch_and_stop_after_limits_checks(tmp_path,monkeypatch):
+    exp,p=prepared(tmp_path)
+    def check(profile,requirements,**kwargs):
+        if requirements[0]['stage']=='interactions':
+            raise RuntimeError('Interaction worker changed after preview')
+        return {'checks':[]}
+    def forbidden(*args,**kwargs):
+        pytest.fail('Segmentation must not launch after a later worker fails readiness')
+    monkeypatch.setattr(scheduler,'check_profile',check)
+    monkeypatch.setattr(scheduler,'submit',forbidden)
+    result=workflow.advance(exp,p['name'])
+    assert result['state']=='failed' and 'Interaction worker' in result['fields'][0]['error']
+    layers,populations=settings()
+    stopped=workflow.prepare(exp,exp.records,layers,populations,reviewer='Operator',stop_after='masks')
+    assert stopped['counts']['tracking']==0

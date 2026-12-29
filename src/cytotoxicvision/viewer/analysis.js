@@ -408,13 +408,14 @@
   let preparedJob, executionTimer;
   const executionFields={kind:["Destination","select",["local","ssh","pbs","slurm"]],host:["Trusted SSH host alias","text"],
     workdir:["Remote working directory","text"],python:["Worker Python executable","text"],runtime:["Runtime","select",["python","apptainer"]],
-    image:["Apptainer image (.sif)","text"],account:["Account","text"],queue:["PBS queue","text"],partition:["Slurm partition","text"],
+    image:["Apptainer image (.sif)","text"],model_cache:["Writable model cache (Apptainer)","text"],account:["Account","text"],queue:["PBS queue","text"],partition:["Slurm partition","text"],
     cpus:["CPUs","number",1],memory_gb:["RAM (GB)","number",4],gpus:["GPUs","number",0],max_concurrent:["Maximum concurrent tasks","number",1],
     walltime_minutes:["Time limit (minutes)","number",30],scratch:["Scratch directory","text"]};
   const executionRoot=$("executionContent"),form=elt("div",null,"executionGrid");
   for(const [key,[title,type,values]] of Object.entries(executionFields)){
     const row=elt("label",title),input=elt(type==="select"?"select":"input");input.id="exec-"+key;input.name="cv-execution-"+key;input.autocomplete="off";
     if(type==="select")options(input,values);else{input.type=type;if(type==="number"){input.value=values;input.min=key==="gpus"?0:1;input.step=1;}}
+    if(key==="model_cache"){input.placeholder="/analysis/models";input.title="Dedicated writable directory on the worker host for downloaded Cellpose and StarDist weights. Required for Apptainer.";}
     row.append(input);form.append(row);
   }
   const transfer=elt("label",null,"inline"),transferInput=elt("input");transferInput.id="exec-transfer";transferInput.type="checkbox";

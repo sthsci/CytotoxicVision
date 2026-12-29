@@ -39,7 +39,7 @@ def validate_profile(profile):
         raise ValueError("Execution profile must be an object")
     allowed = {"name", "kind", "host", "workdir", "python", "runtime", "image", "cpus", "memory_gb", "gpus",
                "max_concurrent", "walltime_minutes", "account", "queue", "partition", "scratch", "transfer",
-               "scheduler_dependencies", "remote_inputs", "data_root", "worker_python"}
+               "scheduler_dependencies", "remote_inputs", "data_root", "worker_python", "model_cache"}
     if set(profile) - allowed:
         raise ValueError("Unknown execution setting; arbitrary commands and credentials are not accepted")
     result = dict(kind="local", runtime="python", cpus=1, memory_gb=4, gpus=0, max_concurrent=1,
@@ -76,7 +76,8 @@ def validate_profile(profile):
     python = result.get("python", "python3" if result.get("host") else sys.executable)
     if not isinstance(python, str) or not python or any(c in python for c in "\n\r\0$`;&|<>"):
         raise ValueError("Choose a Python executable, not a command string")
-    if not python.startswith("/") and not re.fullmatch(r"[A-Za-z0-9_.-]+", python):
+    absolute_python = PurePosixPath(python).is_absolute() if result.get('host') else Path(python).is_absolute()
+    if not absolute_python and not re.fullmatch(r"[A-Za-z0-9_.-]+", python):
         raise ValueError("Use an absolute Python path or an executable name")
     result["python"] = python
     if result["runtime"] == "apptainer":
@@ -85,6 +86,9 @@ def validate_profile(profile):
         result["image"] = _remote_path(result.get("image"), "Apptainer image path")
         if not result["image"].endswith(".sif"):
             raise ValueError("Select a locally available, versioned .sif image")
+        result['model_cache'] = _remote_path(result.get('model_cache'), 'writable model cache')
+        if any(c in result['model_cache'] for c in ',:'):
+            raise ValueError('Apptainer model cache paths cannot contain comma or colon bind separators')
         worker_python = result.get("worker_python", "python3")
         if not isinstance(worker_python, str) or not re.fullmatch(r"(?:/[A-Za-z0-9_. /-]+|[A-Za-z0-9_.-]+)", worker_python):
             raise ValueError("Choose the Python executable inside the worker image")
@@ -137,7 +141,7 @@ def prepare_task(directory, stage, inputs, *, options=None, metadata=None, depen
             shutil.copyfile(source, target)
             if sha256(target) != before or sha256(source) != before:
                 raise Conflict("An input changed while preparing the task")
-            spec["inputs"][name] = dict(path=str(target.relative_to(root)), sha256=before, size=target.stat().st_size)
+            spec["inputs"][name] = dict(path=target.relative_to(root).as_posix(), sha256=before, size=target.stat().st_size)
         atomic_json(root / "task.json", spec)
         task_spec(root)
         atomic_json(root / "state.json", dict(state="planned", task_id=spec["id"], created_utc=now()))
@@ -205,16 +209,23 @@ def _ready(tasks):
 
 
 def _command(profile, *arguments, bind=None):
-    control = arguments and arguments[0] in ("--put", "--get", "--copy", "--inspect", "--cancel", "--launch-batch")
+    control = arguments and arguments[0] in ("--put", "--get", "--copy", "--inspect", "--cancel", "--launch-batch", "--prepare-cache", "--check-directory")
     container = profile["runtime"] == "apptainer" and not control
     executable = profile.get("worker_python", "python3") if container else profile["python"]
     command = [executable, "-m", "cytotoxicvision.worker", *map(str, arguments)]
     if container:
         prefix = ["apptainer", "exec", "--cleanenv"]
-        if profile["gpus"]:
+        if profile["gpus"] and '--defer-device-check' not in arguments and arguments[0] != '--capabilities':
             prefix.append("--nv")
-        if bind:
-            prefix += ["--bind", str(bind)]
+        prefix += ['--bind', profile['model_cache'] + ':/models',
+                   '--env', 'CELLPOSE_LOCAL_MODELS_PATH=/models/cellpose', '--env', 'KERAS_HOME=/models/keras']
+        roots = list(bind) if isinstance(bind, (list, tuple)) else [bind] if bind else []
+        if profile.get('scratch'):
+            roots.append(profile['scratch'])
+        for path in dict.fromkeys(map(str, roots)):
+            if any(c in path for c in ',:\n\r\0'):
+                raise ValueError('Apptainer task directories cannot contain bind separators')
+            prefix += ["--bind", path]
         command = prefix + [profile["image"]] + command
     return command
 
@@ -237,6 +248,32 @@ def _success(result):
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or f"Worker command returned {result.returncode}")
     return result.stdout
+
+
+def _worker_response(result):
+    from . import __version__
+    report = json.loads(_success(result))
+    if not isinstance(report, dict) or report.get('schema_version') != SCHEMA or report.get('application_version') != __version__:
+        raise ValueError('The selected worker has an incompatible CytotoxicVision version or task schema; install the same release')
+    return report
+
+
+def check_profile(profile, requirements, *, workdir=None):
+    """Probe the selected runtime without sending image data or submitting allocations."""
+    profile = validate_profile(profile)
+    directory = profile.get('workdir') if profile.get('host') else str(Path(workdir or Path.cwd()).absolute())
+    filesystem = None
+    if profile['runtime'] == 'apptainer':
+        _success(_run(profile, _command(profile, '--prepare-cache', profile['model_cache'])))
+        filesystem = json.loads(_success(_run(profile, _command(profile, '--check-directory', directory))))
+    request = dict(schema_version=SCHEMA, requirements=requirements,
+                   workdir=None if filesystem else directory,
+                   defer_device_check=profile['kind'] in ('pbs', 'slurm'))
+    result = _worker_response(_run(profile, _command(profile, '--capabilities'), input=json.dumps(request, allow_nan=False)))
+    if filesystem:
+        result['free_bytes'] = filesystem['free_bytes']
+        result['model_cache'] = profile['model_cache']
+    return result
 
 
 def parse_job_id(value, kind):
@@ -293,6 +330,7 @@ def preview(task_directories, profile, *, job_directory=None):
     token = "cv" + digest(str(job))[:12]
     destination = str(PurePosixPath(profile["workdir"]) / token) if profile.get("host") else str(job)
     manifest = str(PurePosixPath(destination) / "tasks.json")
+    bind_roots = [destination] if profile.get('host') else [destination, *map(str, ready)]
     script = "#!/bin/sh\nset -eu\n" + "\n".join(f"export {key}={profile['cpus']}" for key in (
         "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS")) + "\n"
     if profile.get("scratch"):
@@ -300,9 +338,9 @@ def preview(task_directories, profile, *, job_directory=None):
     script += "cd -- " + shlex.quote(destination) + "\n"
     if profile["kind"] in ("pbs", "slurm"):
         slot = '${SLURM_ARRAY_TASK_ID:?}' if profile["kind"] == "slurm" else '${PBS_ARRAY_INDEX:-1}'
-        script += "exec " + shlex.join(_command(profile, "--array", manifest, bind=destination)) + ' --slot "' + slot + '"\n'
+        script += "exec " + shlex.join(_command(profile, "--array", manifest, bind=bind_roots)) + ' --slot "' + slot + '"\n'
     else:
-        script += "exec " + shlex.join(_command(profile, "--batch", manifest, bind=destination)) + "\n"
+        script += "exec " + shlex.join(_command(profile, "--batch", manifest, bind=bind_roots)) + "\n"
     files = []
     accelerator = bool(profile["gpus"])
     for path in ready:
@@ -351,6 +389,10 @@ def submit(job_directory, task_directories, profile):
                     raise Conflict("A selected task already has an active or uncertain submission")
             (root / "job.sh").write_text(plan["script"], encoding="utf-8")
             remote = bool(profile.get("host"))
+            if profile['runtime'] == 'apptainer':
+                _success(_run(profile, _command(profile, '--prepare-cache', profile['model_cache'])))
+            extra = ['--defer-device-check'] if profile['kind'] in ('pbs','slurm') else []
+            receipt['preflight'] = []
             task_paths = [f"tasks/{task_spec(p, verify=False)['id']}" for p in plan["tasks"]] if remote else plan["tasks"]
             atomic_json(root / "tasks.json", dict(schema_version=SCHEMA, tasks=task_paths, concurrency=plan["concurrency"]))
             if remote:
@@ -366,10 +408,10 @@ def submit(job_directory, task_directories, profile):
                 _send(profile, plan["destination"], "tasks.json", root / "tasks.json")
                 _send(profile, plan["destination"], "job.sh", root / "job.sh")
                 for task in task_paths:
-                    _success(_run(profile, _command(profile, "--preflight", str(PurePosixPath(plan["destination"]) / task), bind=plan["destination"])))
+                    receipt['preflight'].append(_worker_response(_run(profile, _command(profile, "--preflight", str(PurePosixPath(plan["destination"]) / task), *extra, bind=plan["destination"]))))
             else:
                 for task in plan["tasks"]:
-                    _success(_run(profile, _command(profile, "--preflight", task, bind=root)))
+                    receipt['preflight'].append(_worker_response(_run(profile, _command(profile, "--preflight", task, *extra, bind=[root,task]))))
                 needed = sum(item.get("bytes", 0) for item in plan["files"])
                 if shutil.disk_usage(root).free < max(1024 * 1024, needed):
                     raise OSError("Insufficient output storage for this job")

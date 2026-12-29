@@ -66,7 +66,7 @@ def _plan(experiment, name):
 def _summary(name, plan):
     return dict(name=name, state=plan['state'], counts=plan['counts'], candidate_job=plan['candidate_job'],
                 route=plan['route'], mode=plan['mode'], stop_after=plan['stop_after'], profiles=plan['profiles'],
-                fields=deepcopy(plan['fields']), segmentation=plan.get('segmentation'),
+                fields=deepcopy(plan['fields']), segmentation=plan.get('segmentation'), capabilities=plan.get('capabilities'),
                 created_utc=plan['created_utc'], updated_utc=plan['updated_utc'], cancelled=plan['cancelled'])
 
 
@@ -81,6 +81,12 @@ def plans(experiment):
         return []
     return [status(experiment, p.name) for p in sorted(parent.iterdir())
             if not p.is_symlink() and (p / 'plan.json').is_file()]
+
+
+def _requirements(layers, options):
+    return dict(segmentation=[dict(stage='segmentation', options=dict(method=p.get('method','watershed'),params=p.get('params',{}))) for p in layers],
+                tracking=[dict(stage='tracking',options=options['tracking'])],
+                interactions=[dict(stage='interactions',options=options['interactions'])])
 
 
 def prepare(experiment, records, layers, populations, *, reviewer, route='review_first', mode='contacts',
@@ -101,12 +107,16 @@ def prepare(experiment, records, layers, populations, *, reviewer, route='review
     options = dict(tracking=dict(tracking_options or {'method': 'btrack'}), interactions=dict(interaction_options or {}))
     if route == 'combine':
         options['tracking']['method'] = 'ultrack'
+    requirements = _requirements(layers, options)
+    capability_checks = {s:scheduler.check_profile(profiles[s],requirements[s],workdir=experiment.workspace)
+                         for s in STAGES if counts[s]}
     root = safe_path(experiment.workspace, 'workflow-runs/' + uuid4().hex)
     root.mkdir(parents=True)
     candidate = candidate_workflow.prepare(experiment, records, layers, frames=frames, z=z, profile=profiles['segmentation'])
     plan = dict(schema_version=1, created_utc=now(), updated_utc=now(), state='planned', counts=counts,
                 candidate_job=candidate['name'], populations=populations, route=route, mode=mode,
                 profiles=profiles, options=options, stop_after=stop_after, reviewer=reviewer.strip(), cancelled=False,
+                requirements=requirements, capabilities=capability_checks,
                 fields=[dict(id=r['id'], name=r['path'], project=None, state='planned', jobs={}) for r in records])
     atomic_json(root / 'plan.json', plan)
     return _summary(root.name, plan)
@@ -209,8 +219,22 @@ def advance(experiment, name):
         if plan['cancelled']:
             return _summary(name, plan)
         candidate_root, candidate = candidate_workflow._plan(experiment, plan['candidate_job'])
+        first_submission = not safe_path(candidate_root, candidate['receipt'] + '/receipt.json').exists()
+        if first_submission or not plan.get('capabilities'):
+            try:
+                plan.setdefault('requirements', _requirements(candidate['layers'], plan['options']))
+                plan['capabilities'] = {s:scheduler.check_profile(plan['profiles'][s],plan['requirements'][s],workdir=experiment.workspace)
+                                        for s in STAGES if plan['counts'][s]}
+                _save(root, plan)
+            except (OSError, ValueError, RuntimeError) as exc:
+                plan['state'] = 'failed'
+                for field in plan['fields']:
+                    if field['state'] != 'completed':
+                        field.update(state='failed', error='Worker capability check failed: ' + str(exc))
+                _save(root, plan)
+                return _summary(name, plan)
         try:
-            if not safe_path(candidate_root, candidate['receipt'] + '/receipt.json').exists():
+            if first_submission:
                 candidate_workflow.operate(experiment, plan['candidate_job'], 'submit')
             receipt = candidate_workflow.operate(experiment, plan['candidate_job'], 'status')
             plan['segmentation'] = _receipt_summary(receipt)

@@ -111,6 +111,6 @@ def operate(root, field, action):
             scheduler.cancel(receipt)
         elif action=='retry' and result['state'] in ('failed','cancelled'):
             result=scheduler.retry(receipt)
-            item['receipt']=str(Path(result['job_directory']).relative_to(folder))
+            item['receipt']=Path(result['job_directory']).relative_to(folder).as_posix()
         elif action=='retry' and result['state']=='unknown':
             raise Conflict('Reconcile the ambiguous population solve before retrying')

@@ -5,6 +5,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import importlib.metadata
+from importlib import import_module
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import tempfile
 import uuid
 
 import numpy as np
@@ -115,7 +117,152 @@ def input_arrays(directory, spec):
     return result
 
 
-def preflight(directory):
+def _versions():
+    versions = {}
+    for package in ("cytotoxicvision", "numpy", "scikit-image", "cellpose", "stardist", "btrack", "trackpy", "ultrack", "dinov3"):
+        with contextlib.suppress(importlib.metadata.PackageNotFoundError):
+            versions[package] = importlib.metadata.version(package)
+    return versions
+
+
+def check_backend(stage, options, *, defer_device_check=False):
+    """Check installed code and selected model location without loading weights."""
+    if stage not in STAGES or not isinstance(options, dict) or type(defer_device_check) is not bool:
+        raise ValueError('Choose a supported worker stage and an options object')
+    report = dict(stage=stage, inference_checked=False, weights_checked=False)
+    if stage == 'segmentation':
+        from .segmentation import backend_info
+        method = options.get('method', 'watershed')
+        info = backend_info()
+        if method not in {*info, 'manual', 'import'}:
+            raise ValueError('Choose a supported segmentation method')
+        if method in info and not info[method]['available']:
+            raise ImportError(f"Install cytotoxicvision[{info[method]['extra']}] in the selected worker")
+        params = options.get('params', {})
+        if not isinstance(params, dict):
+            raise ValueError('Segmentation parameters must be an object')
+        report['method'] = method
+        if method == 'cellpose':
+            import torch
+            from cellpose import models
+            model = str(params.get('model') or 'cpsam')
+            if model in models.MODEL_NAMES:
+                status = info['cellpose'].get('model_status', {}).get(model, {'available': True})
+                if not status['available']:
+                    raise ImportError('Selected Cellpose model needs ' + ', '.join(status['missing']))
+                if model.startswith('cpdino'):
+                    try:
+                        import_module('dinov3.hub.backbones')
+                    except ImportError as exc:
+                        raise ImportError('Selected Cellpose-DINO model needs the versioned DINOv3 inference package and its dependencies') from exc
+                report['weight_source'] = 'official_cache_or_download'
+            else:
+                path = Path(model).expanduser()
+                if not path.is_file() or not path.stat().st_size:
+                    raise ValueError(f'Cellpose checkpoint {model!r} is unavailable on this worker')
+                with path.open('rb') as checkpoint:
+                    checkpoint.read(1)
+                report['weight_source'] = 'readable_custom_checkpoint'
+            device = params.get('device', 'auto')
+            if device not in ('auto', 'cpu', 'cuda', 'mps'):
+                raise ValueError('Choose auto, CPU, CUDA or MPS for Cellpose')
+            if not defer_device_check:
+                devices = {'auto': True, 'cpu': True, 'cuda': torch.cuda.is_available(), 'mps': torch.backends.mps.is_available()}
+                if not devices[device]:
+                    raise ValueError(f'Cellpose device {device!r} is unavailable on this worker')
+            report.update(model=model, device=device, device_checked=not defer_device_check)
+        elif method == 'stardist':
+            import_module('stardist.models')
+            model = str(params.get('model') or '2D_versatile_fluo')
+            if model not in info['stardist']['models']:
+                path = Path(model).expanduser()
+                if not path.is_dir() or not (path/'config.json').is_file() or not list(path.glob('*.h5')):
+                    raise ValueError('Choose a supported StarDist model or a directory with config.json and H5 weights')
+                for selected in [path/'config.json', *path.glob('*.h5')]:
+                    with selected.open('rb') as checkpoint:
+                        checkpoint.read(1)
+                report['weight_source'] = 'readable_custom_checkpoint'
+            else:
+                report['weight_source'] = 'official_cache_or_download'
+            if params.get('device', 'auto') != 'auto':
+                raise ValueError('TensorFlow determines StarDist device placement; use device=auto')
+            report.update(model=model, device_checked=False)
+        elif method in ('threshold', 'watershed'):
+            import_module('skimage.filters')
+    elif stage == 'tracking':
+        from .tracking import backend_info, _fiji
+        method = options.get('method', 'btrack')
+        info = backend_info()
+        if method not in info:
+            raise ValueError('Choose btrack, Trackpy, TrackMate, Ultrack or the named nearest-distance baseline')
+        if method == 'trackmate':
+            fiji = _fiji(options.get('fiji'))
+            java = options.get('java') or next(iter(sorted((fiji/'java').glob('**/bin/java'))), None) or shutil.which('java')
+            if not java or not Path(java).is_file() or not os.access(java, os.X_OK):
+                raise ImportError('Install executable Java in the selected Fiji worker')
+            reply = subprocess.run([str(java), '-version'], capture_output=True, text=True, timeout=15)
+            if reply.returncode:
+                raise ImportError('The selected Fiji Java runtime could not start')
+        else:
+            if not info[method]['available']:
+                raise ImportError(info[method].get('reason') or f'Install {method} in the selected worker')
+            if method != 'nearest':
+                import_module(method)
+            if method == 'btrack':
+                from btrack.libwrapper import get_library
+                get_library()
+            elif method == 'ultrack':
+                import_module('higra')
+                import_module('mip')
+        report['method'] = method
+    else:
+        import_module('scipy.ndimage')
+        import_module('cytotoxicvision.interactions')
+        report['method'] = 'contact_detection'
+    return report
+
+
+def _directory_ready(directory):
+    directory = Path(directory)
+    if not directory.is_absolute() or '..' in directory.parts:
+        raise ValueError('Worker directories must be absolute paths without traversal')
+    safe_path(directory.parent, directory.name)
+    ancestor = directory
+    while not ancestor.exists():
+        ancestor = ancestor.parent
+    if not ancestor.is_dir() or not os.access(ancestor, os.W_OK | os.X_OK):
+        raise OSError('The selected worker directory is not writable')
+    return shutil.disk_usage(ancestor).free
+
+
+def prepare_cache(directory):
+    _directory_ready(directory)
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    for name in ('cellpose', 'keras'):
+        safe_path(root, name).mkdir(exist_ok=True)
+    with tempfile.TemporaryFile(dir=root):
+        pass
+    return dict(directory=str(root), writable=True)
+
+
+def capabilities(request):
+    from . import __version__
+    if not isinstance(request, dict) or request.get('schema_version') != SCHEMA:
+        raise ValueError('Unsupported worker capability request schema')
+    requirements = request.get('requirements')
+    if not isinstance(requirements, list) or not 1 <= len(requirements) <= 256 or any(not isinstance(item, dict) for item in requirements):
+        raise ValueError('Select between one and 256 stage capability checks')
+    checks = [check_backend(item.get('stage'), item.get('options', {}),
+                            defer_device_check=request.get('defer_device_check', False)) for item in requirements]
+    free = _directory_ready(request['workdir']) if request.get('workdir') else None
+    if free is not None and free < 1024*1024:
+        raise OSError('The selected worker has insufficient free output storage')
+    return dict(schema_version=SCHEMA, application_version=__version__, versions=_versions(),
+                checks=checks, free_bytes=free, checked_utc=now())
+
+
+def preflight(directory, *, defer_device_check=False):
     """Check input hashes, shape and selected package without downloading models."""
     spec = task_spec(directory)
     values = input_arrays(directory, spec)
@@ -123,66 +270,30 @@ def preflight(directory):
     if shutil.disk_usage(directory).free < max(1024 * 1024, required):
         raise OSError("Insufficient free output storage for this task")
     stage, options = spec["stage"], spec.get("options", {})
+    capability = check_backend(stage, options, defer_device_check=defer_device_check)
     if stage == "segmentation":
-        from .segmentation import backend_info
         images = values.get("images")
         if not isinstance(images, np.ndarray) or images.ndim != 3:
             raise ValueError("Segmentation requires an images TYX NumPy stack")
         method = options.get("method", "watershed")
-        backends = backend_info()
-        if method not in {*backends, "manual", "import"}:
-            raise ValueError("Choose a supported segmentation method")
         if method == "import":
             masks = values.get("masks")
             if not isinstance(masks, np.ndarray) or masks.shape != images.shape or masks.dtype.kind not in "bui" or np.any(masks < 0) or np.any(masks > np.iinfo(np.uint32).max):
                 raise ValueError("Imported masks must match TYX images and contain unsigned 32-bit instance labels")
-        if method in backends and not backends[method]["available"]:
-            raise ImportError(f"Install cytotoxicvision[{backends[method]['extra']}] in the selected worker")
-        if method == "cellpose":
-            import torch
-            from cellpose import models
-            params = options.get("params", {})
-            model = str(params.get("model", "cpsam"))
-            if model not in models.MODEL_NAMES and not Path(model).is_file():
-                raise ValueError(f"Cellpose checkpoint {model!r} is unavailable on this worker")
-            device = params.get("device", "auto")
-            devices = {"auto": True, "cpu": True, "cuda": torch.cuda.is_available(), "mps": torch.backends.mps.is_available()}
-            if not devices.get(device, False):
-                raise ValueError(f"Cellpose device {device!r} is unavailable on this worker")
     elif stage == "tracking":
-        from .tracking import backend_info, _fiji
         candidates = [v for k, v in values.items() if k == "masks" or k.startswith("candidate_")]
         if not candidates or any(not isinstance(a, np.ndarray) or a.ndim != 3 for a in candidates):
             raise ValueError("Tracking requires masks or candidate_N TYX stacks")
-        method = options.get("method", "btrack")
-        backends = backend_info()
-        if method not in backends:
-            raise ValueError("Choose btrack, Trackpy, TrackMate, Ultrack or the named nearest-distance baseline")
-        if method == "trackmate":
-            fiji = _fiji(options.get("fiji"))
-            java = options.get("java") or next(iter(sorted((fiji / "java").glob("**/bin/java"))), None) or shutil.which("java")
-            if not java or not Path(java).is_file():
-                raise ImportError("Install Java in the selected Fiji worker")
-        elif not backends[method]["available"]:
-            raise ImportError(backends[method].get("reason") or f"Install cytotoxicvision[{backends[method]['extra']}] in the selected worker")
-        package = {"btrack": "btrack", "trackpy": "trackpy", "ultrack": "ultrack"}.get(method)
-        if package:
-            try:
-                importlib.metadata.version(package)
-            except importlib.metadata.PackageNotFoundError as exc:
-                raise ImportError(f"Install {package} in the selected worker") from exc
     else:
         masks = values.get("masks")
         if not isinstance(masks, np.ndarray) or masks.ndim != 4 or masks.shape[1] != 2:
             raise ValueError("Interaction analysis requires a T2YX masks stack")
         if not isinstance(values.get("nodes"), list):
             raise ValueError("Interaction analysis requires nodes.json")
-    versions = {}
-    for package in ("cytotoxicvision", "numpy", "scikit-image", "cellpose", "stardist", "btrack", "trackpy", "ultrack"):
-        with contextlib.suppress(importlib.metadata.PackageNotFoundError):
-            versions[package] = importlib.metadata.version(package)
+    from . import __version__
     return dict(task_id=spec["id"], stage=stage, input_revision=spec.get("metadata", {}).get("input_revision"),
-                versions=versions, checked_utc=now())
+                schema_version=SCHEMA, application_version=__version__, capability=capability,
+                versions=_versions(), checked_utc=now())
 
 
 def _validate_outputs(directory, spec, record):
@@ -333,7 +444,7 @@ def run(directory):
         attempt = safe_path(root, "attempts/" + uuid.uuid4().hex)
         attempt.mkdir(parents=True)
         report = dict(checked, spec_hash=spec_hash, state="running", started_utc=now(),
-                      attempt=str(attempt.relative_to(root)), completed=0, total=1)
+                      attempt=attempt.relative_to(root).as_posix(), completed=0, total=1)
 
         def checkpoint(completed=0, total=1):
             if safe_path(root, "cancel.request").exists():
@@ -400,7 +511,7 @@ def run(directory):
             if digest(task_spec(root)) != spec_hash:
                 raise Conflict("Task changed during processing; result will not replace newer work")
             outputs["result"] = "result.json"
-            files = {name: dict(path=str((attempt / filename).relative_to(root)), sha256=sha256(attempt / filename))
+            files = {name: dict(path=(attempt / filename).relative_to(root).as_posix(), sha256=sha256(attempt / filename))
                      for name, filename in outputs.items()}
             report.update(state="completed", finished_utc=now(), files=files)
             atomic_json(attempt / "record.json", report)
@@ -468,6 +579,44 @@ def batch(path):
         return state
 
 
+def _windows_process_alive(pid):
+    import ctypes
+    api = ctypes.WinDLL('kernel32', use_last_error=True)
+    api.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+    api.OpenProcess.restype = ctypes.c_void_p
+    api.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+    api.GetExitCodeProcess.restype = ctypes.c_int
+    api.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = api.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return False if ctypes.get_last_error() == 87 else None
+    try:
+        code = ctypes.c_ulong()
+        return code.value == 259 if api.GetExitCodeProcess(handle, ctypes.byref(code)) else None
+    finally:
+        api.CloseHandle(handle)
+
+
+def _process_alive(pid):
+    if type(pid) is not int or not 0 < pid < 2**32:
+        return None
+    if sys.platform == 'win32':
+        return _windows_process_alive(pid)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return None
+
+
+def _detach_options():
+    if sys.platform == 'win32':
+        return dict(creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+    return dict(start_new_session=True)
+
+
 def inspect_batch(path):
     path, data, tasks = _batch_manifest(path)
     result = {"state": "planned", "tasks": []}
@@ -477,11 +626,10 @@ def inspect_batch(path):
         launch = read_json(path.parent / "launch.json")
         result["state"] = launch.get("state", "unknown")
         if result["state"] == "submitted":
-            try:
-                os.kill(launch["pid"], 0)
-            except ProcessLookupError:
+            alive = _process_alive(launch.get('pid'))
+            if alive is False:
                 result.update(state="failed", error="Worker launcher exited before starting the batch")
-            except (OSError, KeyError, TypeError):
+            elif alive is None:
                 result["state"] = "unknown"
     for task in tasks:
         record = {"task_id": task_spec(task, verify=False)["id"], "state": "planned"}
@@ -532,7 +680,7 @@ def launch_batch(path):
             try:
                 process = subprocess.Popen([sys.executable, "-m", "cytotoxicvision.worker", "--batch", str(path)],
                                            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                           start_new_session=True)
+                                           **_detach_options())
             except OSError as exc:
                 receipt.update(state="failed", error=str(exc))
                 atomic_json(receipt_path, receipt)
@@ -570,6 +718,9 @@ def main(argv=None):
     parser.add_argument("directory", nargs="?")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--preflight", metavar="TASK")
+    group.add_argument("--capabilities", action='store_true')
+    group.add_argument("--prepare-cache", metavar='DIRECTORY')
+    group.add_argument("--check-directory", metavar='DIRECTORY')
     group.add_argument("--batch", metavar="MANIFEST")
     group.add_argument("--launch-batch", metavar="MANIFEST")
     group.add_argument("--inspect", metavar="MANIFEST")
@@ -579,6 +730,7 @@ def main(argv=None):
     group.add_argument("--get", nargs=2, metavar=("ROOT", "RELATIVE"))
     group.add_argument("--copy", nargs=5, metavar=("ROOT", "RELATIVE", "DATA_ROOT", "SOURCE", "SHA256"))
     parser.add_argument("--slot", type=int)
+    parser.add_argument("--defer-device-check", action='store_true')
     args = parser.parse_args(argv)
     try:
         if args.get:
@@ -590,13 +742,24 @@ def main(argv=None):
             source_path = Path(source)
             if not source_path.is_absolute() or not source_path.is_relative_to(data_root):
                 raise ValueError("Remote input must remain inside the selected data root")
-            path = safe_path(data_root, str(source_path.relative_to(data_root)), must_exist=True)
+            path = safe_path(data_root, source_path.relative_to(data_root).as_posix(), must_exist=True)
             with path.open("rb") as stream:
                 result = put_file(root, relative, expected, stream)
         elif args.put:
             result = put_file(*args.put, sys.stdin.buffer)
+        elif args.capabilities:
+            request = sys.stdin.read(1024*1024+1)
+            if len(request)>1024*1024:
+                raise ValueError('Worker capability request is too large')
+            with contextlib.redirect_stdout(sys.stderr):
+                result = capabilities(json.loads(request))
+        elif args.prepare_cache:
+            result = prepare_cache(args.prepare_cache)
+        elif args.check_directory:
+            result = dict(directory=args.check_directory, free_bytes=_directory_ready(args.check_directory))
         elif args.preflight:
-            result = preflight(args.preflight)
+            with contextlib.redirect_stdout(sys.stderr):
+                result = preflight(args.preflight, defer_device_check=args.defer_device_check)
         elif args.batch:
             result = batch(args.batch)
         elif args.launch_batch:

@@ -59,9 +59,7 @@ def test_submitted_worker_is_not_ambiguous_before_batch_state_is_written(tmp_pat
     atomic_json(job/'tasks.json',dict(schema_version=1,tasks=[str(task)],concurrency=1))
     atomic_json(job/'launch.json',dict(state='submitted',pid=os.getpid()))
     assert scheduler.status(job)['state']=='submitted'
-    def stopped(*args):
-        raise ProcessLookupError()
-    monkeypatch.setattr(worker.os,'kill',stopped)
+    monkeypatch.setattr(worker,'_process_alive',lambda pid:False)
     assert scheduler.status(job)['state']=='failed'
 
 
@@ -181,6 +179,7 @@ def test_saved_profile_rejects_secrets_and_is_reloadable(tmp_path):
         scheduler.save_profile(tmp_path, "private", {"password": "never store"})
 
 
+@pytest.mark.skipif(sys.platform=='win32', reason='Controlled SSH transport uses a native POSIX worker filesystem')
 def test_ssh_transfer_and_collection_with_controlled_transport(tmp_path, monkeypatch):
     # Execute the remote protocol locally; this does not verify a live SSH server.
     monkeypatch.setattr(scheduler, "_ssh", lambda profile, command: command)
@@ -204,6 +203,7 @@ def test_ssh_transfer_and_collection_with_controlled_transport(tmp_path, monkeyp
     assert scheduler.collect(job)["results"] == result["results"]
 
 
+@pytest.mark.skipif(sys.platform=='win32', reason='Controlled SSH transport uses a native POSIX worker filesystem')
 def test_remote_existing_inputs_need_no_image_upload(tmp_path, monkeypatch):
     monkeypatch.setattr(scheduler, "_ssh", lambda profile, command: command)
     task, spec = task_at(tmp_path)
@@ -223,6 +223,7 @@ def test_remote_existing_inputs_need_no_image_upload(tmp_path, monkeypatch):
     assert scheduler.collect(tmp_path / "job")["state"] == "completed"
 
 
+@pytest.mark.skipif(sys.platform=='win32', reason='Controlled SSH transport uses a native POSIX worker filesystem')
 def test_partial_remote_collection_verifies_finished_task_without_waiting_for_sibling(tmp_path, monkeypatch):
     import shutil
     from cytotoxicvision.worker import completion
@@ -279,7 +280,7 @@ def test_partial_collection_and_retry_preserve_valid_sibling_and_invalid_evidenc
     assert result['state']=='failed'
     assert [r['task_id'] for r in result['results']]==[second_spec['id']]
     assert len(result['collection_errors'])==1
-    with pytest.raises(Conflict,match='changed'):
+    with pytest.raises(Conflict,match='checksum'):
         scheduler.collect(job)
     retried=scheduler.retry(job)
     assert retried['tasks']==[str(first)]
@@ -298,13 +299,72 @@ def test_slurm_timed_out_submission_reconciles_by_unique_name(monkeypatch):
 
 
 def test_apptainer_keeps_control_commands_on_login_host(tmp_path):
-    profile = scheduler.validate_profile({"kind": "slurm", "runtime": "apptainer", "image": "/images/cv3.sif", "gpus": 1})
+    profile = scheduler.validate_profile({"kind": "slurm", "runtime": "apptainer", "image": "/images/cv3.sif", "gpus": 1, 'model_cache':'/analysis/model cache'})
     compute = scheduler._command(profile, "--preflight", "/analysis/task", bind="/analysis")
     assert compute[:4] == ["apptainer", "exec", "--cleanenv", "--nv"]
     assert "--bind" in compute
     control = scheduler._command(profile, "--inspect", "/analysis/tasks.json", bind="/analysis")
     assert control[0] == sys.executable
     assert "apptainer" not in control
+    assert '/analysis/model cache:/models' in compute
+    assert 'CELLPOSE_LOCAL_MODELS_PATH=/models/cellpose' in compute
+    assert 'KERAS_HOME=/models/keras' in compute
+    assert '--nv' not in scheduler._command(profile,'--capabilities')
+    assert '--nv' not in scheduler._command(profile,'--preflight','/analysis/task','--defer-device-check')
+    with pytest.raises(ValueError,match='bind separators'):
+        scheduler._command(profile,'--array','/analysis/tasks.json',bind='/analysis,/etc:/data')
+
+
+@pytest.mark.skipif(sys.platform=='win32', reason='Local Apptainer task mounts require a native POSIX submission host')
+def test_apptainer_local_array_and_preflight_bind_external_tasks(tmp_path,monkeypatch):
+    from cytotoxicvision import __version__
+    task,_=task_at(tmp_path,'candidate outside receipt')
+    job=tmp_path/'separate receipt'
+    profile={'kind':'slurm','runtime':'apptainer','image':'/images/cv3.sif','model_cache':str(tmp_path/'model cache')}
+    plan=scheduler.preview([task],profile,job_directory=job)
+    assert '--bind '+shlex.quote(str(task)) in plan['script']
+    assert '--bind '+shlex.quote(str(job)) in plan['script']
+    calls=[]
+    def fake(profile,command,**kwargs):
+        calls.append(command)
+        answer='123' if command[0]=='sbatch' else json.dumps({'schema_version':1,'application_version':__version__})
+        return subprocess.CompletedProcess(command,0,answer,'')
+    monkeypatch.setattr(scheduler,'_run',fake)
+    scheduler.submit(job,[task],profile)
+    preflight=next(c for c in calls if '--preflight' in c)
+    assert str(task) in [preflight[i+1] for i,v in enumerate(preflight) if v=='--bind']
+
+
+@pytest.mark.parametrize('cache',[None,'/analysis/../escape','/models,/private', '/models:/outside'])
+def test_apptainer_cache_is_explicit_and_cannot_inject_binds(cache):
+    with pytest.raises(ValueError):
+        scheduler.validate_profile({'kind':'slurm','runtime':'apptainer','image':'/images/cv3.sif','model_cache':cache})
+
+
+def test_capability_check_uses_selected_python_and_rejects_old_protocol(tmp_path,monkeypatch):
+    result=scheduler.check_profile({'python':sys.executable},[{'stage':'tracking','options':{'method':'nearest'}}],workdir=tmp_path)
+    assert result['checks'][0]['method']=='nearest' and not result['checks'][0]['inference_checked']
+    assert result['free_bytes']>0
+    monkeypatch.setattr(scheduler,'_run',lambda *a,**k:subprocess.CompletedProcess([],0,json.dumps({'schema_version':1,'application_version':'2.1.1'}),''))
+    with pytest.raises(ValueError,match='incompatible'):
+        scheduler.check_profile({},[{'stage':'interactions'}],workdir=tmp_path)
+
+
+def test_apptainer_capability_prepares_cache_on_host_before_container(monkeypatch,tmp_path):
+    from cytotoxicvision import __version__
+    calls=[]
+    def reply(profile,command,**kwargs):
+        calls.append((command,kwargs))
+        value={'schema_version':1,'application_version':__version__,'checks':[]} if '--capabilities' in command else {'free_bytes':1000000000}
+        return subprocess.CompletedProcess(command,0,json.dumps(value),'')
+    monkeypatch.setattr(scheduler,'_run',reply)
+    report=scheduler.check_profile({'kind':'slurm','runtime':'apptainer','image':'/images/cv3.sif','model_cache':'/analysis/cache'},
+        [{'stage':'segmentation','options':{'method':'cellpose','params':{'device':'cuda'}}}],workdir=tmp_path)
+    assert '--prepare-cache' in calls[0][0] and calls[0][0][0]==sys.executable
+    assert '--check-directory' in calls[1][0] and calls[1][0][0]==sys.executable
+    assert calls[2][0][0]=='apptainer'
+    assert json.loads(calls[2][1]['input'])['defer_device_check'] is True
+    assert report['model_cache']=='/analysis/cache'
 
 
 def test_cyclic_dependencies_fail_before_submission(tmp_path):
@@ -317,6 +377,8 @@ def test_cyclic_dependencies_fail_before_submission(tmp_path):
 
 
 def test_local_preflight_uses_selected_interpreter(tmp_path):
+    if sys.platform=='win32':
+        pytest.skip('POSIX executable wrapper; Windows uses the native local interpreter test')
     task, _ = task_at(tmp_path)
     wrapper = tmp_path / "selected python"
     marker = tmp_path / "interpreter-calls.txt"
@@ -329,3 +391,14 @@ def test_local_preflight_uses_selected_interpreter(tmp_path):
     calls = marker.read_text()
     assert "--preflight" in calls
     assert "--launch-batch" in calls
+
+
+def test_native_absolute_python_and_posix_wire_paths(tmp_path):
+    assert scheduler.validate_profile({'kind':'local','python':sys.executable})['python']==sys.executable
+    with pytest.raises(ValueError,match='Python'):
+        scheduler.validate_profile({'kind':'ssh','host':'trusted','workdir':'/analysis','python':r'C:\Python311\python.exe'})
+    task,spec=task_at(tmp_path)
+    assert spec['inputs']['images']['path']=='inputs/images.npy'
+    done=run(task)
+    assert '\\' not in done['attempt']
+    assert all('\\' not in f['path'] for f in done['files'].values())
