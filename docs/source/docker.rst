@@ -124,6 +124,37 @@ checkpoint and device explicitly. Verification of one checkpoint does not
 verify another. Keep the original model as the reference if your question is
 how fine-tuning changes its performance.
 
+The four Cellpose checkpoint downloads measured for this release are listed
+below. GB means 1,000,000,000 bytes. These files occupy 4.025 GB together;
+Python packages, the container image, temporary downloads and analysis data
+need additional space. Recorded SHA-256 checksums are in
+`the model-check record <https://github.com/sthsci/CytotoxicVision/blob/v3.0.0/docs/model-checks-3.0.json>`_.
+
+.. list-table:: Measured Cellpose checkpoint files
+   :header-rows: 1
+
+   * - Checkpoint
+     - Bytes
+     - GB, rounded
+   * - ``cpsam``
+     - 1,233,587,898
+     - 1.234
+   * - ``cpsam_v2``
+     - 1,233,586,851
+     - 1.234
+   * - ``cpdino``
+     - 1,213,987,717
+     - 1.214
+   * - ``cpdino-vitb``
+     - 343,599,997
+     - 0.344
+
+The cached StarDist weights occupy 5,771,480 bytes for
+``2D_versatile_fluo`` and 5,717,448 bytes for ``2D_paper_dsb2018``, plus small
+configuration files. Their compressed download sizes can differ from these
+extracted sizes. Upstream checkpoint changes may also change download sizes;
+record the files used for each analysis.
+
 The launcher and terminal use a Docker volume named
 ``cytotoxicvision-models``. To prepare all four Cellpose checkpoints and both
 fluorescence StarDist models before going offline, run the following
@@ -146,6 +177,30 @@ NVIDIA Container Toolkit; it requires validation on that destination. Training c
 of memory for the model, optimiser and training examples. Start with a
 small dataset, one image per batch and a checkpoint interval at least
 as long as the run.
+
+For native Cellpose-DINO, install into a separate Python 3.12 environment.
+The tested macOS ARM64 combination used Python 3.12.7, Cellpose 4.3,
+PyTorch 2.16.0, Torchvision 0.29.2 and the following DINOv3 source commit.
+Git must be installed for the source dependency. The native environment
+passed its package consistency check and a cached ``cpdino`` CPU prediction
+with the dependency versions shown below.
+
+.. code-block:: console
+
+   python3.12 -m venv .venv-cv3
+   .venv-cv3/bin/python -m pip install "cytotoxicvision[cellpose,tracking]==3.0.0" "cellpose==4.3" "torch==2.16.0" "torchvision==0.29.2" "omegaconf==2.4.0" \
+     "dinov3 @ git+https://github.com/facebookresearch/dinov3.git@6876159a11b4df116f30f667f8c9888617df0751" \
+     "ftfy==6.3.1" "regex==2025.11.3" "scikit-learn==1.8.0" "submitit==1.5.3" "termcolor==3.4.0" "torchmetrics==1.8.2"
+   .venv-cv3/bin/python -m pip check
+   .venv-cv3/bin/python -m cytotoxicvision studio /path/to/images --workspace /path/to/analysis --browser
+
+Replace the two example paths with your raw-image and analysis folders.
+All four Cellpose checkpoints completed synthetic inference on CPU and MPS
+with those core versions. Select the intended device and run **Test model**
+for each checkpoint on your machine. DINOv3 carries its own
+`DINOv3 Licence <https://github.com/facebookresearch/dinov3/blob/6876159a11b4df116f30f667f8c9888617df0751/LICENSE.md>`_;
+CytotoxicVision's MIT licence does not replace its terms. This native route
+uses the same separate model downloads described above.
 
 See :doc:`demo` for the complete exercise and :doc:`learning` for a
 donor-level split, loss interpretation and model comparison.
@@ -195,6 +250,12 @@ the worker itself never receives access to its socket:
 .. code-block:: console
 
    apptainer build cytotoxicvision-worker.sif docker-daemon://cytotoxicvision-worker:3.0.0-cpu
+
+Set the profile's ``model_cache`` to a dedicated writable host directory,
+for example ``/analysis/models``. The worker binds this persistent cache to
+``/models`` for Cellpose and StarDist weights. Local task directories are
+explicitly mounted alongside the job manifest; cached weights stay outside
+the read-only SIF image.
 
 Record the image hash alongside the analysis. Select the SIF in a PBS or Slurm
 execution profile and run a short smoke job before a full analysis. The cluster

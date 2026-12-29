@@ -44,3 +44,7 @@ splitting, reconnecting and restoring a trajectory; it does not evaluate identit
 accuracy in experimental data.
 
 The recording description reports the whole measured processing wait, including startup and collection. It makes no inference-throughput or accuracy claim. The changelog names observable changes and links their validation limits.
+
+The release README now gives 3.0 installation commands and features the recorded synthetic workflow. Historical media and the 2.1.1 DOI remain explicitly identified. A release-specific 3.0 DOI is added only after inspecting the issued Zenodo record.
+
+The final candidate counts identify the actual local suite (450 passed, 6 skipped), JavaScript (52 passed) and the overlapping execution audit (91 passed). The first passing Docker CI run is linked by its own identity; it is not presented as validation of a later commit. Native Windows and live cluster evidence remain separate.

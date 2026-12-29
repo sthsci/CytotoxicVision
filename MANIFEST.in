@@ -1,4 +1,4 @@
-include CITATION.cff .zenodo.json CHANGELOG.md package.json package-lock.json
+include CITATION.cff .zenodo.json CHANGELOG.md README-legacy.md package.json package-lock.json
 include Dockerfile .dockerignore compose.yaml compose.workers.yaml compose.ssh.yaml
 include docker/Worker.Dockerfile docker/trackmate-pom.xml
 include docker/empty/.keep

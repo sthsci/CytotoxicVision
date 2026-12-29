@@ -7,6 +7,11 @@ Mask counts cannot establish how many target cells were killed.
 
 ## Version 3.0 development record
 
+The final local candidate run passed 450 Python tests with 6 explicit skips,
+52 JavaScript tests, both coordinator/Studio browser checks and a fresh wheel
+check outside the checkout. The overlapping execution audit passed 91 checks.
+Final cross-platform release checks are recorded separately.
+
 The dated [3.0 validation snapshot](source/checks.rst) separates Python,
 browser, real backend and controlled scheduler checks. It records the development
 suite of 398 passed/5 skipped and a later overlapping 51-test focused run, rather

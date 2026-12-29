@@ -9,6 +9,26 @@ They are snapshots, not a claim that every dependency, platform or release
 artifact has passed. Later release checks must identify their exact commit
 and distribution. Historical records below remain specific to their releases.
 
+The final local release-candidate run recorded **450 passed and 6 skipped**
+with Python 3.12.7. JavaScript recorded **52 passed**. The final coordinator
+browser check again advanced one movie to contacts while its sibling awaited
+mask review, and the Studio acquisition-to-review check passed. A fresh wheel
+installation outside the checkout passed its public API, UI-resource, worker,
+partial-timestamp and export checks. Both distribution archives passed Twine.
+
+The overlapping final execution audit recorded **91 passed**, including the
+separate actual Ultrack worker. It covers all-stage capability checks, missing
+DINO dependencies, worker version/schema mismatch, portable saved paths,
+Windows process handling and validated Apptainer cache/task mounts. The Windows
+and Apptainer-specific branches still require their appropriate platform checks;
+controlled command fixtures do not establish live cluster execution.
+
+The first pull-request `Docker check <https://github.com/sthsci/CytotoxicVision/actions/runs/52503446660>`_
+passed on both Linux x86-64 and ARM64, including saved review after restart,
+offline cache reuse and a small synthetic-weight Cellpose training/reload check.
+Final release checks must pass again on the final commit. Earlier overlapping
+snapshots are retained below to distinguish development records from release evidence.
+
 .. list-table:: Recorded development checks
    :header-rows: 1
    :widths: 24 44 32

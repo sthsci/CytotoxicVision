@@ -24,6 +24,13 @@ requires sixteen segmentation tasks, eight joint solves and four interaction
 tasks. A scheduler array can contain several of these tasks.
 
 ``workflow_runs.prepare`` saves the plan without submitting it.
+It checks every requested stage in its selected interpreter or container before
+segmentation can start. These checks cover installed backend imports, DINO
+dependencies, selected custom model files, writable output storage and the
+CytotoxicVision version and task schema. Checks are repeated immediately before
+the first submission. Stopping after masks omits checks for later stages.
+Capability checks do not download weights or run inference; the response records
+that distinction. Use the model verification control to test a checkpoint.
 ``workflow_runs.advance`` reconciles existing receipts, collects verified
 outputs and submits eligible work. Studio runs these operations in a background
 job and continues polling while work is active or its submission is unresolved.
@@ -166,8 +173,17 @@ and `OpenPBS documentation <https://www.openpbs.org/Documentation.aspx>`_.
 
 PBS and Slurm Apptainer profiles use ``runtime="apptainer"`` and an absolute path to a
 versioned ``.sif`` image. The image must contain CytotoxicVision and the selected
-backend. The job directory is bound into the container; ``--nv`` is used for a
-GPU resource request. Obtain the image from a tested OCI worker build using
+backend. Supply an absolute ``model_cache`` path, for example
+``/analysis/models``. The host control worker checks and prepares that cache,
+then binds it to ``/models`` with explicit Cellpose and Keras cache settings.
+This allows weights to persist outside a read-only SIF image. Symlinks and
+Apptainer mount separators in cache paths are rejected.
+
+The job directory and each local task directory are bound into the container;
+``--nv`` is used for an allocated GPU task. Hardware checks are deferred on a
+PBS or Slurm login host and run inside the allocated worker before processing.
+Local and SSH workstation checks use the actual destination hardware.
+Obtain the image from a tested OCI worker build using
 ``apptainer pull`` before submitting tasks. No Docker socket is mounted.
 The login host also needs a minimal CytotoxicVision installation for checked
 file transfer and status queries. ``python`` selects that host interpreter;

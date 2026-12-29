@@ -3,7 +3,7 @@
 <h1 align="center"><img src="https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/src/cytotoxicvision/icon.png" width="56" height="56" align="middle" hspace="8" alt="CytotoxicVision logo">CytotoxicVision</h1>
 
 <p align="center">
-  <a href="https://pypi.org/project/cytotoxicvision/2.1.1/"><img src="https://img.shields.io/badge/PyPI-v2.1.1-285E9C" alt="PyPI v2.1.1"></a>
+  <a href="https://pypi.org/project/cytotoxicvision/3.0.0/"><img src="https://img.shields.io/badge/PyPI-v3.0.0-285E9C" alt="PyPI v3.0.0"></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/python-%3E%3D3.11-3776AB" alt="Python 3.11 or newer"></a>
   <a href="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml"><img src="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml/badge.svg?branch=main" alt="Editor checks"></a>
   <a href="https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-4B6B88" alt="MIT licence"></a>
@@ -12,32 +12,34 @@
   <a href="https://doi.org/10.5281/zenodo.17011640"><img src="https://img.shields.io/badge/DOI%20all%20versions-10.5281%2Fzenodo.17011640-285E9C" alt="DOI for all versions · 10.5281/zenodo.17011640"></a>
 </p>
 
-https://github.com/user-attachments/assets/c959edc8-7b12-46ba-b0ba-ec46efd65d93
+[![CytotoxicVision 3.0: actual Cellpose inference, manual correction, tracking and contact review](https://raw.githubusercontent.com/sthsci/CytotoxicVision/main/docs/images/review-first-3.0.png)](https://github.com/sthsci/CytotoxicVision/releases/download/v3.0.0/CytotoxicVision-3.0-review-first.mp4)
 
-**Cellpose mask editing, recorded with version 2.1.1.** Watch how to split the mask, compare the outlines and export the corrections. [Download the recording](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4)
+**Recorded 3.0 walkthrough.** Actual Cellpose-SAM inference on synthetic images, saved mask correction, BayesianTracker, trajectory correction, contact review and export. Captions include the full processing wait. [Watch or download](https://github.com/sthsci/CytotoxicVision/releases/download/v3.0.0/CytotoxicVision-3.0-review-first.mp4) · [Both worked tutorials](https://sthsci.github.io/CytotoxicVision/pipelines.html)
+
+The [original 2.1.1 mask-editing recording](https://github.com/user-attachments/assets/c959edc8-7b12-46ba-b0ba-ec46efd65d93) and its [MP4 download](https://github.com/sthsci/CytotoxicVision/releases/download/v2.1.1/CytotoxicVision-Cellpose.mp4) remain available with the original credits.
 
 CytotoxicVision connects segmentation, trajectory correction and pair-specific contact review for two named cell populations. Start with **Contacts only**, or enable **Contacts and outcomes** to review observed deaths and their attribution separately. Original images, candidate masks and correction history are preserved.
 
 Choose **Review masks first** to correct one segmentation per population before tracking. Choose **Combine masks with Ultrack** to combine aligned segmentation candidates, then review the selected boundaries and trajectories. Both routes use the same interaction review and exports. Measurements describe apparent 2D contact; proximity or a reporter change alone does not establish a killing event.
 
-The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelines.rst), [interaction methods](docs/source/interactions.rst) and [migration guide](docs/migration-3.0.md). The release badges and recording above identify the published 2.1.1 release until the 3.0 release is independently verified.
+The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelines.rst), [interaction methods](docs/source/interactions.rst) and [migration guide](docs/migration-3.0.md). The historical version DOI remains labelled 2.1.1; the concept DOI links the full release series.
 
 [Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/)
 
 ## Quick start
 
-For the published 2.1.1 mask-editing tutorial, run these commands in a fresh Python 3.11 environment.
+Install the desktop, Cellpose and tracking components in a fresh Python 3.11 environment:
 
 ```bash
-python -m pip install "cytotoxicvision[desktop,cellpose]==2.1.1" "cellpose==4.0.9"
-cytotoxicvision studio --demo nk-demo
+python -m pip install "cytotoxicvision[desktop,cellpose,tracking]==3.0.0" "cellpose==4.3"
+cytotoxicvision studio images --workspace analysis
 ```
 
-Select **Download movies**. The first Cellpose run downloads the model weights and can take several minutes on a CPU. The recording skips the two processing waits.
+Replace `images` with an acquisition folder. Studio keeps results in the separate `analysis` workspace. The first Cellpose run downloads the selected weights and can take several minutes on a CPU. Use `cytotoxicvision studio --demo nk-demo` for the licensed mask-editing exercise, or follow the [synthetic two-population tutorials](docs/source/pipelines.rst) for contact analysis.
 
 [Mac launcher and Docker](https://sthsci.github.io/CytotoxicVision/docker.html) · [Installation help](https://github.com/sthsci/CytotoxicVision/blob/main/docs/desktop.md) · [Report a problem](https://github.com/sthsci/CytotoxicVision/issues)
 
-## Develop or run the 3.0 workflow
+## From a source checkout
 
 From a checkout containing the 3.0 changes, use a separate Python environment:
 
@@ -52,9 +54,9 @@ Open **Segmentation**, prepare one or more named mask layers per population, the
 
 Ultrack, neural segmentation and headless Fiji use optional workers. See [installation](docs/source/docker.rst) for supported combinations. Local execution keeps analysis on your machine. SSH, PBS and Slurm profiles can run selected stages on a trusted destination after you inspect the transfer list. See [execution and recovery](docs/source/execution.rst). Model weights may be downloaded separately on first use.
 
-[Software checks and limits](docs/source/checks.rst) · [Python APIs](docs/source/analysis_api.rst) · [3.0 release notes draft](docs/release-notes-3.0.0.md)
+[Software checks and limits](docs/source/checks.rst) · [Python APIs](docs/source/analysis_api.rst) · [3.0 release notes](docs/release-notes-3.0.0.md)
 
-## Follow the recording
+## Follow the original mask-editing recording
 
 1. Click **Process** beside `CHP134.ome.tif`. Choose **Cellpose-SAM** with the `cpsam` model. The recording uses a CPU.
 2. Set **Batch frames** to `0:8` for frames 0 through 7. Name the layer `Targets` and choose **Green excess** as the source channel.
@@ -97,8 +99,8 @@ The original 2025 software for NK–target cell tracking and fluorescence analys
 
 ## Citation and licence
 
-Sung, E., Hosty, C., O'Hanlon, D. & Perez-Carrasco, R. (2026). *CytotoxicVision: microscopy experiments and segmentation* (version 2.1.1). [Zenodo](https://doi.org/10.5281/zenodo.25532747) · [Other versions](https://doi.org/10.5281/zenodo.17011640)
+Sung, E., Hosty, C., O'Hanlon, D. & Perez-Carrasco, R. (2026). *CytotoxicVision: segmentation, tracking and contact analysis* (version 3.0.0). [Zenodo release series](https://doi.org/10.5281/zenodo.17011640). The [2.1.1 archive](https://doi.org/10.5281/zenodo.25532747) retains its original version DOI.
 
-The software uses the [MIT licence](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE). The NK cell movies are © 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL and Lee DA, *PLOS ONE*, [S1](https://doi.org/10.1371/journal.pone.0141074.s001) and [S2](https://doi.org/10.1371/journal.pone.0141074.s002), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recording shows an excerpt of S1 converted to OME-TIFF with derived channels and edited masks. Use these images for annotation practice. [Credits and conversion details](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md)
+The software uses the [MIT licence](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE). The NK cell movies are © 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL and Lee DA, *PLOS ONE*, [S1](https://doi.org/10.1371/journal.pone.0141074.s001) and [S2](https://doi.org/10.1371/journal.pone.0141074.s002), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original 2.1.1 recording shows an excerpt of S1 converted to OME-TIFF with derived channels and edited masks. Use these images for annotation practice. [Credits and conversion details](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md)
 
 [Validation](https://sthsci.github.io/CytotoxicVision/checks.html) · [Development and testing](https://github.com/sthsci/CytotoxicVision/blob/main/docs/release.md)

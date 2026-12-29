@@ -24,6 +24,7 @@ This execution example does not measure biological accuracy or model throughput.
    :class: recording-poster-resource
 
 `Download the 3.0 MP4 <https://github.com/sthsci/CytotoxicVision/releases/download/v3.0.0/CytotoxicVision-3.0-review-first.mp4>`_.
+Its SHA-256 is ``341e0eeb7b91857007ef8f3024de8387752f1f9095bddac2dcf3d5318d55bdde``.
 The :ref:`2.1.1 recording <screen-recording>` remains available with its original
 credits. The reproducible capture scripts are in ``examples/record_tutorial.py``
 and ``examples/record_tutorial.cjs``; install Playwright's Chromium and FFmpeg

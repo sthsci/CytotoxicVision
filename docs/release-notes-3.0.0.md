@@ -1,8 +1,7 @@
-# CytotoxicVision 3.0.0 release candidate
+# CytotoxicVision 3.0.0
 
-These notes describe the implemented 3.0 workflow. Publication and archive
-verification are separate release steps. The previous version DOI belongs to
-2.1.1 and is not reused here.
+These notes describe the 3.0 workflow. The previous version DOI belongs to
+2.1.1; the [concept DOI](https://doi.org/10.5281/zenodo.17011640) links the release series.
 
 CytotoxicVision now connects Segmentation, Tracking and Interactions in Studio.
 Two named populations can be analysed with or without a reporter. Contacts-only
