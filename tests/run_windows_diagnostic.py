@@ -15,6 +15,13 @@ assert 1 <= repetitions <= 100
     executable=sys.executable, repetitions=repetitions,
     commit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()), indent=2), encoding='utf-8')
 (artifacts / 'requirements.txt').write_text(subprocess.check_output([sys.executable, '-m', 'pip', 'freeze'], text=True), encoding='utf-8')
+atomic = subprocess.run([sys.executable, '-m', 'pytest', '-vv', '--tb=long', '--showlocals',
+                        '--basetemp', str(artifacts / 'atomic'), 'tests/test_common.py'],
+                       cwd=root, capture_output=True, text=True, errors='replace', timeout=60)
+(artifacts / 'atomic.log').write_text(atomic.stdout + atomic.stderr, encoding='utf-8')
+print(atomic.stdout + atomic.stderr, flush=True)
+if atomic.returncode:
+    raise SystemExit(atomic.returncode)
 for iteration in range(1, repetitions + 1):
     print(f'Workflow diagnostic repetition {iteration}/{repetitions}', flush=True)
     command = [sys.executable, '-m', 'pytest', '-vv', '--tb=long', '--showlocals',
