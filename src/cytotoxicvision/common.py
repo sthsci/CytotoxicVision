@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
+import time
 import uuid
 
 
@@ -29,7 +30,19 @@ def atomic_json(path, value):
     temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".partial")
     try:
         temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
-        temporary.replace(path)
+        # Windows readers can briefly deny replacement of an otherwise writable
+        # file. Keep both snapshots intact while waiting for that handle to close.
+        deadline, delay = time.monotonic() + 2, .01
+        while True:
+            try:
+                temporary.replace(path)
+                break
+            except OSError as exc:
+                remaining = deadline - time.monotonic()
+                if getattr(exc, "winerror", None) not in (5, 32, 33) or remaining <= 0:
+                    raise
+                time.sleep(min(delay, remaining))
+                delay = min(delay * 2, .1)
     finally:
         temporary.unlink(missing_ok=True)
 

@@ -332,13 +332,16 @@ async function job(action, payload) {
   bar.hidden=$("cancel").hidden=false; bar.removeAttribute("value");
   message(({check_model:"Testing the model on a synthetic image. First use can download weights…",
     nk:"Preparing NK cell movies…", thresholds:"Testing six thresholds on this frame…",
-    adopt:"Checking the model and training dataset…",run:"Preparing segmentation…", preview:"Preparing preview…"})[action] || "Starting "+action+"…");
+    analysis_export_scene:"Rendering PNG and interactive scene…",adopt:"Checking the model and training dataset…",run:"Preparing segmentation…", preview:"Preparing preview…"})[action] || "Starting "+action+"…");
   try {
     await post(action,payload);
     for (;;) {
       const s=await post("status");
       if (s.error) throw Error(s.error);
-      if (!s.busy) { message("Completed "+action+"."); return s.result; }
+      if (!s.busy) {
+        const messages={analysis_export_scene:"PNG and interactive scene saved.",analysis_track:"Tracking saved.",analysis_detect:"Contact proposals saved.",analysis_selected_prepare:"Corrected-mask comparison saved.",candidate_prepare:"Candidate tasks prepared.",workflow_prepare:"Workflow prepared.",workflow_operate:"Workflow status updated.",workflow_approve:"Approval saved.",run:"Segmentation saved.",check_model:"Model check completed."};
+        message(messages[action]||label(action)+" completed.");return s.result;
+      }
       const p=s.progress || {};
       if (p.epoch) {
         message("Epoch "+p.epoch+" · Training loss "+fmt(p.train_loss)+" · Validation loss "+fmt(p.validation_loss));
@@ -511,6 +514,26 @@ function newLayer(){
   layers.push({name:"Layer "+(layers.length+1),channel,method:"watershed",scope:"frame",steps:[],params:structuredClone(state.methods.watershed)});
   activeLayer=layers.length-1;layerEditor();
 }
+function selectAvailableCandidates(){
+  const template=structuredClone(layer());
+  const paramsKey=p=>JSON.stringify(Object.keys(p).sort().map(k=>[k,p[k]]));
+  let added=0;
+  for(const [method,info] of Object.entries(state.backends)){
+    if(!info.available || !state.methods[method])continue;
+    for(const model of info.models.length?info.models:[null]){
+      if(model && info.model_status?.[model]?.available===false)continue;
+      const params={...structuredClone(state.methods[method]),...(model?{model}:{})};
+      const duplicate=layers.some(l=>l.method===method && l.channel===template.channel && l.scope===template.scope &&
+        JSON.stringify(l.steps)===JSON.stringify(template.steps) && paramsKey({...state.methods[method],...l.params})===paramsKey(params));
+      if(duplicate)continue;
+      const base=template.name.slice(0,60)+" · "+(model||methods[method]);let name=base,n=2;
+      while(layers.some(l=>l.name===name))name=base+" "+n++;
+      layers.push({name,channel:template.channel,scope:template.scope,steps:structuredClone(template.steps),method,params});added++;
+    }
+  }
+  layerEditor();
+  message(added?`${added} candidate layers added. Preview each before running.`:"All available default candidates are already included for this recipe.");
+}
 function fieldChanged(){
   $("images").viewCentre=null;
   const [n,c,z]=field().shape;
@@ -529,15 +552,18 @@ function modelStatus(){
     detail.append(elt("strong",methods[key]),elt("p",b.available?"Installed · "+b.version+" "+b.models.join(", "):"Unavailable in this installation"));
     row.append(detail);
     if(b.available){
-      const checked=state.verified?.includes(key);
-      const test=button(checked?"Verified ✓":"Test model",async()=>{
+      const model=elt("select"),device=elt("select");
+      model.setAttribute("aria-label",methods[key]+" checkpoint");device.setAttribute("aria-label",methods[key]+" test device");
+      options(model,b.models.length?b.models:[["","Default method"]]);options(device,["auto","cpu","cuda","mps"]);
+      const test=button("Test model",async()=>{
         $("modelDialog").close();
-        await job("check_model",{method:key});
+        const record=await job("check_model",{method:key,model:model.value||null,device:device.value});
         await refresh();
-        message(methods[key]+" completed a test prediction.");
+        message(`${methods[key]} · ${record.model||"default"} · ${record.device} · ${record.runtime_s.toFixed(2)} s on the synthetic image.`);
         $("modelDialog").showModal();
       });
-      test.type="button";row.append(test);
+      const update=()=>{const checked=(state.verified||[]).some(v=>v.method===key&&v.model===(model.value||null)&&v.requested_device===device.value);test.textContent=checked?"Verified ✓":"Test model";};
+      model.onchange=device.onchange=update;update();test.type="button";row.append(model,device,test);
     } else missing.push(methods[key]);
     list.append(row);
   }
@@ -578,6 +604,7 @@ function methodEditor(){
 }
 function layerEditor(){
   invalidate();
+  txt("candidateSummary",`${layers.length} candidate layers · ${selected.size * layers.length} tasks across ${selected.size} selected fields. Model weights and devices require a separate test.`);
   $("layers").replaceChildren();
   layers.forEach((l,i)=>{
     const row=elt("div",null,"row");
@@ -613,6 +640,7 @@ for(const [id,names] of Object.entries({
   });
 }
 $("addLayer").onclick=newLayer;
+$("selectAvailableCandidates").onclick=safe(selectAvailableCandidates);
 $("add").onclick=()=>{const name=$("operation").value;layer().steps.push({name,params:structuredClone(state.operations[name])});layerEditor();changePreview();};
 $("channel").onchange=()=>{layer().channel=Number($("channel").value);changePreview();};
 $("scope").onchange=()=>{layer().scope=$("scope").value;changePreview();};
@@ -649,7 +677,9 @@ $("predict").onclick=safe(()=>preview(true));
 async function runSelected(edit){
   if(layers.some(l=>l.method==="import")&&selected.size!==1)throw Error("Select one image acquisition to pair with the label TIFF.");
   const configured=layers.map(l=>({...l,channel_name:field().channels[l.channel]}));
-  const names=await job("run",{ids:[...selected],layers:configured,...selection()});
+  const runPayload={ids:[...selected],layers:configured,...selection(),profile:window.cvAnalysis.segmentationProfile()};
+  const prepared=window.cvAnalysis.preparedCandidates(runPayload);
+  const names=await job("run",{...runPayload,prepared});
   await refresh();picked.clear();names.forEach(name=>picked.add(name));runs();show("review");
   if(edit && names.length)await openEditor(names[0]);
 }
@@ -712,12 +742,13 @@ function chart(parent,title,rows,keys,xkey) {
   const ctx=c.getContext("2d");
   const series=keys.map(k=>rows.filter(r=>Number.isFinite(r[k])));
   const max=series.reduce((m,s,i)=>s.reduce((b,r)=>Math.max(b,r[keys[i]]),m),0);
+  const min=series.reduce((m,s,i)=>s.reduce((b,r)=>Math.min(b,r[keys[i]]),m),0);
   parent.replaceChildren(elt("strong",title));
   if(!rows.length||!series.some(a=>a.length)){parent.append(elt("p","No measurements yet."));return;}
   ctx.font="18px sans-serif";
   const low=rows[0][xkey],high=rows.at(-1)[xkey];
   for(let i=0;i<=4;i++){
-    ctx.fillStyle="#62758a";ctx.fillText((max*(4-i)/4).toPrecision(3),5,52+48*i);
+    ctx.fillStyle="#62758a";ctx.fillText((min+(max-min)*(4-i)/4).toPrecision(3),5,52+48*i);
     ctx.fillStyle="#e6edf4";ctx.fillRect(100,45+48*i,675,1);
   }
   ctx.fillStyle="#516579";ctx.fillText(low,100,270);ctx.fillText(high,731,270);ctx.fillText(label(xkey),380,270);
@@ -725,9 +756,12 @@ function chart(parent,title,rows,keys,xkey) {
     if(!points.length)return;
     ctx.strokeStyle=ctx.fillStyle=colors[i];ctx.lineWidth=3;ctx.beginPath();
     ctx.fillText(label(keys[i]),100+190*i,25);
-    for(const r of points){
-      const x=100+675*(r[xkey]-low)/Math.max(1,high-low),y=237-192*r[keys[i]]/(max||1);
-      ctx.lineTo(x,y);ctx.fillRect(x-3,y-3,6,6);
+    let previous;
+    for(const r of rows){
+      if(!Number.isFinite(r[keys[i]])){previous=undefined;continue;}
+      const x=100+675*(r[xkey]-low)/Math.max(1,high-low),y=237-192*(r[keys[i]]-min)/(max-min||1);
+      if(previous===undefined||(xkey==="source_frame"&&r[xkey]-previous>1))ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      ctx.fillRect(x-3,y-3,6,6);previous=r[xkey];
     }
     ctx.stroke();
   });
@@ -773,7 +807,7 @@ async function openEditor(name,action="edit"){
   const destination=await post(action,{name});
   const controls=Object.fromEntries(["field","frame","frames","z","search","filter","groupBy","seed"].map(id=>[id,$(id).value]));
   sessionStorage.setItem("reviewState",JSON.stringify({
-    workspace:state.workspace,selected:[...selected],picked:[...picked],layers,activeLayer,
+    workstation:document.querySelector("nav button.active")?.dataset.stage,workspace:state.workspace,selected:[...selected],picked:[...picked],layers,activeLayer,
     focus,controls,filters:[...groupFilters]
   }));
   location.href=destination.url+"#studio";
@@ -795,7 +829,7 @@ function runs() {
   $("oldProjects").replaceChildren(elt("h2","Existing editor projects"),...older.map(name=>button(name,()=>openEditor(name,"open_project"))));
   table($("runs"),["","Field","Method","Layers","Approved","Created",""],state.runs.map(r=>{
     const controls=elt("div",null,"row");
-    controls.append(button("Quality",()=>qc(r.name)),button("Edit masks",()=>openEditor(r.name),"primary"));
+    controls.append(button("Quality",()=>qc(r.name)),button("Review masks",()=>openEditor(r.name),"primary"),button("Review tracks",()=>window.cvAnalysis.open(r.name)));
     return [check(picked,r.name,assignments),r.source_path||r.name,methods[r.model]||r.model,r.layers.join(", "),r.approved+" / "+r.total,new Date(r.created).toLocaleString(),controls];
   }));
   if(!state.runs.length){
@@ -952,6 +986,7 @@ async function refresh(){
   for(const name of picked)if(!state.runs.some(r=>r.name===name))picked.delete(name);
   details(state.records.find(r=>r.id===focus)||state.records[0]);if(!state.records.length)catalogue();
   runs();modelLists();await membership();
+  window.dispatchEvent(new CustomEvent("cv-catalogue"));
   message("Ready · "+state.records.length+" fields · "+state.runs.length+" saved runs");
 }
 $("refresh").onclick=safe(refresh);
@@ -974,5 +1009,6 @@ window.addEventListener("pageshow",safe(async()=>{
       for(const id of ["frame","z"])if(saved.controls?.[id]!=null)$(id).value=saved.controls[id];
     }
     show("review");
+    if(saved.workstation)await window.cvAnalysis.resume();
   } else show("fields");
 }));

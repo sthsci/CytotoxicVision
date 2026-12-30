@@ -1,5 +1,6 @@
 """Terminal entry point for project import and local review."""
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -54,6 +55,25 @@ def main():
     companion.add_argument('project')
     export = sub.add_parser('export', help='Export all saved masks and their audit trail')
     export.add_argument('project')
+    analyse = sub.add_parser('analysis', help='Inspect saved analysis revisions or export reviewed results')
+    analyse.add_argument('project')
+    analyse.add_argument('--history', action='store_true')
+    analyse.add_argument('--export', metavar='NEW_DIRECTORY')
+    analyse.add_argument('--stage', choices=('tracking', 'interactions'), default='interactions', help='Export approved tracks alone or reviewed interactions')
+    analyse.add_argument('--diagnostic', action='store_true', help='Include unreviewed diagnostic records in the export')
+    scene = sub.add_parser('scene', help='Export approved masks and tracks as PNG and interactive HTML')
+    scene.add_argument('project')
+    scene.add_argument('destination', help='New output directory')
+    scene.add_argument('--frame', type=int, default=0, help='Zero-based local frame')
+    scene.add_argument('--view', choices=('top', 'oblique'), default='oblique')
+    scene.add_argument('--width', type=int, default=1600)
+    scene.add_argument('--height', type=int, default=1200)
+    scene.add_argument('--transparent', action='store_true', help='Transparent PNG background')
+    work = sub.add_parser('worker', help='Execute a validated immutable stage task')
+    work.add_argument('task')
+    job = sub.add_parser('job', help='Inspect, cancel, collect or retry a saved stage job')
+    job.add_argument('action', choices=('status', 'cancel', 'collect', 'retry'))
+    job.add_argument('directory')
     args = parser.parse_args()
     password = None
     if getattr(args, 'container', False):
@@ -90,6 +110,23 @@ def main():
             return run(args.root, studio=True, workspace=args.workspace, nk_demo=args.demo)
         _serve(launch_studio(args.root, workspace=args.workspace, port=args.port, open_browser=not args.no_browser,
                              nk_demo=args.demo), 'Experiment')
+    elif args.command == 'analysis':
+        from .analysis import AnalysisStore
+        with AnalysisStore(args.project) as store:
+            result = store.export(args.export, reviewed_only=not args.diagnostic, stage=args.stage) if args.export else store.history() if args.history else store.state()
+            print(json.dumps(result, indent=2, allow_nan=False))
+    elif args.command == 'scene':
+        from .analysis import AnalysisStore
+        with AnalysisStore(args.project) as store:
+            result = store.export_scene(args.destination, frame=args.frame, view=args.view,
+                                        width=args.width, height=args.height, transparent=args.transparent)
+            print(json.dumps(result, indent=2, allow_nan=False))
+    elif args.command == 'worker':
+        from .worker import run
+        print(json.dumps(run(args.task), indent=2, allow_nan=False))
+    elif args.command == 'job':
+        from . import scheduler
+        print(json.dumps(getattr(scheduler, args.action)(args.directory), indent=2, allow_nan=False))
     elif args.command == 'demo':
         print(create_demo(args.project, scratch=args.scratch))
     elif args.command == 'create':

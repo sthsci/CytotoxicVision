@@ -193,3 +193,10 @@ def test_round_trip_safe_csv(tmp_path):
     exp.update_groups(key, {'@sample': 'other'})
     exp.import_csv(path)
     assert exp.record(key)['groups'] == {'@sample': '=A1'}
+
+
+def test_partial_acquisition_times_preserve_known_samples():
+    from cytotoxicvision.readers import _record
+    record=_record('TYX',(4,16,16),'uint16',times=[0,None,4,7])
+    assert record['timestamps_s']==[0,None,4,7]
+    assert _record('TYX',(4,16,16),'uint16',times=[0,None,7,4])['timestamps_s'] is None

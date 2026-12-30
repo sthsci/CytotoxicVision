@@ -1,7 +1,11 @@
 """Segmentation of single-channel image planes and instance quality control."""
 from functools import lru_cache
-from importlib.metadata import PackageNotFoundError, version
+from importlib import import_module
+from importlib.metadata import PackageNotFoundError, distribution, version
+import json
 from pathlib import Path
+import re
+from time import perf_counter
 
 import numpy as np
 
@@ -28,6 +32,7 @@ SEGMENTERS = {
 }
 
 _STARDIST_MODELS = ["2D_versatile_fluo", "2D_paper_dsb2018"]
+_CELLPOSE_MODELS = ["cpsam", "cpsam_v2", "cpdino", "cpdino-vitb"]
 
 
 def _version(package):
@@ -45,17 +50,29 @@ def backend_info():
     """
     skimage, cellpose, stardist = map(_version, ("scikit-image", "cellpose", "stardist"))
     models = ["cpsam"]
-    if cellpose and cellpose.startswith("4.") and int(cellpose.split(".")[1]) >= 2:
+    release = re.match(r"^4\.(\d+)", cellpose or "")
+    if release and int(release.group(1)) >= 2:
         models.append("cpsam_v2")
         if _version("dinov3"):
             models.extend(["cpdino", "cpdino-vitb"])
+    model_status = {}
+    for model in _CELLPOSE_MODELS:
+        missing = []
+        if not release or (model != "cpsam" and int(release.group(1)) < 2):
+            missing.append("Cellpose 4" if model == "cpsam" else "Cellpose 4.2 or newer")
+        if not _version("torch"):
+            missing.append("PyTorch")
+        if model.startswith("cpdino") and not _version("dinov3"):
+            missing.append("DINOv3 inference package")
+        model_status[model] = {"available": not missing, "missing": missing,
+                               "weights_checked": False, "device_checked": False}
     tensorflow = _version("tensorflow") or _version("tensorflow-cpu") or _version("tensorflow-macos")
     return {
         "watershed": {"available": bool(skimage), "version": skimage, "models": [], "extra": "processing"},
         "threshold": {"available": bool(skimage), "version": skimage, "models": [],
                       "extra": "processing", "algorithms": list(THRESHOLD_ALGORITHMS)},
         "cellpose": {"available": bool(cellpose and cellpose.startswith("4.") and _version("torch")),
-                     "version": cellpose, "models": models, "extra": "cellpose"},
+                     "version": cellpose, "models": models, "extra": "cellpose", "model_status": model_status},
         "stardist": {"available": bool(stardist and tensorflow), "version": stardist,
                      "models": _STARDIST_MODELS.copy(), "extra": "stardist"},
     }
@@ -78,18 +95,35 @@ def load_cellpose(model="cpsam", device="auto"):
     if not (_version("cellpose") or "").startswith("4."):
         raise ImportError("Cellpose-SAM requires Cellpose 4. Install cytotoxicvision[cellpose]")
     model = str(model)
-    if model not in models.MODEL_NAMES:
+    builtin = model in models.MODEL_NAMES
+    if not builtin:
         path = Path(model).expanduser()
         if not path.is_file():
             raise ValueError(f"Choose an existing checkpoint or a supported model: {models.MODEL_NAMES}")
         model = str(path.resolve())
+    if model.startswith("cpdino"):
+        try:
+            import_module("dinov3.hub.backbones")
+        except ImportError as exc:
+            raise ImportError("Cellpose-DINO requires DINOv3. Install the versioned DINO worker described in the installation guide") from exc
     devices = {"cuda": torch.cuda.is_available(), "mps": torch.backends.mps.is_available(), "cpu": True}
     if device == "auto":
         device = next(name for name, ready in devices.items() if ready)
     if not devices.get(device):
         raise ValueError(f"Cellpose device {device!r} is unavailable")
-    return models.CellposeModel(pretrained_model=model, device=torch.device(device),
-                                gpu=device != "cpu", use_bfloat16=device == "cuda" and torch.cuda.is_bf16_supported())
+    try:
+        predictor = models.CellposeModel(pretrained_model=model, device=torch.device(device),
+                                        gpu=device != "cpu", use_bfloat16=device == "cuda" and torch.cuda.is_bf16_supported())
+    except NameError as exc:
+        if "dino" in str(exc).lower():
+            raise ImportError("This checkpoint requires DINOv3; install the versioned DINO worker") from exc
+        raise
+    actual = Path(getattr(predictor, "pretrained_model", "")).expanduser()
+    if not actual.is_file() or (actual.name != model if builtin else actual.resolve() != Path(model)):
+        raise RuntimeError("Cellpose loaded a different or unreported checkpoint; no substitute model is accepted")
+    if str(getattr(predictor, "device", "")).split(":")[0] != device:
+        raise RuntimeError("Cellpose selected a different device; choose a supported device explicitly")
+    return predictor
 
 
 def clear_model_cache():
@@ -97,10 +131,23 @@ def clear_model_cache():
     _predictor.cache_clear()
 
 
+def _remember_weights(predictor, method):
+    from .common import sha256
+    if method == "cellpose":
+        files = [Path(predictor.pretrained_model)] if hasattr(predictor, "pretrained_model") else []
+    else:
+        directory = Path(predictor.logdir) if hasattr(predictor, "logdir") else None
+        files = [] if directory is None else sorted(directory.glob("*.h5")) + [directory / "config.json"]
+    predictor._cv_weight_snapshot = [(p, p.stat().st_mtime_ns,
+                                      {"name": p.name, "bytes": p.stat().st_size, "sha256": sha256(p)})
+                                     for p in files if p.is_file()]
+    return predictor
+
+
 @lru_cache(maxsize=2)
 def _predictor(method, model, device, timestamp):
     if method == "cellpose":
-        return load_cellpose(model, device)
+        return _remember_weights(load_cellpose(model, device), method)
     try:
         from stardist.models import StarDist2D
     except ImportError as exc:
@@ -109,11 +156,11 @@ def _predictor(method, model, device, timestamp):
         predictor = StarDist2D.from_pretrained(model)
         if predictor is None:
             raise ValueError(f'Could not load {model}. Check the StarDist weights and Keras cache.')
-        return predictor
+        return _remember_weights(predictor, method)
     directory = Path(model)
     if not (directory / "config.json").is_file() or not any(directory.glob("*.h5")):
         raise ValueError("Choose a StarDist model directory containing config.json and trained .h5 weights")
-    return StarDist2D(None, name=directory.name, basedir=str(directory.parent))
+    return _remember_weights(StarDist2D(None, name=directory.name, basedir=str(directory.parent)), method)
 
 
 def _watershed(x, min_distance, min_size, threshold, invert):
@@ -332,8 +379,11 @@ def segment(image, method="cellpose", model=None, device="auto", **params):
     stamp = None
     if path.exists():
         model = str(path.resolve())
-        stamp = max(p.stat().st_mtime_ns for p in (path, *path.glob("*.h5")))
     predictor = _predictor(method, model, device, stamp)
+    if any(not p.is_file() or p.stat().st_mtime_ns != mtime or p.stat().st_size != record["bytes"]
+           for p, mtime, record in predictor._cv_weight_snapshot):
+        clear_model_cache()
+        predictor = _predictor(method, model, device, stamp)
     if method == "cellpose":
         options["diameter"] = options["diameter"] or None
         options["niter"] = options["niter"] or None
@@ -409,4 +459,72 @@ def quality(labels):
         "mean_diameter": float(2 * np.sqrt(areas / np.pi).mean()) if areas.size else 0.0,
         "border_count": int(np.count_nonzero(border)),
     }
+
+
+def model_provenance(method, *, model=None, device="auto"):
+    """Describe the cached predictor without repeating inference.
+
+    Call after ``segment`` with the same method, model and device. If there is
+    no cached predictor, this loads it and may download its requested weights.
+    """
+    if method not in SEGMENTERS:
+        raise ValueError("Choose a built-in segmentation method")
+    selected = model if model is not None else SEGMENTERS[method].get("model")
+    checkpoints, actual_device, versions = [], "cpu", {}
+    if method in {"cellpose", "stardist"}:
+        selected = str(selected)
+        path = Path(selected).expanduser()
+        stamp = None
+        if path.exists():
+            selected = str(path.resolve())
+        predictor = _predictor(method, selected, device, stamp)
+        if method == "cellpose":
+            actual_device = str(predictor.device)
+            versions = {p: _version(p) for p in ("cellpose", "torch", "dinov3") if _version(p)}
+        else:
+            actual_device = "TensorFlow automatic placement"
+            versions = {p: _version(p) for p in ("stardist", "tensorflow", "tensorflow-cpu", "tensorflow-macos") if _version(p)}
+        if not predictor._cv_weight_snapshot:
+            raise RuntimeError("The loaded model did not report readable checkpoint files")
+        checkpoints = [dict(record) for _, _, record in predictor._cv_weight_snapshot]
+    else:
+        versions = {"scikit-image": _version("scikit-image")}
+    revisions = {}
+    for package in versions:
+        try:
+            source = json.loads(distribution(package).read_text("direct_url.json") or "{}")
+            revision = source.get("vcs_info", {}).get("commit_id")
+            if revision:
+                revisions[package] = revision
+        except (PackageNotFoundError, json.JSONDecodeError):
+            pass
+    return dict(method=method, model=Path(selected).name if selected is not None else None,
+                requested_device=device, device=actual_device, versions=versions,
+                package_revisions=revisions, checkpoint_files=checkpoints)
+
+
+def check_model(method, *, model=None, device="auto", **params):
+    """Run the exact model/device combination on a synthetic YX image.
+
+    This checks software execution and records checkpoint hashes. It does not
+    measure segmentation accuracy or establish suitability for an assay.
+    No verification of another model or device is implied by a successful run.
+    """
+    from .common import digest
+    if method not in SEGMENTERS:
+        raise ValueError("Choose a built-in segmentation method")
+    configured = SEGMENTERS[method] | params
+    selected = model if model is not None else configured.get("model")
+    y, x = np.mgrid[:128, :128]
+    image = sum(np.exp(-((y - cy)**2 + (x - cx)**2) / (2 * radius**2))
+                for cy, cx, radius in [(40, 40, 6.5), (82, 76, 8), (35, 95, 5)]).astype(np.float32)
+    started = perf_counter()
+    labels = segment(image, method=method, model=selected, device=device, **params)
+    elapsed = perf_counter() - started
+    result = model_provenance(method, model=selected, device=device)
+    parameters = {k: v for k, v in configured.items() if k not in {"model", "device"}}
+    result["parameters"] = parameters
+    result.update(signature=digest(result), runtime_s=elapsed, shape=list(labels.shape),
+                  object_count=quality(labels)["count"], validation="synthetic execution only")
+    return result
 

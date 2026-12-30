@@ -84,7 +84,7 @@ def _domain(array):
 def create_project(path, images, masks=None, *, axes=None, mask_axes=None,
                    channel_names=None, mask_names=None, image_channels=None,
                    processed=None, processed_axes=None, timestamps_s=None,
-                   pixel_size_um=None, provenance=None):
+                   pixel_size_um=None, pixel_size_yx_um=None, provenance=None):
     """Copy images and optional instance masks into a new, self-contained project.
 
     Axes use T (time), C (channel/layer), Y and X. Higher-dimensional arrays
@@ -132,10 +132,18 @@ def create_project(path, images, masks=None, *, axes=None, mask_axes=None,
         if len(mapping) != m or any(type(i) is not int or not 0 <= i < c for i in mapping):
             raise ValueError("image_channels must contain one valid image-channel index per mask layer")
         times = [None] * t if timestamps_s is None else list(timestamps_s)
-        if len(times) != t or (timestamps_s is not None and (not all(type(v) in (int, float) and np.isfinite(v) for v in times) or any(b < a for a, b in zip(times, times[1:])))):
-            raise ValueError("Provide one finite, non-decreasing timestamp in seconds per frame")
+        known_times = [v for v in times if v is not None]
+        if (len(times) != t or any(type(v) not in (int, float) or not np.isfinite(v) for v in known_times)
+                or any(b < a for a, b in zip(known_times, known_times[1:]))):
+            raise ValueError("Provide one finite, non-decreasing timestamp in seconds or None per frame")
         if pixel_size_um is not None and (type(pixel_size_um) not in (int, float) or not np.isfinite(pixel_size_um) or pixel_size_um <= 0):
             raise ValueError("pixel_size_um must be a positive number, or None when unknown")
+        if pixel_size_yx_um is not None:
+            if (not isinstance(pixel_size_yx_um, (list, tuple)) or len(pixel_size_yx_um) != 2 or
+                    any(type(v) not in (int, float) or not np.isfinite(v) or v <= 0 for v in pixel_size_yx_um)):
+                raise ValueError("pixel_size_yx_um must contain positive Y and X spacing")
+            if pixel_size_um is not None and any(v != pixel_size_um for v in pixel_size_yx_um):
+                raise ValueError("Scalar pixel size conflicts with Y/X calibration")
         if provenance is not None and not isinstance(provenance, dict):
             raise ValueError("provenance must be a JSON object")
         metadata = {"schema_version": 1, "project_id": str(uuid.uuid4()), "name": path.name,
@@ -143,6 +151,8 @@ def create_project(path, images, masks=None, *, axes=None, mask_axes=None,
                     "mask_shape": [t, m, y, x], "channel_names": names, "mask_names": mask_names,
                     "image_channels": mapping, "timestamps_s": times, "pixel_size_um": pixel_size_um,
                     "sources": {"images": source, "masks": mask_source}, "provenance": provenance or {}, "files": {}, "domains": {}}
+        if pixel_size_yx_um is not None:
+            metadata["pixel_size_yx_um"] = list(pixel_size_yx_um)
         def save(name, array, shape, dtype):
             target = stage / (name + '.npy')
             output = np.lib.format.open_memmap(target, mode='w+', dtype=dtype, shape=shape)

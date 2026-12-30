@@ -1,6 +1,7 @@
 services:
   studio:
     build: .
+    image: cytotoxicvision:3.0.0
     init: true
     ports:
       - "127.0.0.1:${CV_PORT:-8765}:${CV_PORT:-8765}"
@@ -29,4 +30,4 @@ services:
       - no-new-privileges:true
 volumes:
   models:
-    name: cytotoxicvision-models
+    name: "${CV_MODELS_VOLUME:-cytotoxicvision-models}"

@@ -269,7 +269,7 @@ struct Home: View {
                 Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("CytotoxicVision").font(.largeTitle.bold())
-                    Text("Microscopy studio and mask editor").foregroundStyle(.secondary)
+                    Text("Segmentation, tracking and interactions").foregroundStyle(.secondary)
                 }
             }
             if !launcher.preview {

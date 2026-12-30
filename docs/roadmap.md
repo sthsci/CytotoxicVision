@@ -1,46 +1,61 @@
 # Development roadmap
 
-Version 2.1 connects acquisition import, preprocessing, instance segmentation,
-review, model fine-tuning and comparison. The [studio guide](source/studio.rst)
-describes the current workflow. The [1.x editor](editor.md) remains available
-for self-contained image and mask projects.
+The 3.0 development workflow connects segmentation, mask correction, tracking,
+trajectory correction and interaction review. The [two tutorials](source/pipelines.rst)
+cover both routes: approved masks with a selected tracker, and Ultrack selection
+from aligned candidate segmentations. The original editor, training workflow,
+Python API and legacy 2025 pipeline remain available.
 
-Priorities for further validation include representative CZI files from
-different instruments, joint installations of TensorFlow and PyTorch,
-and performance measurements on large acquisitions and accelerators.
-Volumetric annotation, native napari editing and Fiji integration remain
-separate design questions.
+## Implemented analysis stages
 
-## Tracking and scientific analysis
+Two named populations have separate candidate layers and optional raw signal
+channels. BayesianTracker, Trackpy, headless Fiji/TrackMate and Ultrack have explicit
+adapters; a nearest-distance baseline is labelled separately. Saved trajectory
+operations and selected-boundary correction use immutable revisions. Corrected
+geometry and accepted identities are checked before a compared rerun is adopted.
 
-Add tracking as a separate stage that consumes reviewed masks. Frame-local IDs
-must become explicit track identities with documented handling of missing frames,
-merges, splits and ambiguous assignments. Keep the prototype available as a
-reference while validating each generalized component.
+Contacts can be repeated or concurrent. Mask distance, a documented pairwise
+fluorescence adaptation and compatible pooled-well TIMING measurements preserve
+missing observations, timing limits and evidence. Optional death observations,
+contact outcomes and attribution remain separate. Reviewed zero-contact cells
+are retained; unreviewed histories do not become zero observations.
 
-Candidate downstream analyses include cell conjugation/contact duration,
-per-cell fluorescence trajectories, death-event annotation, and targets killed
-per NK cell. Each needs a stated definition, time calibration, uncertainty rules,
-and representative validation. A contact or reporter change alone should not be
-silently treated as proof of a killing event. Broader fluorescence or
-thermodynamic interpretations need an explicit measurement model first.
+Local, SSH, PBS and Slurm profiles share prepared tasks, completion manifests and
+collection rules. Manual review remains a boundary between stages. The
+[execution guide](source/execution.rst) distinguishes tested local behaviour,
+controlled scheduler simulations and live remote checks that still need an
+authorised test destination.
 
-## Step 3: distribution and assisted workflows
+## Scientific validation and scale
 
-Consider a standalone application installer after installation friction with
-the Python desktop launcher has been measured. Keep Python and notebook access to the same core rather than maintaining
-independent implementations of the editing rules.
+Priorities are independent annotations from the intended experiments, held-out
+movies or donors, and blinded assessment of segmentation boundaries, identity
+switches, false and missed contacts, temporal bounds, death observations and
+attribution disagreement. Synthetic acceptance examples verify software rules;
+they do not estimate biological accuracy. See the [validation protocol](source/interactions.rst).
 
-A local language-model assistant is an optional feasibility study. Start with
-help and explanations of documented actions. Later, proposed actions could show
-their target images and expected outputs before execution. Generated code would
-need a separate execution boundary, an action log, and explicit control over
-filesystem access. Model memory, latency, license and error rates need evaluation.
-No chatbot, model download or autonomous code execution is included now.
+Additional work includes representative CZI instruments, joint optional-library
+installations, device-specific inference for each checkpoint, large-acquisition
+memory and runtime measurements, and independent-user usability. Timing, masks,
+fluorescence and lineage must be validated together before interpreting contact
+or killing histories quantitatively.
+
+Full volumetric annotation and calibrated 3D contact measurement remain separate
+milestones. The present analysis uses one 2D plane or an explicit projection;
+projected overlap can arise from cells at different depths. Native napari editing
+and a signed, notarised standalone macOS distribution also remain separate work.
+
+## Assisted workflows
+
+A local language-model assistant remains a feasibility study. Start with help
+for documented actions. Proposed analysis changes would need visible inputs,
+reviewable outputs, a separate execution boundary and an action log. Model
+memory, latency, licence and error rates require evaluation. No chatbot or
+arbitrary generated-code execution is part of this release.
 
 ## Publication
 
-Publish a versioned editor release after review. Confirm that Zenodo archives
-that exact release before advertising its DOI. Keep the 2025 pipeline citation
-and the editor release citation distinct. A DOI identifies an archived software
-version; it does not establish novelty, scientific validity or usability by itself.
+Publish only the tested commit and its validated distributions. Verify GitHub,
+PyPI, Pages and the archived Zenodo version independently. Preserve the 2025
+prototype citation and historical release identifiers. A DOI identifies an
+archive; it does not establish novelty, scientific validity or usability.

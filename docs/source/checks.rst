@@ -1,8 +1,161 @@
 Validation record
-=================
+===================
+
+Version 3.0 development snapshots
+-----------------------------------
+
+The following checks were recorded during development on 29–30 December 2026.
+They are snapshots, not a claim that every dependency, platform or release
+artifact has passed. Later release checks must identify their exact commit
+and distribution. Historical records below remain specific to their releases.
+
+After adding scene export and fixing a worker-status inspection race, the local
+Python suite recorded **481 passed and 10 skipped** with Python 3.12.7. Four of
+those skips cover PyVista geometry/rendering in the base test environment; the
+actual renderer was exercised separately with its optional dependencies.
+The Studio scene check exported a PNG, opened the sandboxed HTML without external
+requests, rotated its camera, retained visible scientific captions and stopped
+playback with a frame request in flight. The existing contact/outcome browser
+workflow also passed after the controls were added.
+
+The focused export review recorded **16 passed**, covering revision changes,
+original and selected-mask edits, failed rendering, late cancellation and serving
+exactly the bytes checked against the export manifest. A separate worker and
+scheduler run recorded **74 passed**, including deterministic completion and
+cancellation races. These checks overlap the full suite and are not additional
+independent test counts. Final renderer and cross-platform release evidence must
+identify the source commit and built artifacts.
+
+The final native scene run recorded **31 passed**, including 15 renderer checks
+for pixel-mask
+holes, anisotropic geometry, missing acquisition frames, confirmed versus proposed
+links, transparent PNG and empty-frame rendering. Its independent browser check
+passed at desktop, narrow and short viewport sizes with external requests blocked.
+The container renderer also passed with networking disabled, a read-only root,
+a non-root user and only a writable temporary directory. These are software
+and display checks on generated masks, not validation on experimental cells.
+
+The saved HTML was also opened directly from disk in a separate browser context.
+Rendering and rotation passed, and its embedded content policy blocked external
+resources independently of the Studio server.
+
+The desktop scene follow-up recorded **4 passed** in the native Qt environment.
+Target-blank links open a viewer sharing the existing profile while preserving
+the main workspace. Closing the child, its parent or the local session cleans up
+the appropriate windows. The scene browser check also passed in authenticated
+server mode, including return navigation from a separate or shared window.
+
+A subsequent Windows Python 3.11 run exposed a status-file sharing conflict.
+The fourth targeted repetition reproduced ``WinError 5`` at the first worker
+checkpoint while replacing an existing JSON snapshot. Atomic publication now
+retries Windows sharing/access conflicts for at most two seconds, retaining the
+previous file until replacement succeeds. Other errors still propagate.
+Regression checks cover recovery, persistent denial, cleanup and a real Windows
+read handle held across the first replacement attempt.
+
+The earlier local release-candidate run recorded **450 passed and 6 skipped**
+with Python 3.12.7. JavaScript recorded **52 passed**. The final coordinator
+browser check again advanced one movie to contacts while its sibling awaited
+mask review, and the Studio acquisition-to-review check passed. A fresh wheel
+installation outside the checkout passed its public API, UI-resource, worker,
+partial-timestamp and export checks. Both distribution archives passed Twine.
+
+The overlapping final execution audit recorded **91 passed**, including the
+separate actual Ultrack worker. It covers all-stage capability checks, missing
+DINO dependencies, worker version/schema mismatch, portable saved paths,
+Windows process handling and validated Apptainer cache/task mounts. The Windows
+and Apptainer-specific branches still require their appropriate platform checks;
+controlled command fixtures do not establish live cluster execution.
+
+The first pull-request `Docker check <https://github.com/sthsci/CytotoxicVision/actions/runs/52503446660>`_
+passed on both Linux x86-64 and ARM64, including saved review after restart,
+offline cache reuse and a small synthetic-weight Cellpose training/reload check.
+Final release checks must pass again on the final commit. Earlier overlapping
+snapshots are retained below to distinguish development records from release evidence.
+
+.. list-table:: Recorded development checks
+   :header-rows: 1
+   :widths: 24 44 32
+
+   * - Check
+     - Observed result
+     - Interpretation and limit
+   * - Main Python suite
+     - Integration snapshot: 398 passed and 5 skipped on the local Python 3.12 environment.
+     - Skips remain explicit. This is not a cross-platform release result.
+   * - Masks, analysis and interactions
+     - Subsequent focused run: 51 passed across selected masks, saved analysis, integration and interaction tests; 104 upstream btrack/Pydantic warnings.
+     - These overlap the main suite and must not be added as independent test counts.
+   * - Worker boundary and coordinator audit
+     - Later focused snapshot: 61 passed and 1 skipped across worker, analysis jobs, candidate workflow, saved-analysis integration, selected masks and workflow runs; 112 upstream warnings.
+     - Malformed arrays, geometry, settings and review claims are rejected even with matching hashes. Valid sibling jobs remain collectable. This run overlaps the suite above.
+   * - Tracker integration
+     - Real btrack and Trackpy calls, a real headless Fiji/TrackMate check, and four separate Ultrack checks in a compatible environment were recorded.
+     - Synthetic inputs verify execution, topology and geometry constraints, not tracking accuracy in experimental movies.
+   * - Browser workflow
+     - Both the single-model btrack and actual multi-candidate Ultrack browser workflows passed. The complete workflow browser check also passed. Studio acquisition-to-review and grouped-dataset checks cover candidate selection, duplicate prevention, task counts and removal. Reporter review checks cover proposal inspection, saved observation state and export.
+     - These checks use generated acquisitions and controlled reviews. They do not establish independent-user usability.
+   * - Native macOS launcher
+     - The application built, received an ad-hoc signature, passed its self-test and rendered on macOS.
+     - This is not a notarised standalone distribution. Docker and platform details are recorded separately.
+   * - Neural model smoke checks
+     - Ten recorded executions cover ``cpsam``, ``cpsam_v2``, ``cpdino`` and ``cpdino-vitb`` on CPU and Apple MPS, plus StarDist ``2D_paper_dsb2018`` and ``2D_versatile_fluo`` on the available TensorFlow CPU device.
+     - Exact versions, parameters and checkpoint hashes are recorded in ``docs/model-checks-3.0.json``. These synthetic executions do not measure segmentation accuracy or establish CUDA support.
+   * - Scientific acceptance cases
+     - Tests retain three simultaneous pair-specific episodes, one unique observed death, zero individual kill credits without attribution, and a reviewed zero-contact cell.
+     - The observations are synthetic fixtures. No biological sensitivity, specificity or killing accuracy was measured.
+   * - Selected boundaries
+     - Saved/reopened corrections, alternative-contour undo, pixel locks, deleted-region protection, accepted split preservation in a real btrack rerun, stale comparison refusal and current-mask intensity traces passed.
+     - Reruns cover the full field. New associations still need manual review.
+   * - Export integrity
+     - Calibrated TIFFs, original frame indices, histories and file hashes round-trip. A simulated write failure leaves no partial destination; stale masks or a changed analysis revision block export.
+     - Validation concerns the recorded snapshots and test fixtures, not external data governance or every storage device.
+   * - Remote execution
+     - Local workers and controlled SSH/PBS/Slurm command fixtures exercise preparation, state, cancellation, retry and collection.
+     - No live remote cluster validation is inferred from mocked scheduler commands. An authorised destination is needed for a live smoke check.
+
+The tutorial generator also checks its three designed contact intervals against
+the implemented mask-distance detector. Its reference shapes and reporter
+transition are synthetic. A model availability report is not an inference test:
+each Cellpose checkpoint, StarDist model and CPU/CUDA/MPS combination needs its
+own executed result. See :doc:`docker` for the worker compatibility record.
+
+Scientific validation protocol
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+No independent experimental contact or outcome ground truth was supplied for
+these checks. Before drawing biological conclusions, calibrate on separate
+movies or donors and evaluate on held-out material with independent annotations.
+Measure boundary errors, identity switches, false and missed contacts, onset and
+offset differences, death-observation disagreement and attribution disagreement.
+Report the contributing movies, cells, frames and annotators, uncertainty and
+denominators. Retain ambiguous cases and incomplete follow-up. The full protocol
+and measurement definitions are in :doc:`interactions`.
+
+Additional 3.0 checks
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The complete workflows use actual optional backends when installed; absent
+backends are reported or skipped rather than silently replaced. From a compatible
+checkout environment:
+
+.. code-block:: console
+
+   python -m pytest -q tests/test_tracking.py tests/test_interactions.py
+   python -m pytest -q tests/test_analysis.py tests/test_analysis_integration.py tests/test_selected_masks.py
+   python -m pytest -q tests/test_worker.py tests/test_scheduler.py tests/test_analysis_jobs.py tests/test_candidate_workflow.py tests/test_workflow_runs.py
+   python tests/run_analysis_checks.py
+   python tests/run_studio_checks.py
+   python tests/run_workflow_checks.py
+   python examples/contact_tutorial.py new-synthetic-tutorial
+
+The generated files go to the requested new directory or temporary test
+workspaces. Browser artifacts use the ignored ``test-artifacts`` directory.
+Real Fiji and Ultrack checks need their compatible installations. Follow
+:doc:`docker` and :doc:`execution` for the exact worker setup.
 
 Version 2.1.1
--------------
+---------------
 
 The `2.1.1 release commit <https://github.com/sthsci/CytotoxicVision/commit/0b3ba5794b87c2ceb3fa344b67f2afb3402cd6db>`_
 passed the `editor and desktop checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51093000260>`_
@@ -17,7 +170,7 @@ The regression suite uses generated videos to check channel conversion, cancella
 reuse, attribution and mask export. These checks do not measure accuracy.
 
 Version 2.1.0
--------------
+---------------
 
 The `2.1.0 release commit <https://github.com/sthsci/CytotoxicVision/commit/cd414d34c3f1aefeeb6b770df2ae7d08e07d6a3a>`_
 passed the `editor, tutorial and desktop checks <https://github.com/sthsci/CytotoxicVision/actions/runs/51082291557>`_
@@ -72,7 +225,7 @@ from its own instruments and specimens.
        Container inference and training use the CPU.
 
 Reproduce the checks
---------------------
+----------------------
 
 From the project root, install the test extra in an isolated Python
 environment. The browser checks also need Node.js and Chrome. The

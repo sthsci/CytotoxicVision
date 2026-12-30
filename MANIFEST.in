@@ -1,11 +1,13 @@
-include CITATION.cff .zenodo.json package.json package-lock.json
-include Dockerfile .dockerignore compose.yaml
+include CITATION.cff .zenodo.json CHANGELOG.md README-legacy.md package.json package-lock.json
+include Dockerfile .dockerignore compose.yaml compose.workers.yaml compose.ssh.yaml
+include docker/Worker.Dockerfile docker/trackmate-pom.xml
 include docker/empty/.keep
 recursive-include docker *.py *.txt
 recursive-include macos *.swift *.sh
+recursive-include examples *.py *.cjs
 recursive-include docs *.md *.json *.png *.rst
 include docs/source/conf.py
-include docs/source/_static/demo.css docs/source/_static/demo.js
+include docs/source/_static/demo.css docs/source/_static/nk-demo.js
 exclude docs/images/brand/b2/codex-prompt.md
 prune local-data
 recursive-include notebooks *.ipynb

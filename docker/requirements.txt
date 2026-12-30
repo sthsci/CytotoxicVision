@@ -14,3 +14,18 @@ cellpose==4.3
 tensorflow==2.21.0
 keras==3.13.2
 csbdeep==0.8.2
+# DINOv3 declares these dependencies even though Cellpose inference does not import them.
+ftfy==6.3.1
+omegaconf==2.3.0
+regex==2025.11.3
+scikit-learn==1.8.0
+submitit==1.5.3
+torchmetrics==1.8.2
+
+btrack==0.7.0
+trackpy==0.7
+pandas==2.3.3
+ultrack==0.7.1
+zarr==3.1.6
+mip==2.0.2
+cbcbox==2.938

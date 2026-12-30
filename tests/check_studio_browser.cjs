@@ -39,6 +39,15 @@ async function main() {
     await capture("catalogue");
 
     await el("#toProcess").click();
+    await el("#selectAvailableCandidates").click();
+    const candidates=await el("#layers .row").count();
+    assert(candidates>=2,"Installed watershed and thresholding should be available");
+    const names=await el("#layers .row > button:first-child").allTextContents();
+    assert.equal(new Set(names).size,names.length);
+    await el("#selectAvailableCandidates").click();
+    assert.equal(await el("#layers .row").count(),candidates,"Repeated selection must not duplicate recipes");
+    assert.match(await el("#candidateSummary").textContent(),new RegExp(`${3*candidates} tasks across 3 selected fields`));
+    while(await el("#layers .row").count()>1)await el("#layers .row").last().getByRole("button",{name:"×",exact:true}).click();
     await el("#even").click();
     await waitFor("#histograms canvas");
     assert.equal(await el("#steps .step").count(), 2);
@@ -113,7 +122,7 @@ async function main() {
 
     for (const donor of ["D01", "D02", "D03"]) {
       const row = rows.filter({hasText: donor});
-      await row.getByRole("button", {name: "Edit masks"}).click();
+      await row.getByRole("button", {name: "Review masks"}).click();
       await page.waitForFunction(() => document.querySelector("#message")?.textContent.startsWith("Ready."));
       await el("#reviewer").fill("Synthetic review");
       await el("#status").selectOption("correct");
@@ -150,6 +159,8 @@ async function main() {
     await el('[data-page="fields"]').click();
     await el("#fieldActions").getByText("Annotate from scratch").click();
     assert.equal(await el("#method").inputValue(), "manual");
+    await el("#live").uncheck();
+    await page.waitForFunction(()=>!document.querySelector("main").inert);
     await el("#runEdit").click();
     await el("#backStudio").waitFor();
     await page.waitForFunction(() => document.querySelector("#message")?.textContent.startsWith("Ready."));

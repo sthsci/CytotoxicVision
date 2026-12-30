@@ -1,0 +1,47 @@
+services:
+  worker-cpu:
+    profiles: [workers]
+    image: cytotoxicvision-worker:3.0.0-cpu
+    build:
+      context: .
+      dockerfile: docker/Worker.Dockerfile
+      target: cpu
+    init: true
+    user: "${CV_UID:-1000}:${CV_GID:-1000}"
+    volumes:
+      - type: bind
+        source: "${CV_WORKSPACE:-./local-data/docker}"
+        target: /workspace
+      - models:/models
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  worker-cuda:
+    profiles: [cuda]
+    image: cytotoxicvision-worker:3.0.0-cuda12.8
+    build:
+      context: .
+      dockerfile: docker/Worker.Dockerfile
+      target: cuda
+    init: true
+    user: "${CV_UID:-1000}:${CV_GID:-1000}"
+    volumes:
+      - type: bind
+        source: "${CV_WORKSPACE:-./local-data/docker}"
+        target: /workspace
+      - models:/models
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+volumes:
+  models:
+    name: "${CV_MODELS_VOLUME:-cytotoxicvision-models}"

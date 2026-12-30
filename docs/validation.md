@@ -5,6 +5,42 @@ thresholding and model checks. The [2.1.1 browser test](https://github.com/sthsc
 exercises the [NK cell tutorial](source/demo.rst) with both published movies.
 Mask counts cannot establish how many target cells were killed.
 
+## Version 3.0 development record
+
+The final local candidate run passed 450 Python tests with 6 explicit skips,
+52 JavaScript tests, both coordinator/Studio browser checks and a fresh wheel
+check outside the checkout. The overlapping execution audit passed 91 checks.
+Final cross-platform release checks are recorded separately.
+
+The dated [3.0 validation snapshot](source/checks.rst) separates Python,
+browser, real backend and controlled scheduler checks. It records the development
+suite of 398 passed/5 skipped and a later overlapping 51-test focused run, rather
+than presenting their sum as a final release count. The focused tests cover saved
+selected-mask corrections, protected identities, deleted regions, stale inputs,
+calibrated exports and interaction review. The actual Studio browser workflow
+also checks adding all available candidates without duplicate recipes. A later
+worker/coordinator audit recorded 61 passed and 1 skipped across six overlapping
+test modules. It rejects malformed output even with matching file hashes, keeps
+valid sibling results available and blocks an export racing with a new revision.
+
+The [model record](model-checks-3.0.json) contains ten executed synthetic smoke
+checks with package versions, checkpoint hashes and parameters. The four
+Cellpose checkpoints ran on CPU and Apple MPS; two StarDist checkpoints ran
+with the available TensorFlow CPU device. These are execution records, not
+measurements of biological segmentation accuracy.
+
+The required synthetic example retains three overlapping episodes and one target
+death, with no individually attributed kills unless further evidence is explicitly
+reviewed. Reviewed zero-contact cells are distinguishable from unreviewed cells.
+The TIMING ring calculation has a hand-calculated numerical check; its documented
+normalisation convention is distinct from biological threshold calibration.
+
+Independent experimental annotations were not available for a biological
+validation study. The [interaction guide](source/interactions.rst) specifies
+held-out movies or donors, independent reviewers, error measures, sample-size
+reporting and uncertainty. No accuracy percentage is inferred from these
+software checks. Original historical validation entries are retained below.
+
 ## Version 2.0
 
 The 2.0 workflow tests use generated acquisitions. They exercise layered masks,

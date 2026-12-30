@@ -1,11 +1,16 @@
-name: Docker CPU checks
+name: Docker analysis checks
 on:
   push:
-    branches: [test/2.1-studio]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   smoke:
@@ -14,7 +19,7 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Build and check the CPU image
@@ -22,8 +27,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/output"
           echo "CV_WORKSPACE=$RUNNER_TEMP/output" >> "$GITHUB_ENV"
           echo "CV_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
-          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.workers.yaml config --quiet
           docker compose build studio
+      - name: Build the headless CPU worker
+        run: |
+          docker compose -f compose.yaml -f compose.workers.yaml --profile workers build worker-cpu
+          docker compose -f compose.yaml -f compose.workers.yaml --profile workers run --rm worker-cpu --help
       - name: Review a synthetic field and restart
         run: |
           docker compose up --no-build -d --wait --wait-timeout 120

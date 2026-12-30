@@ -1,0 +1,424 @@
+{
+  "date": "2026-12-29",
+  "platform": "macOS ARM64",
+  "python": "3.12.7",
+  "scope": "Synthetic 128 by 128 image execution only; no biological accuracy estimates. CUDA was unavailable.",
+  "checks": [
+    {
+      "method": "stardist",
+      "model": "2D_paper_dsb2018",
+      "requested_device": "auto",
+      "device": "TensorFlow automatic placement",
+      "versions": {
+        "stardist": "0.9.2",
+        "tensorflow": "2.22.1"
+      },
+      "package_revisions": {},
+      "checkpoint_files": [
+        {
+          "name": "weights_last.h5",
+          "bytes": 5717448,
+          "sha256": "784816ab04540be9d5069bea3de1183e1843c1a4a91abbec0b373e31f037fd39"
+        },
+        {
+          "name": "config.json",
+          "bytes": 391,
+          "sha256": "03f973864d937d126447fa20ed9d1a0dded63e1da60f21ba8f99ca76c6f12eb7"
+        }
+      ],
+      "parameters": {
+        "prob_thresh": 0.5,
+        "nms_thresh": 0.4,
+        "normalize": true,
+        "scale": 1.0,
+        "tiles_y": 1,
+        "tiles_x": 1,
+        "sparse": true
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only",
+      "tensorflow_devices": [
+        {
+          "name": "/physical_device:CPU:0",
+          "type": "CPU"
+        }
+      ],
+      "threads": {
+        "inter_op": 2,
+        "intra_op": 2
+      }
+    },
+    {
+      "method": "stardist",
+      "model": "2D_versatile_fluo",
+      "requested_device": "auto",
+      "device": "TensorFlow automatic placement",
+      "versions": {
+        "stardist": "0.9.2",
+        "tensorflow": "2.22.1"
+      },
+      "package_revisions": {},
+      "checkpoint_files": [
+        {
+          "name": "weights_best.h5",
+          "bytes": 5771480,
+          "sha256": "42202bd269c8106782316f1a2c75afb3f5ffa65e525c2e155ee0ced3a95da349"
+        },
+        {
+          "name": "config.json",
+          "bytes": 1021,
+          "sha256": "836da16282c3e0db1ba2e58f377e977419887ace8c737ebde16a094d58d50f74"
+        }
+      ],
+      "parameters": {
+        "prob_thresh": 0.5,
+        "nms_thresh": 0.4,
+        "normalize": true,
+        "scale": 1.0,
+        "tiles_y": 1,
+        "tiles_x": 1,
+        "sparse": true
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only",
+      "tensorflow_devices": [
+        {
+          "name": "/physical_device:CPU:0",
+          "type": "CPU"
+        }
+      ],
+      "threads": {
+        "inter_op": 2,
+        "intra_op": 2
+      }
+    },
+    {
+      "method": "cellpose",
+      "model": "cpdino",
+      "requested_device": "cpu",
+      "device": "cpu",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpdino",
+          "bytes": 1213987717,
+          "sha256": "fad0dda262554922da1c5ab0e0004b00c1b14b8a48bea6781b89222567577573"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only"
+    },
+    {
+      "method": "cellpose",
+      "model": "cpdino",
+      "requested_device": "mps",
+      "device": "mps",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpdino",
+          "bytes": 1213987717,
+          "sha256": "fad0dda262554922da1c5ab0e0004b00c1b14b8a48bea6781b89222567577573"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only"
+    },
+    {
+      "method": "cellpose",
+      "model": "cpdino-vitb",
+      "requested_device": "cpu",
+      "device": "cpu",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpdino-vitb",
+          "bytes": 343599997,
+          "sha256": "3ed4c06a3963ab13ff377d4e2957174aaaf637434eb031ae9931fcbfaf9a217f"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only"
+    },
+    {
+      "method": "cellpose",
+      "model": "cpdino-vitb",
+      "requested_device": "mps",
+      "device": "mps",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpdino-vitb",
+          "bytes": 343599997,
+          "sha256": "3ed4c06a3963ab13ff377d4e2957174aaaf637434eb031ae9931fcbfaf9a217f"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only"
+    },
+    {
+      "method": "cellpose",
+      "model": "cpsam",
+      "requested_device": "cpu",
+      "device": "cpu",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpsam",
+          "bytes": 1233587898,
+          "sha256": "e1440429eb384f95afe32bcba6510f90d518eaedc917ede549bed6804004abe2"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 2,
+      "validation": "synthetic execution only"
+    },
+    {
+      "method": "cellpose",
+      "model": "cpsam",
+      "requested_device": "mps",
+      "device": "mps",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpsam",
+          "bytes": 1233587898,
+          "sha256": "e1440429eb384f95afe32bcba6510f90d518eaedc917ede549bed6804004abe2"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 2,
+      "validation": "synthetic execution only"
+    },
+    {
+      "method": "cellpose",
+      "model": "cpsam_v2",
+      "requested_device": "cpu",
+      "device": "cpu",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpsam_v2",
+          "bytes": 1233586851,
+          "sha256": "0f1cc3f7ecdd8a037a57c6c48d9d8921391be4cbce3fa9f13c3e3a2e1253c667"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only"
+    },
+    {
+      "method": "cellpose",
+      "model": "cpsam_v2",
+      "requested_device": "mps",
+      "device": "mps",
+      "versions": {
+        "cellpose": "4.3",
+        "torch": "2.16.0",
+        "dinov3": "0.0.1"
+      },
+      "package_revisions": {
+        "dinov3": "6876159a11b4df116f30f667f8c9888617df0751"
+      },
+      "checkpoint_files": [
+        {
+          "name": "cpsam_v2",
+          "bytes": 1233586851,
+          "sha256": "0f1cc3f7ecdd8a037a57c6c48d9d8921391be4cbce3fa9f13c3e3a2e1253c667"
+        }
+      ],
+      "parameters": {
+        "diameter": 0.0,
+        "flow_threshold": 0.4,
+        "cellprob_threshold": 0.0,
+        "min_size": 15,
+        "normalize": true,
+        "max_size_fraction": 0.4,
+        "batch_size": 1,
+        "niter": 0,
+        "tile_overlap": 0.1,
+        "resample": true,
+        "augment": false
+      },
+      "shape": [
+        128,
+        128
+      ],
+      "object_count": 3,
+      "validation": "synthetic execution only"
+    }
+  ]
+}

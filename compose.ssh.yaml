@@ -1,0 +1,25 @@
+services:
+  studio:
+    environment:
+      SSH_AUTH_SOCK: /run/cv-ssh/agent
+      CV_SSH_CONFIG: /run/cv-ssh/config
+      CV_SSH_KNOWN_HOSTS: /run/cv-ssh/known_hosts
+    volumes:
+      - type: bind
+        source: "${SSH_AUTH_SOCK:?Select your host SSH agent socket}"
+        target: /run/cv-ssh/agent
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CV_SSH_CONFIG:?Select an SSH host configuration file}"
+        target: /run/cv-ssh/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CV_SSH_KNOWN_HOSTS:?Select your verified known_hosts file}"
+        target: /run/cv-ssh/known_hosts
+        read_only: true
+        bind:
+          create_host_path: false

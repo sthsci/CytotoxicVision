@@ -27,9 +27,13 @@ def _record(axes, sizes, dtype, *, series=0, names=(), spacing=(None,) * 3,
         channels.append(name)
     dx, dy, dz = [float(x) if x and math.isfinite(x) and x > 0 else None for x in spacing]
     square = dx and dy and math.isclose(dx, dy, rel_tol=1e-6)
-    if (not times or len(times) != shape[0] or not all(t is not None and math.isfinite(t) for t in times)
-            or any(b < a for a, b in zip(times, times[1:]))):
+    if times is None or len(times) != shape[0]:
         times = None
+    else:
+        times = [float(t) if t is not None and math.isfinite(t) else None for t in times]
+        known = [t for t in times if t is not None]
+        if not known or any(b < a for a, b in zip(known, known[1:])):
+            times = None
     return dict(source_axes=axes, shape=shape, series=int(series), dtype=str(dtype),
                 channels=channels, pixel_size_um=dx if square else None, timestamps_s=times,
                 metadata={**(metadata or {}), 'spacing_um': {'X': dx, 'Y': dy, 'Z': dz}}, **extra)

@@ -1,8 +1,16 @@
-name: Editor checks
-on: [push, pull_request]
+name: Application checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: application-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   unit:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ['3.11', '3.13']
@@ -30,7 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install -e ".[processing,docs]"
+      - run: python -m pip install -e ".[processing,tracking,docs]"
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: python -m sphinx -W -b html docs/source build/site
@@ -40,15 +48,30 @@ jobs:
       - run: python tests/run_browser_checks.py
         env:
           CV_BROWSER_CHANNEL: chromium
-      - name: Exercise Studio and the release branch's live movie download
-        run: python tests/run_studio_checks.py ${{ github.ref == 'refs/heads/test/2.1-studio' && '--nk-demo' || '' }}
+      - name: Exercise acquisition, segmentation and mask review
+        run: python tests/run_studio_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Review trajectories, contacts and outcomes
+        run: python tests/run_analysis_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Save and reopen every manual trajectory correction
+        run: python tests/run_track_edit_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Advance movies independently through review gates
+        run: python tests/run_workflow_checks.py
         env:
           CV_BROWSER_CHANNEL: chromium
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: synthetic-studio-checks
-          path: test-artifacts/studio-*
+          path: |
+            test-artifacts/studio-*
+            test-artifacts/analysis-*
+            test-artifacts/workflow-*
   desktop:
     env:
       PYTHONUTF8: '1'
@@ -95,3 +118,85 @@ jobs:
           CV_TEST_DESKTOP: '1'
           QT_QPA_PLATFORM: offscreen
           QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
+
+  ultrack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -e ".[test,tracking,ultrack]" "zarr>=3.1,<4" "mip>=2,<3" "cbcbox>=2.938,<3"
+      - name: Exercise actual Ultrack candidate selection and frozen masks
+        run: python -m pytest -q tests/test_tracking.py -k ultrack
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Combine candidates through Studio and the installed worker
+        run: CV_TEST_ULTRACK_PYTHON="$(command -v python)" python tests/run_combined_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - name: Correct selected boundaries and preserve reviewed identities
+        run: CV_TEST_ULTRACK_PYTHON="$(command -v python)" python tests/run_selected_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joint-ultrack-browser
+          path: |
+            test-artifacts/analysis-joint-*.png
+            test-artifacts/selected-boundaries/*.png
+
+  visualization:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      PYVISTA_OFF_SCREEN: 'true'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Linux offscreen rendering libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
+          echo 'VTK_DEFAULT_OPENGL_WINDOW=vtkEGLRenderWindow' >> "$GITHUB_ENV"
+      - name: Install Windows Mesa offscreen rendering
+        if: runner.os == 'Windows'
+        uses: pyvista/setup-headless-display-action@6b9bcdb8fb871121b8285b1928a3bfa215e19b84
+        with:
+          mesa3d-release: '24.3.0'
+          install-mesa3d-offscreen: true
+      - run: python -m pip install -e ".[visualization,test]"
+      - run: python -m pip check
+      - name: Render actual PNG, offline HTML and VTK geometry
+        run: python -I docker/check_scene.py
+      - name: Verify scene geometry, review state and atomic export
+        run: python -m pytest -q tests/test_scene.py tests/test_scene_export.py tests/test_scene_integration_review.py
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: '22'
+      - if: runner.os == 'Linux'
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Rotate the sandboxed scene in Studio without network access
+        if: runner.os == 'Linux'
+        run: python tests/run_scene_checks.py
+        env:
+          CV_BROWSER_CHANNEL: chromium
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: actual-scene-browser
+          path: test-artifacts/scene-browser

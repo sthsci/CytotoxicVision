@@ -17,17 +17,22 @@ def test_backend_info():
 
 
 @pytest.mark.parametrize('version, names', [('4.0.9', ['cpsam']), ('4.3', ['cpsam', 'cpsam_v2'])])
-def test_cellpose_model_selection(monkeypatch, version, names):
+def test_cellpose_model_selection(monkeypatch, tmp_path, version, names):
     monkeypatch.setattr(seg, '_version', lambda name: {'cellpose': version, 'torch': '2.10'}.get(name))
     assert seg.backend_info()['cellpose']['models'] == names
     accelerator = SimpleNamespace(is_available=lambda: False)
     torch = SimpleNamespace(cuda=accelerator, backends=SimpleNamespace(mps=accelerator), device=str)
-    models = SimpleNamespace(MODEL_NAMES=names, CellposeModel=lambda **kwargs: kwargs)
+    for name in names:
+        (tmp_path / name).write_bytes(b"synthetic checkpoint")
+    models = SimpleNamespace(MODEL_NAMES=names, CellposeModel=lambda **kwargs:
+                             SimpleNamespace(pretrained_model=str(tmp_path / kwargs['pretrained_model']),
+                                             device=kwargs['device']))
     monkeypatch.setitem(sys.modules, 'torch', torch)
     monkeypatch.setitem(sys.modules, 'cellpose', SimpleNamespace(models=models))
-    assert seg.load_cellpose()['pretrained_model'] == seg.SEGMENTERS['cellpose']['model'] == 'cpsam'
+    assert seg.load_cellpose().pretrained_model == str(tmp_path / 'cpsam')
+    assert seg.SEGMENTERS['cellpose']['model'] == 'cpsam'
     for model in names:
-        assert seg.load_cellpose(model)['pretrained_model'] == model
+        assert seg.load_cellpose(model).pretrained_model == str(tmp_path / model)
     if 'cpsam_v2' not in names:
         with pytest.raises(ValueError, match='checkpoint'):
             seg.load_cellpose('cpsam_v2')
@@ -39,6 +44,99 @@ def test_stardist_cache_error(monkeypatch):
     seg.clear_model_cache()
     with pytest.raises(ValueError, match='Keras cache'):
         seg.segment(np.eye(32), method='stardist')
+
+
+def test_model_availability_is_not_execution_verification(monkeypatch):
+    monkeypatch.setattr(seg, '_version', lambda name: {'cellpose': '4.3rc1', 'torch': '2.16'}.get(name))
+    info = seg.backend_info()['cellpose']
+    assert info['models'] == ['cpsam', 'cpsam_v2']
+    assert info['model_status']['cpsam_v2']['available']
+    assert not info['model_status']['cpsam_v2']['weights_checked']
+    assert not info['model_status']['cpsam_v2']['device_checked']
+    assert info['model_status']['cpdino']['missing'] == ['DINOv3 inference package']
+
+
+@pytest.mark.parametrize('wrong', ['checkpoint', 'device'])
+def test_cellpose_never_silently_substitutes(monkeypatch, tmp_path, wrong):
+    monkeypatch.setattr(seg, '_version', lambda name: {'cellpose': '4.3', 'torch': '2.16'}.get(name))
+    accelerator = SimpleNamespace(is_available=lambda: False)
+    torch = SimpleNamespace(cuda=accelerator, backends=SimpleNamespace(mps=accelerator), device=str)
+    checkpoint = tmp_path / ('cpsam_v2' if wrong == 'checkpoint' else 'cpsam')
+    checkpoint.write_bytes(b'synthetic weights')
+    models = SimpleNamespace(MODEL_NAMES=['cpsam'], CellposeModel=lambda **kwargs:
+                             SimpleNamespace(pretrained_model=str(checkpoint), device='mps' if wrong == 'device' else 'cpu'))
+    monkeypatch.setitem(sys.modules, 'torch', torch)
+    monkeypatch.setitem(sys.modules, 'cellpose', SimpleNamespace(models=models))
+    with pytest.raises(RuntimeError, match='different'):
+        seg.load_cellpose('cpsam', device='cpu')
+
+
+def test_missing_dino_is_actionable_before_loading(monkeypatch):
+    monkeypatch.setattr(seg, '_version', lambda name: {'cellpose': '4.3', 'torch': '2.16'}.get(name))
+    models = SimpleNamespace(MODEL_NAMES=['cpdino'])
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace())
+    monkeypatch.setitem(sys.modules, 'cellpose', SimpleNamespace(models=models))
+    def missing(name):
+        raise ImportError('DINO unavailable')
+    monkeypatch.setattr(seg, 'import_module', missing)
+    with pytest.raises(ImportError, match='requires DINOv3'):
+        seg.load_cellpose('cpdino')
+
+
+def test_model_check_records_exact_weights_without_duplicate_inference(monkeypatch, tmp_path):
+    from hashlib import sha256
+    calls = []
+    checkpoint = tmp_path / 'cpsam'
+    checkpoint.write_bytes(b'synthetic weights')
+    def evaluate(image, **kwargs):
+        calls.append(kwargs)
+        labels = np.zeros(image.shape, np.uint32)
+        labels[30:50, 30:50] = 1
+        return labels, [], []
+    predictor = SimpleNamespace(eval=evaluate, pretrained_model=str(checkpoint), device='cpu')
+    monkeypatch.setattr(seg, 'load_cellpose', lambda model, device: predictor)
+    seg.clear_model_cache()
+    result = seg.check_model('cellpose', model='cpsam', device='cpu', flow_threshold=.3)
+    assert len(calls) == 1
+    assert result['model'] == 'cpsam' and result['device'] == 'cpu'
+    assert result['parameters']['flow_threshold'] == .3
+    assert result['checkpoint_files'] == [{'name': 'cpsam', 'bytes': 17,
+                                          'sha256': sha256(b'synthetic weights').hexdigest()}]
+    assert result['validation'] == 'synthetic execution only'
+    assert result['object_count'] == 1
+    changed = seg.check_model('cellpose', model='cpsam', device='cpu', flow_threshold=.4)
+    assert changed['signature'] != result['signature']
+    json.dumps(result, allow_nan=False)
+    seg.clear_model_cache()
+
+
+def test_checkpoint_provenance_follows_loaded_weights(monkeypatch, tmp_path):
+    from hashlib import sha256
+    checkpoint = tmp_path / 'cpsam'
+    checkpoint.write_bytes(b'first weights')
+    loads = []
+
+    def load(model, device):
+        loads.append(checkpoint.read_bytes())
+        return SimpleNamespace(pretrained_model=str(checkpoint), device='cpu',
+                               eval=lambda image, **options: (np.zeros(image.shape, np.uint32), [], []))
+
+    monkeypatch.setattr(seg, 'load_cellpose', load)
+    seg.clear_model_cache()
+    try:
+        seg.segment(np.eye(32), model='cpsam', device='cpu')
+        checkpoint.write_bytes(b'second, updated weights')
+        # Reporting a completed prediction describes the model loaded then.
+        old = seg.model_provenance('cellpose', model='cpsam', device='cpu')
+        assert old['checkpoint_files'][0]['sha256'] == sha256(b'first weights').hexdigest()
+        assert loads == [b'first weights']
+        # The next prediction must reload the changed file and update its record.
+        seg.segment(np.eye(32), model='cpsam', device='cpu')
+        new = seg.model_provenance('cellpose', model='cpsam', device='cpu')
+        assert new['checkpoint_files'][0]['sha256'] == sha256(b'second, updated weights').hexdigest()
+        assert loads == [b'first weights', b'second, updated weights']
+    finally:
+        seg.clear_model_cache()
 
 
 def test_watershed():
@@ -200,6 +298,8 @@ def test_predictors(monkeypatch, tmp_path):
 
 def test_model_controls(monkeypatch):
     class Predictor:
+        _cv_weight_snapshot = ()
+
         def predict_instances(self, image, **params):
             assert params["n_tiles"] == (2, 3) and params["scale"] == 1.5 and not params["sparse"]
             return np.zeros(image.shape, dtype=np.uint32), None
@@ -216,6 +316,8 @@ def test_model_controls(monkeypatch):
 
 def test_stardist_input(monkeypatch):
     class Predictor:
+        _cv_weight_snapshot = ()
+
         def predict_instances(self, image, **params):
             assert image.max() == 1
             assert params == {"prob_thresh": 0.38, "nms_thresh": 0.4}

@@ -5,8 +5,12 @@
 !README.md
 !docker/
 !docker/requirements.txt
+!docker/visualization-requirements.txt
 !docker/entrypoint.py
 !docker/check.py
+!docker/check_workers.py
+!docker/check_scene.py
+!docker/trackmate-pom.xml
 !src/
 !src/cytotoxicvision/
 !src/cytotoxicvision/*.py

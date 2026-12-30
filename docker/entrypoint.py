@@ -29,6 +29,7 @@ def warmup():
     y, x = np.ogrid[:128, :128]
     image = np.exp(-((y-64)**2 + (x-64)**2) / 250).astype('float32')
     for method, name in [('cellpose', 'cpsam'), ('cellpose', 'cpsam_v2'),
+                         ('cellpose', 'cpdino'), ('cellpose', 'cpdino-vitb'),
                          ('stardist', '2D_versatile_fluo'),
                          ('stardist', '2D_paper_dsb2018')]:
         print(f'Preparing {name}…', flush=True)
