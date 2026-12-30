@@ -180,6 +180,7 @@ def test_actual_child_process_exports_scene_bundle(tmp_path, view, transparent, 
     page = (destination / "scene.html").read_text()
     assert "OfflineLocalView.load" in page and "cv-scene-caption" in page and "display-only thickness" in page
     assert 'id="cv-scene-view"' in page
+    assert page.index('http-equiv="Content-Security-Policy"') < page.index("<script")
     assert ("No detections in this frame" in page) if empty else ("A:107" in page and "B:112" in page)
     assert (destination / "scene.vtm").exists()
     import pyvista as pv

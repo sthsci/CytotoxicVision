@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-from PyQt6.QtCore import QEvent, QUrl
+from PyQt6.QtCore import QEvent, QTimer, Qt, QUrl
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
@@ -26,6 +26,10 @@ class EditorWindow(QMainWindow):
         super().__init__()
         self.session = session
         self._close_accepted = False
+        self._viewers = set()
+        self._viewer_check = QTimer(self)
+        self._viewer_check.setInterval(250)
+        self._viewer_check.timeout.connect(self.check_viewers)
         self.setWindowTitle('CytotoxicVision · segmentation correction')
         self.resize(1440, 960)
         self.view = QWebEngineView(self)
@@ -35,7 +39,38 @@ class EditorWindow(QMainWindow):
         self.setCentralWidget(self.view)
         self.profile.downloadRequested.connect(self.download)
         self.page.windowCloseRequested.connect(self.accept_close)
+        self.page.newWindowRequested.connect(self.open_viewer)
         self.view.setUrl(QUrl(session.url))
+
+    def open_viewer(self, request):
+        if self._close_accepted or not self.session.thread.is_alive():
+            return
+        viewer = QWebEngineView(self)
+        viewer.setWindowFlag(Qt.WindowType.Window)
+        viewer.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        viewer.setWindowTitle('CytotoxicVision · Interactive scene')
+        viewer.resize(1200, 900)
+        page = EditorPage(self.profile, viewer)
+        viewer.setPage(page)
+        page.newWindowRequested.connect(self.open_viewer)
+        page.windowCloseRequested.connect(viewer.close)
+        viewer.destroyed.connect(lambda: self._viewers.discard(viewer))
+        self._viewers.add(viewer)
+        self._viewer_check.start()
+        request.openIn(page)
+        viewer.show()
+
+    def close_viewers(self):
+        self._viewer_check.stop()
+        for viewer in tuple(self._viewers):
+            viewer.close()
+        self._viewers.clear()
+
+    def check_viewers(self):
+        if not self._viewers:
+            self._viewer_check.stop()
+        elif not self.session.thread.is_alive():
+            self.close_viewers()
 
     def download(self, request):
         filename, _ = QFileDialog.getSaveFileName(
@@ -55,6 +90,7 @@ class EditorWindow(QMainWindow):
 
     def closeEvent(self, event):
         if self._close_accepted:
+            self.close_viewers()
             self.session.close()
             event.accept()
         else:

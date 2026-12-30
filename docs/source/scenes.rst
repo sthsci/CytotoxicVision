@@ -43,6 +43,8 @@ The export captures one selected frame, with trajectory trails leading up to
 that frame. Open ``scene.html`` in a browser to rotate, pan and zoom. The file
 is self-contained and works offline independently of Studio. Use the PNG for
 a fixed view in a figure or slide; its transparency option applies to the PNG.
+A scene opened from Studio includes **Return to Studio**. In the Qt desktop
+application it opens in a separate viewer window.
 
 A new export needs a new destination. If masks, tracks or analysis decisions
 change during rendering, reload the current revision and export again. Review

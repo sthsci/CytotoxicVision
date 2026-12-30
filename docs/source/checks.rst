@@ -35,6 +35,16 @@ The container renderer also passed with networking disabled, a read-only root,
 a non-root user and only a writable temporary directory. These are software
 and display checks on generated masks, not validation on experimental cells.
 
+The saved HTML was also opened directly from disk in a separate browser context.
+Rendering and rotation passed, and its embedded content policy blocked external
+resources independently of the Studio server.
+
+The desktop scene follow-up recorded **4 passed** in the native Qt environment.
+Target-blank links open a viewer sharing the existing profile while preserving
+the main workspace. Closing the child, its parent or the local session cleans up
+the appropriate windows. The scene browser check also passed in authenticated
+server mode, including return navigation from a separate or shared window.
+
 The earlier local release-candidate run recorded **450 passed and 6 skipped**
 with Python 3.12.7. JavaScript recorded **52 passed**. The final coordinator
 browser check again advanced one movie to contacts while its sibling awaited

@@ -4,7 +4,8 @@ import json
 import subprocess
 import tempfile
 
-from cytotoxicvision import launch_studio
+from cytotoxicvision.experiment import open_experiment
+from cytotoxicvision.studio import StudioSession
 from cytotoxicvision.analysis import AnalysisStore
 from run_analysis_checks import fixture
 
@@ -26,8 +27,10 @@ def main():
             for event in state["contacts"]["episodes"]:
                 state = store.review_contact(base_revision=state["revision"], reviewer="Synthetic fixture",
                                              episode_id=event["id"], contact="confirmed")
-        with launch_studio(root, workspace=workspace, open_browser=False) as session:
-            subprocess.run(["node", str(ROOT / "tests/check_scene_browser.cjs"), session.url, str(artifacts)], check=True, cwd=ROOT)
+        password = "synthetic-scene-server-test-only"
+        with StudioSession(open_experiment(root, workspace=workspace), 0, password=password) as session:
+            url = session.url + "/login/" + password
+            subprocess.run(["node", str(ROOT / "tests/check_scene_browser.cjs"), url, str(artifacts)], check=True, cwd=ROOT)
         output = workspace / "exports" / "scene-01"
         manifest = json.loads((output / "scene_manifest.json").read_text())
         assert manifest["local_frame"] == 3
@@ -35,7 +38,7 @@ def main():
         assert manifest["revision"] == state["revision"]
         for name in ("scene.png", "scene.html", "scene_manifest.json", "render_metadata.json"):
             (artifacts / name).write_bytes((output / name).read_bytes())
-        print("Studio PNG export, sandboxed interactive HTML, camera rotation and mobile layout passed.")
+        print("Studio PNG export, authenticated viewer, standalone offline HTML, rotation, return navigation and mobile layout passed.")
 
 
 if __name__ == "__main__":

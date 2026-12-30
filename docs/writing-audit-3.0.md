@@ -131,3 +131,13 @@ The frozen candidate was rerun after the empty-frame and worker-corruption
 regressions were added: 481 passed and 10 skipped in the base environment,
 31 passed with the renderer installed, and 74 passed in the overlapping worker
 and scheduler run. The validation page now reports those final observed counts.
+
+
+The desktop follow-up adds only observed results: four native Qt checks and
+an authenticated browser check of both return-navigation modes. Scene guidance
+names the separate viewer and Return to Studio control. No scientific measurement
+or performance claim changes.
+
+The final standalone HTML check opens the saved download from disk, verifies
+rotation, and rejects external network requests. The validation text describes
+that browser check separately from the authenticated Studio route.

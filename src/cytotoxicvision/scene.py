@@ -202,15 +202,31 @@ html,body{{margin:0;height:100%;overflow:hidden;background:#f7f9fc}}
 body{{display:grid;grid-template-rows:auto minmax(0,1fr) auto}}
 #cv-scene-view{{grid-row:2;position:relative;min-height:0;min-width:0;overflow:hidden}}
 #cv-scene-caption{{grid-row:1;padding:14px 22px 8px;max-height:24vh;overflow:auto;font:14px/1.45 system-ui,sans-serif;color:#18334b}}
+#cv-scene-return{{float:right;color:#2779b2;margin-left:12px}}
 #cv-scene-caption strong{{font-size:22px}} #cv-scene-caption span{{margin-right:20px}}
 #cv-scene-footer{{grid-row:3;padding:8px 22px 14px;max-height:29vh;overflow:auto;font:13px/1.4 system-ui,sans-serif;color:#18334b;background:#fff}}
 @media(max-width:600px), (max-height:560px){{#cv-scene-caption{{padding:8px 12px 6px;font-size:11px}}#cv-scene-caption strong{{font-size:16px}}#cv-scene-footer{{padding:6px 12px 8px;font-size:11px}}}}
 </style>
-<header id="cv-scene-caption"><strong>{escape(prepared['name'])}</strong><br>{escape(caption)}<br>{legend}</header>
+<header id="cv-scene-caption"><button id="cv-scene-return" type="button" hidden>Return to Studio</button><strong>{escape(prepared['name'])}</strong><br>{escape(caption)}<br>{legend}</header>
 <footer id="cv-scene-footer"><strong>{DISCLAIMER}</strong><br>{escape(description)}<br>Cells: {escape(cells)}<br>{escape(contacts)}<br>Drag to rotate; Shift-drag to pan; scroll to zoom. This snapshot runs offline.</footer>'''
     # The VTK viewer clears its container; captions remain outside its viewport.
     canvas = '<div id="cv-scene-view" class="content"></div>'
-    page = page.replace("</body>", canvas + overlay + "</body>")
+    navigation = """<script>
+if (["http:", "https:"].includes(location.protocol) && location.pathname.startsWith("/scene-export/")) {
+  const back = document.getElementById("cv-scene-return");
+  back.hidden = false;
+  back.onclick = () => history.length > 1 ? history.back() : window.close();
+}
+</script>"""
+    # Keep standalone file:// exports offline too; the upstream bundle creates
+    # optional favicon links dynamically after the static resource check.
+    policy = ("default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; "
+              "style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
+              "worker-src blob:; connect-src 'none'")
+    if "<head>" not in page:
+        raise RuntimeError("PyVista did not produce the expected HTML document head")
+    page = page.replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="' + escape(policy, quote=True) + '">', 1)
+    page = page.replace("</body>", canvas + overlay + navigation + "</body>")
     (destination / "scene.html").write_text(page, encoding="utf-8")
 
 
