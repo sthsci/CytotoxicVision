@@ -1,7 +1,9 @@
 # CytotoxicVision 3.0.0
 
-These notes describe the 3.0 workflow. The previous version DOI belongs to
-2.1.1; the [concept DOI](https://doi.org/10.5281/zenodo.17011640) links the release series.
+30 December 2026 · [GitHub release](https://github.com/sthsci/CytotoxicVision/releases/tag/v3.0.0) · [PyPI 3.0.0](https://pypi.org/project/cytotoxicvision/3.0.0/) · [Zenodo 10.5281/zenodo.25788966](https://doi.org/10.5281/zenodo.25788966)
+
+The [concept DOI](https://doi.org/10.5281/zenodo.17011640) links the release series.
+The previous version DOI remains assigned to 2.1.1.
 
 CytotoxicVision now connects Segmentation, Tracking and Interactions in Studio.
 Two named populations can be analysed with or without a reporter. Contacts-only

@@ -49,6 +49,6 @@ Review that list before starting a remote job.
 
 * `Source and issue tracker <https://github.com/sthsci/CytotoxicVision>`_
 * `Release notes <https://github.com/sthsci/CytotoxicVision/releases>`_
-* `Published CytotoxicVision 2.1.1 <https://doi.org/10.5281/zenodo.25532747>`_
+* `Published CytotoxicVision 3.0.0 <https://doi.org/10.5281/zenodo.25788966>`_
   · `All versions <https://doi.org/10.5281/zenodo.17011640>`_
 * `Preserved 2025 prototype and citation <https://github.com/sthsci/CytotoxicVision/blob/main/README-legacy.md>`_

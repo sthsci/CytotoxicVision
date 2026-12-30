@@ -1,6 +1,34 @@
 Validation record
 ===================
 
+Version 3.0 release validation
+---------------------------------
+
+Release tag ``v3.0.0`` identifies tested commit
+``adbbb8049ec2552ae329e6f4af26f44d582af24c``. All 14
+`application jobs <https://github.com/sthsci/CytotoxicVision/actions/runs/52730754991>`_
+passed, including Linux, macOS and Windows, native desktop windows, actual PyVista
+rendering, browser workflows and Ultrack. Both Linux x86-64 and ARM64
+`Docker checks <https://github.com/sthsci/CytotoxicVision/actions/runs/52730754902>`_
+passed. The `documentation build <https://github.com/sthsci/CytotoxicVision/actions/runs/52730754863>`_
+also passed.
+
+The final local Python suite recorded **490 passed and 11 skipped**. Skips identify
+platform-specific or optional-dependency checks; the actual scene renderer and
+Windows file-sharing case were tested in their respective environments. The
+`Windows regression run <https://github.com/sthsci/CytotoxicVision/actions/runs/52730635776>`_
+passed ten atomic-publication tests and five repetitions of both workflow stopping
+stages. The scene run recorded 31 passed and JavaScript recorded 52 passed.
+These focused checks overlap the full suite.
+
+The `release workflow <https://github.com/sthsci/CytotoxicVision/actions/runs/52733397040>`_
+published identical wheel and source-distribution bytes to GitHub and PyPI.
+The `Zenodo version archive <https://doi.org/10.5281/zenodo.25788966>`_ contains
+all 222 tagged files, each verified byte-for-byte against the release commit.
+The MIT licence, author order and link to concept DOI
+``10.5281/zenodo.17011640`` were checked on the public record. The DOI was added
+to current documentation in a later metadata commit; the release tag was not moved.
+
 Version 3.0 development snapshots
 -----------------------------------
 

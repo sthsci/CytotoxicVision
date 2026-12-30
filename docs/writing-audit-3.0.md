@@ -146,3 +146,10 @@ The Windows validation note records the observed fourth-repetition failure and
 the bounded atomic-replacement fix. It does not reclassify the failed candidate
 as passing. The imaging compatibility note now follows the primary article's
 author listing, Maté Biro. No scientific result or citation identifier changes.
+
+The publication follow-up uses the issued version DOI 10.5281/zenodo.25788966
+from the verified public record. It preserves author order, the MIT licence,
+the concept DOI and historical citations. Final test counts come from the
+490-pass/11-skip run; platform links identify the tested release commit.
+All 222 Zenodo files were compared with that tag. No biological validation claim
+was added, and the release tag remains unchanged.

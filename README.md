@@ -8,7 +8,7 @@
   <a href="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml"><img src="https://github.com/sthsci/CytotoxicVision/actions/workflows/tests.yml/badge.svg?branch=main" alt="Editor checks"></a>
   <a href="https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-4B6B88" alt="MIT licence"></a>
   <br>
-  <a href="https://doi.org/10.5281/zenodo.25532747"><img src="https://img.shields.io/badge/DOI%20v2.1.1-10.5281%2Fzenodo.25532747-14645F" alt="DOI for v2.1.1 · 10.5281/zenodo.25532747"></a>
+  <a href="https://doi.org/10.5281/zenodo.25788966"><img src="https://img.shields.io/badge/DOI%20v3.0.0-10.5281%2Fzenodo.25788966-14645F" alt="DOI for v3.0.0 · 10.5281/zenodo.25788966"></a>
   <a href="https://doi.org/10.5281/zenodo.17011640"><img src="https://img.shields.io/badge/DOI%20all%20versions-10.5281%2Fzenodo.17011640-285E9C" alt="DOI for all versions · 10.5281/zenodo.17011640"></a>
 </p>
 
@@ -24,7 +24,7 @@ Choose **Review masks first** to correct one segmentation per population before 
 
 Export approved cells and trajectories as a PyVista PNG and an interactive HTML scene. The scene retains XY calibration and review identities; the raised 2D masks use display extrusion only. See [scene export](docs/source/scenes.rst) and the [assessment of Maté Biro’s published imaging](docs/biro-imaging-compatibility.md).
 
-The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelines.rst), [interaction methods](docs/source/interactions.rst) and [migration guide](docs/migration-3.0.md). The historical version DOI remains labelled 2.1.1; the concept DOI links the full release series.
+The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelines.rst), [interaction methods](docs/source/interactions.rst) and [migration guide](docs/migration-3.0.md). The [3.0.0 archive](https://doi.org/10.5281/zenodo.25788966) has its own version DOI; the concept DOI links the full release series.
 
 [Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/)
 
@@ -102,7 +102,7 @@ The original 2025 software for NK–target cell tracking and fluorescence analys
 
 ## Citation and licence
 
-Sung, E., Hosty, C., O'Hanlon, D. & Perez-Carrasco, R. (2026). *CytotoxicVision: segmentation, tracking and contact analysis* (version 3.0.0). [Zenodo release series](https://doi.org/10.5281/zenodo.17011640). The [2.1.1 archive](https://doi.org/10.5281/zenodo.25532747) retains its original version DOI.
+Sung, E., Hosty, C., O'Hanlon, D. & Perez-Carrasco, R. (2026). *CytotoxicVision: segmentation, tracking and contact analysis* (version 3.0.0). [Zenodo](https://doi.org/10.5281/zenodo.25788966). The [release series](https://doi.org/10.5281/zenodo.17011640) includes the [2.1.1 archive](https://doi.org/10.5281/zenodo.25532747), which retains its original version DOI.
 
 The software uses the [MIT licence](https://github.com/sthsci/CytotoxicVision/blob/main/LICENSE). The NK cell movies are © 2015 Somanchi SS, McCulley KJ, Somanchi A, Chan LL and Lee DA, *PLOS ONE*, [S1](https://doi.org/10.1371/journal.pone.0141074.s001) and [S2](https://doi.org/10.1371/journal.pone.0141074.s002), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original 2.1.1 recording shows an excerpt of S1 converted to OME-TIFF with derived channels and edited masks. Use these images for annotation practice. [Credits and conversion details](https://github.com/sthsci/CytotoxicVision/blob/main/THIRD_PARTY_NOTICES.md)
 
