@@ -79,9 +79,17 @@ RUN python -m pip install /tmp/cytotoxicvision-*.whl && rm /tmp/cytotoxicvision-
     && python -m pip check
 COPY --from=java /opt/java/openjdk /opt/java/openjdk
 COPY --from=fiji /opt/Fiji.app /opt/Fiji.app
-COPY docker/entrypoint.py docker/check.py docker/check_workers.py ./
+RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri \
+    && rm -rf /var/lib/apt/lists/*
+COPY docker/visualization-requirements.txt ./
+RUN --mount=type=cache,target=/pip-cache \
+    PIP_NO_CACHE_DIR=false python -m pip install --cache-dir /pip-cache --timeout 120 --retries 10 -r visualization-requirements.txt \
+    && python -m pip check
+ENV PYVISTA_OFF_SCREEN=true VTK_DEFAULT_OPENGL_WINDOW=vtkEGLRenderWindow LIBGL_ALWAYS_SOFTWARE=1
+COPY docker/entrypoint.py docker/check.py docker/check_workers.py docker/check_scene.py ./
 RUN --network=none HOME=/tmp KERAS_HOME=/tmp/keras python -I check.py
 RUN --network=none HOME=/tmp KERAS_HOME=/tmp/keras python -I check_workers.py
+RUN --network=none HOME=/tmp python -I check_scene.py
 EXPOSE 8765
 HEALTHCHECK --interval=10s --timeout=4s --start-period=30s --retries=6 \
     CMD python -I -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['CV_PORT']+'/healthz',timeout=3).close()"

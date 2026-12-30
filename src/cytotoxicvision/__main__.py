@@ -61,6 +61,14 @@ def main():
     analyse.add_argument('--export', metavar='NEW_DIRECTORY')
     analyse.add_argument('--stage', choices=('tracking', 'interactions'), default='interactions', help='Export approved tracks alone or reviewed interactions')
     analyse.add_argument('--diagnostic', action='store_true', help='Include unreviewed diagnostic records in the export')
+    scene = sub.add_parser('scene', help='Export approved masks and tracks as PNG and interactive HTML')
+    scene.add_argument('project')
+    scene.add_argument('destination', help='New output directory')
+    scene.add_argument('--frame', type=int, default=0, help='Zero-based local frame')
+    scene.add_argument('--view', choices=('top', 'oblique'), default='oblique')
+    scene.add_argument('--width', type=int, default=1600)
+    scene.add_argument('--height', type=int, default=1200)
+    scene.add_argument('--transparent', action='store_true', help='Transparent PNG background')
     work = sub.add_parser('worker', help='Execute a validated immutable stage task')
     work.add_argument('task')
     job = sub.add_parser('job', help='Inspect, cancel, collect or retry a saved stage job')
@@ -106,6 +114,12 @@ def main():
         from .analysis import AnalysisStore
         with AnalysisStore(args.project) as store:
             result = store.export(args.export, reviewed_only=not args.diagnostic, stage=args.stage) if args.export else store.history() if args.history else store.state()
+            print(json.dumps(result, indent=2, allow_nan=False))
+    elif args.command == 'scene':
+        from .analysis import AnalysisStore
+        with AnalysisStore(args.project) as store:
+            result = store.export_scene(args.destination, frame=args.frame, view=args.view,
+                                        width=args.width, height=args.height, transparent=args.transparent)
             print(json.dumps(result, indent=2, allow_nan=False))
     elif args.command == 'worker':
         from .worker import run

@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   let current, selectedProject, stage="tracking", plane, selectedCell="", playing, dirty=false;
-  let centre=[.5,.5], generation=0, fitted=false, drag;
+  let centre=[.5,.5], generation=0, playbackGeneration=0, fitted=false, drag;
   const palette=["#62b4ff","#ffa65c"];
   const savedKey="cv-analysis-selectedCell";
   const parseCell=value=>{const [population,id]=value.split(":");return {population,track:Number(id)};};
@@ -307,13 +307,15 @@
     if(node)await selectCell(identity(node));
   });
   const seek=async delta=>{stop();$("analysisFrame").value=Math.max(0,Math.min(Number($("analysisFrame").max),Number($("analysisFrame").value)+delta));await frame();};
-  function stop(){if(playing)clearTimeout(playing);playing=null;txt("analysisPlay","Play");}
+  function stop(){playbackGeneration++;if(playing)clearTimeout(playing);playing=null;txt("analysisPlay","Play");}
   async function play(){
     if(playing){stop();return;}
     txt("analysisPlay","Pause");
+    const token=++playbackGeneration;
     const tick=async()=>{
+      if(token!==playbackGeneration)return;
       $("analysisFrame").value=(Number($("analysisFrame").value)+1)%(Number($("analysisFrame").max)+1);
-      try{await frame();playing=setTimeout(tick,180);}catch(e){stop();message(e.message,true);}
+      try{await frame();if(token===playbackGeneration)playing=setTimeout(tick,180);}catch(e){if(token===playbackGeneration){stop();message(e.message,true);}}
     };
     playing=setTimeout(tick,180);
   }
@@ -404,6 +406,25 @@
   $("analysisExport").onclick=safe(async()=>{
     const result=await post("analysis_export",{...address(),destination:$("analysisExportName").value,reviewed_only:$("analysisReviewedOnly").checked,stage:$("analysisExportStage").value});
     txt("analysisExportPath",result.directory);message("Saved revision "+result.revision+" to "+result.directory);
+  });
+  $("sceneExport").onclick=safe(async()=>{
+    if(dirty)throw Error("Save population settings before exporting a scene.");
+    stop();
+    const [width,height]=$("sceneSize").value.split(",").map(Number);
+    const result=await job("analysis_export_scene",{...address(),destination:$("sceneExportName").value,
+      base_revision:current.revision,frame:Number($("analysisFrame").value),view:$("sceneView").value,
+      width,height,transparent:$("sceneTransparent").checked});
+    txt("sceneExportPath",result.directory);
+    const links=$("sceneExportLinks");links.replaceChildren();
+    for(const [label,url,download] of [["Download PNG",result.image_url,"scene.png"],
+      ["Open interactive scene",result.scene_url,null],["Save interactive HTML",result.scene_url,"scene.html"],
+      ["Export metadata",result.manifest_url,"scene_manifest.json"]]){
+      const link=elt("a",label);link.href=url;
+      if(download)link.download=download;else{link.target="_blank";link.rel="noopener";}
+      links.append(link);
+    }
+    $("sceneExportPreview").src=result.image_url;$("sceneExportPreview").hidden=false;
+    message("Saved image and interactive scene from revision "+result.revision+" to "+result.directory);
   });
   let preparedJob, executionTimer;
   const executionFields={kind:["Destination","select",["local","ssh","pbs","slurm"]],host:["Trusted SSH host alias","text"],

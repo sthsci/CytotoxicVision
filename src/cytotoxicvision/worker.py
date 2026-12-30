@@ -650,20 +650,33 @@ def inspect_batch(path):
         elif record.get("state") == "running":
             try:
                 with lock(safe_path(task, ".worker.lock"), blocking=False):
-                    record.update(state="failed", error="Worker stopped before completing its output")
-                    atomic_json(safe_path(task, "state.json"), record)
+                    # The worker may have committed its result after the first
+                    # snapshot and released the lock before this inspection.
+                    finished = completion(task)
+                    if finished:
+                        record.update(finished)
+                    else:
+                        record.update(read_json(safe_path(task, "state.json", must_exist=True)))
+                        if record.get("state") == "running":
+                            record.update(state="failed", error="Worker stopped before completing its output")
+                            atomic_json(safe_path(task, "state.json"), record)
             except sqlite3.OperationalError:
                 pass
+            except (OSError, ValueError, RuntimeError) as exc:
+                record.update(state="failed", error=str(exc))
         result["tasks"].append(record)
-    if result["state"] == "completed" and any(r["state"] == "failed" for r in result["tasks"]):
-        result["state"] = "running" if any(r["state"] in ("running", "submitted") for r in result["tasks"]) else "failed"
     if result["state"] == "running":
         try:
             with lock(safe_path(path.parent, ".batch.lock"), blocking=False):
-                if not any(r["state"] == "running" for r in result["tasks"]):
+                # Read again under the lock: a final cancelled/completed state
+                # can replace the earlier running snapshot while we inspect tasks.
+                result.update(read_json(safe_path(path.parent, "batch-state.json", must_exist=True)))
+                if result["state"] == "running" and not any(r["state"] == "running" for r in result["tasks"]):
                     result["state"] = "failed"
         except sqlite3.OperationalError:
             pass
+    if result["state"] == "completed" and any(r["state"] == "failed" for r in result["tasks"]):
+        result["state"] = "running" if any(r["state"] in ("running", "submitted") for r in result["tasks"]) else "failed"
     return result
 
 

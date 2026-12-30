@@ -72,3 +72,17 @@ the x86-only `-m64` flag and otherwise uses the upstream Makefile. It uses Eigen
 3.3.9, commit `0fd6b4f71dd85b2009ee4d1aeb296e2c11fc9d68`. Eigen's MPL 2.0 notice
 and the native dependency licences are retained under
 `/usr/share/licenses/btrack/native` in the image.
+
+
+## PyVista scene exports
+
+The optional renderer uses PyVista, VTK, trame-pyvista, trame-vtk, Trame and
+nest-asyncio2. The Python distribution declares these as dependencies; it does
+not vendor their implementations. The full container retains the licence files
+installed by their wheels. Generated interactive HTML includes the upstream
+VTK viewer JavaScript with CytotoxicVision captions and scene data.
+
+The scene examples in the documentation use generated masks and contact-review
+fixtures. The Maté Biró imaging assessment links the original publications and
+movies; no figures, movie files or experimental images from those publications
+are bundled with this release.

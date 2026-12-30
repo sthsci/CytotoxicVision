@@ -22,6 +22,8 @@ CytotoxicVision connects segmentation, trajectory correction and pair-specific c
 
 Choose **Review masks first** to correct one segmentation per population before tracking. Choose **Combine masks with Ultrack** to combine aligned segmentation candidates, then review the selected boundaries and trajectories. Both routes use the same interaction review and exports. Measurements describe apparent 2D contact; proximity or a reporter change alone does not establish a killing event.
 
+Export approved cells and trajectories as a PyVista PNG and an interactive HTML scene. The scene retains XY calibration and review identities; the raised 2D masks use display extrusion only. See [scene export](docs/source/scenes.rst) and the [assessment of Maté Biró’s published imaging](docs/biro-imaging-compatibility.md).
+
 The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelines.rst), [interaction methods](docs/source/interactions.rst) and [migration guide](docs/migration-3.0.md). The historical version DOI remains labelled 2.1.1; the concept DOI links the full release series.
 
 [Quick start](#quick-start) · [Use your own data](#use-your-own-data) · [Documentation](https://sthsci.github.io/CytotoxicVision/) · [PyPI](https://pypi.org/project/cytotoxicvision/)
@@ -31,7 +33,7 @@ The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelin
 Install the desktop, Cellpose and tracking components in a fresh Python 3.11 environment:
 
 ```bash
-python -m pip install "cytotoxicvision[desktop,cellpose,tracking]==3.0.0" "cellpose==4.3"
+python -m pip install "cytotoxicvision[desktop,cellpose,tracking,visualization]==3.0.0" "cellpose==4.3"
 cytotoxicvision studio images --workspace analysis
 ```
 
@@ -46,7 +48,7 @@ From a checkout containing the 3.0 changes, use a separate Python environment:
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[desktop,processing,tracking]"
+python -m pip install -e ".[desktop,processing,tracking,visualization]"
 cytotoxicvision studio images --workspace analysis
 ```
 
@@ -89,6 +91,7 @@ Omit `--masks masks.tif --mask-axes TYX` to start with empty masks. Run `cytotox
 | --- | --- |
 | Import multichannel TIFF, ND2 or CZI files | [Formats and axes](https://sthsci.github.io/CytotoxicVision/import.html) |
 | Review two populations, tracks and interactions | [Two complete tutorials](docs/source/pipelines.rst) |
+| Export a PNG or interactive PyVista scene | [Scene export](https://sthsci.github.io/CytotoxicVision/scenes.html) |
 | Process a batch or compare segmentation methods | [Studio](https://sthsci.github.io/CytotoxicVision/studio.html) |
 | Train Cellpose on approved masks and test it on separate fields | [Training and evaluation](https://sthsci.github.io/CytotoxicVision/learning.html) |
 | Work in Python, Jupyter or napari | [Python API](https://sthsci.github.io/CytotoxicVision/api.html) · [Editor notebook](https://github.com/sthsci/CytotoxicVision/blob/main/notebooks/mask_editor.ipynb) · [napari](https://github.com/sthsci/CytotoxicVision/blob/main/docs/napari-plugin.md) |

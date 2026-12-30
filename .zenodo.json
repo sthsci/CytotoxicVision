@@ -1,7 +1,7 @@
 {
   "title": "CytotoxicVision: segmentation, tracking and contact analysis",
   "upload_type": "software",
-  "description": "CytotoxicVision organises microscopy acquisitions and provides two reviewable workflows: correct segmentation masks before tracking, or combine candidate segmentations with Ultrack and then review the selected masks and trajectories. Contact episodes retain simultaneous partners, uncertainty and review history. Optional outcome review separates observed target death from individual or collaborative attribution. Work can run locally or through explicitly configured SSH, PBS and Slurm workers. Synthetic tests verify software behaviour; biological accuracy requires independent assay validation.",
+  "description": "CytotoxicVision organises microscopy acquisitions and provides two reviewable workflows: correct segmentation masks before tracking, or combine candidate segmentations with Ultrack and then review the selected masks and trajectories. Contact episodes retain simultaneous partners, uncertainty and review history. Optional outcome review separates observed target death from individual or collaborative attribution. Work can run locally or through explicitly configured SSH, PBS and Slurm workers. PyVista exports show approved 2D masks and trajectories as PNG and offline interactive scenes; display thickness does not represent measured depth. Synthetic tests verify software behaviour; biological accuracy requires independent assay validation.",
   "creators": [
     {
       "name": "Sung, Elephes"

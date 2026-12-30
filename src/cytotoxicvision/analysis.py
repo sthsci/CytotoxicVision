@@ -459,6 +459,13 @@ class AnalysisStore:
                              mean_intensity=float(values.mean()) if values.size and np.isfinite(values).all() else None))
         return rows
 
+    def export_scene(self, destination, *, frame=0, base_revision=None, view="oblique",
+                     width=1600, height=1200, transparent=False, progress=None):
+        """Save a PNG and an interactive HTML scene from approved 2D masks and tracks."""
+        from .scene_export import export_scene
+        return export_scene(self, destination, frame=frame, base_revision=base_revision,
+                            view=view, width=width, height=height, transparent=transparent, progress=progress)
+
     def export(self, destination, *, reviewed_only=True, stage="interactions"):
         from .interactions import export_tables
         from .tracking import track_labels

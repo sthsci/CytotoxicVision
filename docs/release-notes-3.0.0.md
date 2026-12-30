@@ -45,6 +45,15 @@ and deaths. Settings, calibration, source frames, revisions and correction histo
 are retained. Track-only exports allow analysis to stop after trajectory review.
 Reviewed and diagnostic exports remain distinct.
 
+PyVista exports add a PNG and a standalone interactive HTML scene for the selected
+frame. Approved cell identities, observed trajectory segments, contact review
+states and XY calibration accompany the view. A manifest records the analysis
+revision, rendering settings and file hashes. Raised masks use display extrusion;
+no volumetric cell shape or contact measurement is inferred. The optional
+`visualization` extra supplies the renderer, and the full Docker image includes it.
+See [scene exports](source/scenes.rst) and the [published-imaging compatibility
+assessment](biro-imaging-compatibility.md).
+
 Existing schema-1 projects open without rewriting imported data. New analysis
 uses additive sidecars. See the [migration guide](migration-3.0.md),
 [two worked tutorials](source/pipelines.rst), [API](source/analysis_api.rst)

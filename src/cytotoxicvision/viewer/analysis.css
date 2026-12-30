@@ -26,3 +26,6 @@
 
 .executionGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 14px}
 #exec-report{max-height:320px;background:#f4f7fb;padding:12px}
+
+#sceneExportPreview { width: 100%; height: auto; margin-top: .8rem; border-radius: .4rem; }
+#sceneExportLinks { flex-wrap: wrap; gap: .6rem; }

@@ -11,6 +11,7 @@ This release connects segmentation, trajectory review and contact analysis in St
 - Added stage execution profiles for local, SSH, PBS and Slurm workers, prepared transfer previews, persisted receipts, validated results and selective recovery.
 - Added review gates, independent movie progression, selected-boundary correction and comparison before adopting a rerun. Changed evidence invalidates dependent results.
 - Added calibrated exports, stable identifiers, cell histories and replayable trajectory corrections. Existing mask projects use additive analysis sidecars.
+- Added PyVista PNG and offline interactive HTML exports with calibrated XY, persistent identities, reviewed contact annotations and hashed provenance. Raised 2D masks use display extrusion only.
 - Updated Docker workers, the macOS launcher, installation guidance, two worked tutorials, synthetic examples and the captioned recording.
 
 The [validation record](docs/source/checks.rst) distinguishes executed software and model checks from simulated remote operations. Synthetic examples do not establish biological accuracy. See the [release notes](docs/release-notes-3.0.0.md) and [migration guide](docs/migration-3.0.md).

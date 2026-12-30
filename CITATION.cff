@@ -3,7 +3,7 @@ message: "If you use CytotoxicVision 3.0.0, cite this software using the metadat
 type: software
 title: "CytotoxicVision: segmentation, tracking and contact analysis"
 version: 3.0.0
-date-released: 2026-12-29
+date-released: 2026-12-30
 identifiers:
   - type: doi
     value: 10.5281/zenodo.17011640

@@ -16,6 +16,11 @@ assert cv.__version__ == importlib.metadata.version('cytotoxicvision') == '3.0.0
 for asset in ('studio.html','studio.js','analysis.js','workflow.js','analysis.css','index.html','app.js'):
     assert resources.files('cytotoxicvision').joinpath('viewer',asset).is_file(), asset
 assert resources.files('cytotoxicvision').joinpath('napari.yaml').is_file()
+assert callable(AnalysisStore.export_scene)
+assert 'visualization' in importlib.metadata.metadata('cytotoxicvision').get_all('Provides-Extra')
+for module in ('scene.py', 'scene_export.py'):
+    assert resources.files('cytotoxicvision').joinpath(module).is_file()
+assert 'sceneExport' in resources.files('cytotoxicvision').joinpath('viewer', 'studio.html').read_text(encoding='utf-8')
 with TemporaryDirectory(prefix='cv-wheel-check-') as temporary:
     root=Path(temporary).resolve()
     raw=np.zeros((3,2,32,32),np.uint16);raw[:,0,8:14,8:14]=100;raw[:,1,8:14,14:20]=100

@@ -48,3 +48,86 @@ The recording description reports the whole measured processing wait, including 
 The release README now gives 3.0 installation commands and features the recorded synthetic workflow. Historical media and the 2.1.1 DOI remain explicitly identified. A release-specific 3.0 DOI is added only after inspecting the issued Zenodo record.
 
 The final candidate counts identify the actual local suite (450 passed, 6 skipped), JavaScript (52 passed) and the overlapping execution audit (91 passed). The first passing Docker CI run is linked by its own identity; it is not presented as validation of a later commit. Native Windows and live cluster evidence remain separate.
+
+
+## Publication-based imaging compatibility note
+
+Draft mode was applied to `biro-imaging-compatibility.md` and its short link in
+`source/pipelines.rst`. The eLife 2020 article, movie captions and licence were
+read directly. The 2026 Cell Reports record was verified through the publisher
+and PubMed; inaccessible methods and supplementary metadata remain explicitly
+unverified. No biological accuracy, successful analysis or raw-data availability
+is inferred from a published movie.
+
+The draft separates raw fluorescence from rendered colour, acquisition time
+from playback time, and 2D proximity from volumetric contact. It also records
+the current two-population limit and treats extrusion as presentation. Published
+numbers and identifiers are retained. No media were downloaded, no original
+project was changed, and no researcher was contacted for this assessment.
+
+The Academic Humanizer draft audit found no removal patterns, punctuation
+dashes, long sentences or undefined coined labels. Its three scope candidates
+were reviewed: two state evidential limits and one describes a conditional
+software trial. They make no new biological claim.
+
+
+## Scene export guide
+
+Draft mode was applied to `source/scenes.rst` and its index links. The documented
+Studio labels, CLI arguments and revision checks were compared with
+`scene_export.py`, `analysis.py`, `__main__.py` and the interface. Renderer
+behaviour was checked against its implementation contract; executed graphics
+and offline-browser results remain the responsibility of the validation record.
+
+The guide identifies the measured XY footprint and calibration separately from
+constant cosmetic extrusion. It retains missing times and trajectory gaps,
+distinguishes current contact proposals from reviewed decisions, and avoids
+claims of measured depth, cell volume or causal killing. Installation and export
+examples use the actual command and API names. No benchmark or biological
+performance result is introduced.
+
+The scene-guide audit found no removal patterns or undefined labels. The word
+“confirmed” is a named review state. JSON filenames, code parentheses and the
+reStructuredText table/step syntax were retained as user instructions; the
+plain-text checker’s sentence-length and work-log candidates concern those
+formats. The Sphinx build with warnings treated as errors and the whitespace
+check passed for the new guide and links.
+
+
+## Scene summary review
+
+Revision mode was applied to the new scene paragraphs in `README.md` and
+`release-notes-3.0.0.md`. Their claims were compared with the export API,
+Studio controls and renderer contract. The summaries distinguish the saved
+2D masks and XY calibration from cosmetic extrusion. They retain the
+requirement for approved identities and make no clinical or biological
+performance claim.
+
+The extracted prose passed the Academic Humanizer audit with no removal
+patterns, evidence placeholders, undefined labels, punctuation dashes or
+sentences above 35 words. No scientific numbers, citations or author order
+were changed. The installation statements depend on the matching rendering
+extra and Docker dependencies.
+
+Separate integration regressions examine selected-mask changes during export,
+late cancellation and agreement between checked and downloaded bytes. These
+checks use a fixture renderer; graphics, offline-browser and platform checks
+belong in the validation record with their executed results.
+
+
+## Final scene validation record
+
+The added validation paragraphs were checked against the recorded 480-pass,
+9-skip application run, 16 focused export checks, 73 worker/scheduler checks
+and executed browser scene test. Counts identify overlapping runs separately.
+The Academic Humanizer audit found no removal-pattern candidates or missing
+evidence placeholders. Software-test names and reStructuredText tables remain
+literal descriptions of the validation record. The release metadata identifies
+PNG and interactive HTML as presentations of 2D masks; no measured depth or
+biological performance claim was added. The citation date is 30 December 2026.
+
+
+The frozen candidate was rerun after the empty-frame and worker-corruption
+regressions were added: 481 passed and 10 skipped in the base environment,
+31 passed with the renderer installed, and 74 passed in the overlapping worker
+and scheduler run. The validation page now reports those final observed counts.

@@ -202,6 +202,16 @@
 <button id="attributionSave">Save attribution with evidence</button></details></div>
 </div>
 <details open><summary>Export</summary><label>Result stage<select id="analysisExportStage" name="cv-studio-analysisExportStage" autocomplete="off"><option value="tracking">Approved trajectories</option><option value="interactions" selected>Reviewed interactions</option></select></label><label>New folder name<input id="analysisExportName" value="reviewed-results-01" name="cv-studio-analysisExportName" autocomplete="off"></label><label class="inline"><input id="analysisReviewedOnly" type="checkbox" checked name="cv-studio-analysisReviewedOnly" autocomplete="off">Reviewed records only</label><button id="analysisExport">Export reviewed results</button><p id="analysisExportPath"></p></details>
+<details><summary>PyVista image and interactive scene</summary>
+<p>Render the current frame with approved cell identities and trajectories. Raised masks show 2D boundaries with display extrusion only.</p>
+<label>New folder name<input id="sceneExportName" value="scene-01" name="cv-studio-sceneExportName" autocomplete="off"></label>
+<label>View<select id="sceneView" name="cv-studio-sceneView" autocomplete="off"><option value="oblique">Oblique presentation</option><option value="top">Top view</option></select></label>
+<label>Image size<select id="sceneSize" name="cv-studio-sceneSize" autocomplete="off"><option value="1600,1200">1600 × 1200</option><option value="2400,1800">2400 × 1800</option><option value="3200,2400">3200 × 2400</option></select></label>
+<label class="inline"><input id="sceneTransparent" type="checkbox" name="cv-studio-sceneTransparent" autocomplete="off">Transparent PNG background</label>
+<button id="sceneExport">Export PNG and interactive HTML</button>
+<p id="sceneExportPath"></p><div id="sceneExportLinks" class="row"></div>
+<img id="sceneExportPreview" alt="Exported PyVista view of approved 2D cell masks" hidden>
+</details>
 </aside>
 </div>
 <details id="executionPanel"><summary>Execution profiles and jobs</summary><div id="executionContent"></div></details>

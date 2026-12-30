@@ -14,6 +14,7 @@ are separate, optional decisions.
 * Follow the :doc:`two worked tutorials <pipelines>` for the complete routes.
 * Use :doc:`studio` to prepare an experiment and :doc:`editor` to correct masks.
 * See :doc:`interactions` for formulas, units, missing data and outcome semantics.
+* Export a figure or rotatable HTML presentation with :doc:`scenes`.
 * Use :doc:`execution` for local, SSH, PBS and Slurm jobs, or :doc:`api` for Python.
 * Watch the :ref:`3.0 Cellpose and review recording <review-first-recording>`.
   The :ref:`2.1.1 recording <screen-recording>` and :doc:`NK cell tutorial <demo>`
@@ -27,6 +28,7 @@ are separate, optional decisions.
    Studio <studio>
    Mask editor <editor>
    Interaction methods and exports <interactions>
+   Images and interactive scenes <scenes>
    Execution and recovery <execution>
    Python API <api>
    Import <import>

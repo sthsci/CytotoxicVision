@@ -256,7 +256,8 @@ def test_cancelled_task_retry_preserves_completed_sibling(tmp_path):
     (first / "cancel.request").touch()
     job = tmp_path / "job"
     scheduler.submit(job, [first, second], {})
-    assert terminal(job)["state"] == "cancelled"
+    result = terminal(job)
+    assert result["state"] == "cancelled", json.dumps(result, indent=2)
     assert (second / "completion.json").exists()
     completed_before = (second / "completion.json").read_bytes()
     retried = scheduler.retry(job)

@@ -205,6 +205,35 @@ uses the same separate model downloads described above.
 See :doc:`demo` for the complete exercise and :doc:`learning` for a
 donor-level split, loss interpretation and model comparison.
 
+PNG and interactive scene exports
+----------------------------------
+
+The application image includes PyVista scene export. After approving current
+tracks for both populations, export a PNG and a self-contained HTML snapshot
+from the analysis view. The HTML viewer supports rotation, panning and zooming
+without a server or network connection. The bundle also contains VTK geometry,
+calibration, review state, software versions and file checksums. See
+:doc:`scenes` for the export controls and interpretation limits.
+
+Cell footprints preserve the measured XY masks. Their constant display
+thickness does not measure cell depth. Contact proposals remain labelled as
+proposals; exporting a figure does not approve them.
+
+The base Python library does not install VTK. Add rendering to a native Python
+environment with:
+
+.. code-block:: console
+
+   python -m pip install "cytotoxicvision[visualization]"
+
+The ``all`` extra includes these packages. The container pins PyVista 0.49.3,
+VTK 9.7.3, trame 4.0.0, trame-pyvista 0.3.8 and trame-vtk 2.11.17, along with
+the synchronous export dependency ``nest-asyncio2`` 1.7.4. It uses Mesa EGL
+software rendering without an X server or GPU. A native Linux installation
+also needs EGL and Mesa runtime libraries; on Debian or Ubuntu these are
+``libegl1``, ``libegl-mesa0`` and ``libgl1-mesa-dri``. The macOS application
+uses the packaged Linux renderer through Docker.
+
 Headless worker images
 ----------------------
 
@@ -287,6 +316,8 @@ Build and validation checks
 The image build performs offline synthetic checks of import, thresholding,
 StarDist construction, all four real trackers and the Ultrack candidate route.
 It also reopens a completed headless task and verifies its output checksums.
+The scene check renders a real PNG and interactive HTML with networking
+disabled, reopens the VTK geometry and verifies the exported checksums.
 These checks do not download research data or pretrained model weights.
 The Docker workflow runs on Linux x86-64 and ARM64 runners when triggered,
 then exercises review persistence across a container restart. Consult the

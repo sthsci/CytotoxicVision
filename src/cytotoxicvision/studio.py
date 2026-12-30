@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import atexit
 from contextlib import closing
+import hashlib
 import json
 from pathlib import Path
 import secrets
 import sqlite3
 import threading
 import webbrowser
+from urllib.parse import quote, unquote, urlsplit
 
 import numpy as np
 import tifffile
@@ -148,6 +150,14 @@ class _Studio:
             if "train_loss" in event:
                 self.job["history"] = [*self.job["history"], event]
 
+        if action == "analysis_export_scene":
+            store = self.analysis(data["name"], data.get("folder", "segmentations"))
+            arguments = {k: v for k, v in data.items() if k not in ("name", "folder", "destination")}
+            destination = _child(_child(self.workspace, "exports"), data["destination"])
+            result = store.export_scene(destination, **arguments, progress=progress)
+            prefix = "/scene-export/" + quote(destination.name, safe="") + "/"
+            return dict(result, image_url=prefix + "scene.png", scene_url=prefix + "scene.html",
+                        manifest_url=prefix + "scene_manifest.json")
         if action in ("analysis_track", "analysis_detect", "analysis_selected_prepare"):
             store = self.analysis(data["name"], data.get("folder", "segmentations"))
             arguments = {k: v for k, v in data.items() if k not in ("name", "folder")}
@@ -258,7 +268,7 @@ class _Studio:
                 return {}
             if self.job.get("busy"):
                 raise ValueError("Wait for the current job to finish")
-            if action in ("run", "preview", "thresholds", "curate", "train", "evaluate", "check_model", "adopt", "nk", "analysis_track", "analysis_detect", "analysis_selected_prepare", "candidate_prepare", "workflow_prepare", "workflow_approve") or (action == "workflow_operate" and data.get("operation") != "status"):
+            if action in ("run", "preview", "thresholds", "curate", "train", "evaluate", "check_model", "adopt", "nk", "analysis_track", "analysis_detect", "analysis_selected_prepare", "analysis_export_scene", "candidate_prepare", "workflow_prepare", "workflow_approve") or (action == "workflow_operate" and data.get("operation") != "status"):
                 self.cancel.clear()
                 self.job = dict(busy=True, history=[], action=action)
                 self.worker = threading.Thread(target=self._worker, args=(action, data), daemon=False)
@@ -427,6 +437,37 @@ class StudioSession:
                 return True
 
             def get(self):
+                if urlsplit(self.path).path.startswith("/scene-export/"):
+                    try:
+                        parts = urlsplit(self.path).path.removeprefix("/scene-export/").split("/")
+                        if len(parts) != 2:
+                            raise ValueError("Choose a saved scene export")
+                        folder, name = map(unquote, parts)
+                        if name not in ("scene.png", "scene.html", "scene_manifest.json"):
+                            raise ValueError("Unknown scene file")
+                        directory = _child(_child(studio.workspace, "exports"), folder)
+                        path = _child(directory, name)
+                        manifest = read_json(_child(directory, "scene_manifest.json"))
+                        if (not isinstance(manifest, dict) or manifest.get("kind") != "pyvista_scene"
+                                or not isinstance(manifest.get("files"), dict)):
+                            raise ValueError("Choose a saved scene export")
+                        body = path.read_bytes()
+                        if name != "scene_manifest.json" and manifest["files"].get(name) != hashlib.sha256(body).hexdigest():
+                            raise ValueError("Scene file changed after export")
+                        if name != "scene.html":
+                            return self.send(200, body, mime="image/png" if name == "scene.png" else "application/json; charset=utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/html; charset=utf-8")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        # Standalone VTK scripts run in an opaque origin without Studio API access.
+                        self.send_header("Content-Security-Policy", "sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src blob:; connect-src 'none'; frame-ancestors 'none'")
+                        self.end_headers()
+                        self.wfile.write(body)
+                    except (ValueError, OSError, KeyError):
+                        self.send(404, {"error": "Scene export is missing or changed"})
+                    return
                 if self.path.startswith("/editor/"):
                     if self._select_editor():
                         super().get()

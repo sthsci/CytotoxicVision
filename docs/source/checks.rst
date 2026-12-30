@@ -4,12 +4,38 @@ Validation record
 Version 3.0 development snapshots
 -----------------------------------
 
-The following checks were recorded during development on 29 December 2026.
+The following checks were recorded during development on 29–30 December 2026.
 They are snapshots, not a claim that every dependency, platform or release
 artifact has passed. Later release checks must identify their exact commit
 and distribution. Historical records below remain specific to their releases.
 
-The final local release-candidate run recorded **450 passed and 6 skipped**
+After adding scene export and fixing a worker-status inspection race, the local
+Python suite recorded **481 passed and 10 skipped** with Python 3.12.7. Four of
+those skips cover PyVista geometry/rendering in the base test environment; the
+actual renderer was exercised separately with its optional dependencies.
+The Studio scene check exported a PNG, opened the sandboxed HTML without external
+requests, rotated its camera, retained visible scientific captions and stopped
+playback with a frame request in flight. The existing contact/outcome browser
+workflow also passed after the controls were added.
+
+The focused export review recorded **16 passed**, covering revision changes,
+original and selected-mask edits, failed rendering, late cancellation and serving
+exactly the bytes checked against the export manifest. A separate worker and
+scheduler run recorded **74 passed**, including deterministic completion and
+cancellation races. These checks overlap the full suite and are not additional
+independent test counts. Final renderer and cross-platform release evidence must
+identify the source commit and built artifacts.
+
+The final native scene run recorded **31 passed**, including 15 renderer checks
+for pixel-mask
+holes, anisotropic geometry, missing acquisition frames, confirmed versus proposed
+links, transparent PNG and empty-frame rendering. Its independent browser check
+passed at desktop, narrow and short viewport sizes with external requests blocked.
+The container renderer also passed with networking disabled, a read-only root,
+a non-root user and only a writable temporary directory. These are software
+and display checks on generated masks, not validation on experimental cells.
+
+The earlier local release-candidate run recorded **450 passed and 6 skipped**
 with Python 3.12.7. JavaScript recorded **52 passed**. The final coordinator
 browser check again advanced one movie to contacts while its sibling awaited
 mask review, and the Studio acquisition-to-review check passed. A fresh wheel

@@ -332,14 +332,14 @@ async function job(action, payload) {
   bar.hidden=$("cancel").hidden=false; bar.removeAttribute("value");
   message(({check_model:"Testing the model on a synthetic image. First use can download weights…",
     nk:"Preparing NK cell movies…", thresholds:"Testing six thresholds on this frame…",
-    adopt:"Checking the model and training dataset…",run:"Preparing segmentation…", preview:"Preparing preview…"})[action] || "Starting "+action+"…");
+    analysis_export_scene:"Rendering PNG and interactive scene…",adopt:"Checking the model and training dataset…",run:"Preparing segmentation…", preview:"Preparing preview…"})[action] || "Starting "+action+"…");
   try {
     await post(action,payload);
     for (;;) {
       const s=await post("status");
       if (s.error) throw Error(s.error);
       if (!s.busy) {
-        const messages={analysis_track:"Tracking saved.",analysis_detect:"Contact proposals saved.",analysis_selected_prepare:"Corrected-mask comparison saved.",candidate_prepare:"Candidate tasks prepared.",workflow_prepare:"Workflow prepared.",workflow_operate:"Workflow status updated.",workflow_approve:"Approval saved.",run:"Segmentation saved.",check_model:"Model check completed."};
+        const messages={analysis_export_scene:"PNG and interactive scene saved.",analysis_track:"Tracking saved.",analysis_detect:"Contact proposals saved.",analysis_selected_prepare:"Corrected-mask comparison saved.",candidate_prepare:"Candidate tasks prepared.",workflow_prepare:"Workflow prepared.",workflow_operate:"Workflow status updated.",workflow_approve:"Approval saved.",run:"Segmentation saved.",check_model:"Model check completed."};
         message(messages[action]||label(action)+" completed.");return s.result;
       }
       const p=s.progress || {};

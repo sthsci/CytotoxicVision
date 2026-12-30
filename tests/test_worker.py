@@ -63,6 +63,83 @@ def test_process_liveness_and_windows_detachment_never_use_signal_zero(monkeypat
     assert worker._detach_options()=={'creationflags':520}
 
 
+@pytest.mark.parametrize('final', ['cancelled', 'completed'])
+def test_batch_inspection_rechecks_final_state_after_lock_release(tmp_path, monkeypatch, final):
+    from contextlib import contextmanager
+    from cytotoxicvision import worker
+    task, _, _ = task_at(tmp_path)
+    job = tmp_path / 'job'
+    job.mkdir()
+    atomic_json(job / 'tasks.json', dict(schema_version=1, tasks=[str(task)], concurrency=1))
+    atomic_json(job / 'batch-state.json', dict(state='running'))
+    atomic_json(task / 'state.json', dict(state=final))
+    original_lock = worker.lock
+
+    @contextmanager
+    def finish_before_lock(path, **kwargs):
+        if Path(path).name == '.batch.lock':
+            atomic_json(job / 'batch-state.json', dict(state=final, task_states=[final]))
+        with original_lock(path, **kwargs):
+            yield
+
+    monkeypatch.setattr(worker, 'lock', finish_before_lock)
+    result = worker.inspect_batch(job / 'tasks.json')
+    assert result['state'] == final
+    assert result['task_states'] == [final]
+
+
+def test_task_inspection_rechecks_completion_after_lock_release(tmp_path, monkeypatch):
+    from cytotoxicvision import worker
+    task, _, _ = task_at(tmp_path)
+    run(task)
+    job = tmp_path / 'job'
+    job.mkdir()
+    atomic_json(job / 'tasks.json', dict(schema_version=1, tasks=[str(task)], concurrency=1))
+    atomic_json(job / 'batch-state.json', dict(state='completed'))
+    atomic_json(task / 'state.json', dict(state='running'))
+    original_completion = worker.completion
+    calls = []
+
+    def finish_after_snapshot(path):
+        calls.append(path)
+        return None if len(calls) == 1 else original_completion(path)
+
+    monkeypatch.setattr(worker, 'completion', finish_after_snapshot)
+    result = worker.inspect_batch(job / 'tasks.json')
+    assert result['state'] == 'completed'
+    assert result['tasks'][0]['state'] == 'completed'
+    assert len(calls) == 2
+
+
+def test_task_inspection_isolates_corruption_between_completion_snapshots(tmp_path, monkeypatch):
+    from cytotoxicvision import worker
+    bad, _, _ = task_at(tmp_path, 'bad')
+    good, _, _ = task_at(tmp_path, 'good')
+    run(good)
+    job = tmp_path / 'job'
+    job.mkdir()
+    atomic_json(job / 'tasks.json', dict(schema_version=1, tasks=[str(bad), str(good)], concurrency=1))
+    atomic_json(job / 'batch-state.json', dict(state='completed'))
+    atomic_json(bad / 'state.json', dict(state='running'))
+    original_completion = worker.completion
+    calls = []
+
+    def change_after_snapshot(path):
+        if path == bad:
+            calls.append(path)
+            if len(calls) > 1:
+                raise ValueError('Output changed during inspection')
+            return None
+        return original_completion(path)
+
+    monkeypatch.setattr(worker, 'completion', change_after_snapshot)
+    result = worker.inspect_batch(job / 'tasks.json')
+    assert result['state'] == 'failed'
+    assert [row['state'] for row in result['tasks']] == ['failed', 'completed']
+    assert result['tasks'][0]['error'] == 'Output changed during inspection'
+    assert len(calls) == 2
+
+
 def test_capabilities_protocol_and_model_cache_reject_symlink_escape(tmp_path,monkeypatch,capsys):
     import sys
     from cytotoxicvision import worker
