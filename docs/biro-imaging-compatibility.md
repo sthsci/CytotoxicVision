@@ -1,4 +1,4 @@
-# Compatibility with Maté Biró’s published imaging
+# Compatibility with Maté Biro’s published imaging
 
 The group’s immune–tumour imaging is a plausible application for CytotoxicVision.
 Compatibility depends on the original images and acquisition metadata. This

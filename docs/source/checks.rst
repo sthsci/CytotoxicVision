@@ -45,6 +45,14 @@ the main workspace. Closing the child, its parent or the local session cleans up
 the appropriate windows. The scene browser check also passed in authenticated
 server mode, including return navigation from a separate or shared window.
 
+A subsequent Windows Python 3.11 run exposed a status-file sharing conflict.
+The fourth targeted repetition reproduced ``WinError 5`` at the first worker
+checkpoint while replacing an existing JSON snapshot. Atomic publication now
+retries Windows sharing/access conflicts for at most two seconds, retaining the
+previous file until replacement succeeds. Other errors still propagate.
+Regression checks cover recovery, persistent denial, cleanup and a real Windows
+read handle held across the first replacement attempt.
+
 The earlier local release-candidate run recorded **450 passed and 6 skipped**
 with Python 3.12.7. JavaScript recorded **52 passed**. The final coordinator
 browser check again advanced one movie to contacts while its sibling awaited

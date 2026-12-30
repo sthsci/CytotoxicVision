@@ -141,3 +141,8 @@ or performance claim changes.
 The final standalone HTML check opens the saved download from disk, verifies
 rotation, and rejects external network requests. The validation text describes
 that browser check separately from the authenticated Studio route.
+
+The Windows validation note records the observed fourth-repetition failure and
+the bounded atomic-replacement fix. It does not reclassify the failed candidate
+as passing. The imaging compatibility note now follows the primary article's
+author listing, Maté Biro. No scientific result or citation identifier changes.

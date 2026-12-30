@@ -22,7 +22,7 @@ CytotoxicVision connects segmentation, trajectory correction and pair-specific c
 
 Choose **Review masks first** to correct one segmentation per population before tracking. Choose **Combine masks with Ultrack** to combine aligned segmentation candidates, then review the selected boundaries and trajectories. Both routes use the same interaction review and exports. Measurements describe apparent 2D contact; proximity or a reporter change alone does not establish a killing event.
 
-Export approved cells and trajectories as a PyVista PNG and an interactive HTML scene. The scene retains XY calibration and review identities; the raised 2D masks use display extrusion only. See [scene export](docs/source/scenes.rst) and the [assessment of Maté Biró’s published imaging](docs/biro-imaging-compatibility.md).
+Export approved cells and trajectories as a PyVista PNG and an interactive HTML scene. The scene retains XY calibration and review identities; the raised 2D masks use display extrusion only. See [scene export](docs/source/scenes.rst) and the [assessment of Maté Biro’s published imaging](docs/biro-imaging-compatibility.md).
 
 The 3.0 workflow is documented in the [two worked tutorials](docs/source/pipelines.rst), [interaction methods](docs/source/interactions.rst) and [migration guide](docs/migration-3.0.md). The historical version DOI remains labelled 2.1.1; the concept DOI links the full release series.
 

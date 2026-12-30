@@ -38,7 +38,7 @@ def wait_for(exp, name, predicate):
         result = workflow.advance(exp, name)
         if predicate(result):
             return result
-        assert result['state'] not in ('failed','stale','cancelled'), result
+        assert result['state'] not in ('failed','stale','cancelled'), json.dumps(result, indent=2)
         time.sleep(.05)
     pytest.fail('Workflow did not reach the expected state: '+json.dumps(result))
 

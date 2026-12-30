@@ -45,7 +45,7 @@ recording <demo>` shows mask editing on licensed microscopy images.
 Published immune–tumour imaging
 --------------------------------
 
-The `Maté Biró imaging compatibility note <https://github.com/sthsci/CytotoxicVision/blob/main/docs/biro-imaging-compatibility.md>`_
+The `Maté Biro imaging compatibility note <https://github.com/sthsci/CytotoxicVision/blob/main/docs/biro-imaging-compatibility.md>`_
 considers public research movies, including the CTL, tumour and propidium-iodide
 example in Video 3 of the 2020 eLife swarming study. It describes the raw channels,
 timing and calibration needed for a trial, and the limits of projections and
